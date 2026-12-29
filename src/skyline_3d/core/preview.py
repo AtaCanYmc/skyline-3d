@@ -1,13 +1,35 @@
-"""Top-down SVG preview of a normalized city."""
+"""Previews: a top-down SVG drawing and a 3D page that opens in a browser."""
 
 from __future__ import annotations
 
+import base64
+import html
+import json
+import zlib
 from pathlib import Path
+from string import Template
 
+import numpy as np
+import trimesh
 from shapely.geometry import MultiPolygon, Polygon
 
 from skyline_3d.core.normalize import NormalizationResult
 from skyline_3d.core.plate import plate_outline
+from skyline_3d.core.render import hex_to_rgb, view_angles
+
+PREVIEW_SUFFIXES = (".svg", ".html", ".png")
+_TEMPLATE = Path(__file__).with_name("viewer.html")
+
+
+def validate_preview_path(path: Path) -> str:
+    """Return the preview format, or reject an unknown file extension."""
+    suffix = path.suffix.lower()
+    if suffix not in PREVIEW_SUFFIXES:
+        raise ValueError(
+            f"Unsupported preview format {suffix!r}. "
+            f"Expected one of: {', '.join(PREVIEW_SUFFIXES)}."
+        )
+    return suffix.lstrip(".")
 
 
 def _svg_polygons(
@@ -82,4 +104,50 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(svg, encoding="utf-8")
+    return out_path
+
+
+def render_preview_html(
+    layers: dict[str, trimesh.Trimesh],
+    out_path: Path,
+    *,
+    colors: dict[str, str],
+    title: str,
+    credit: str,
+) -> Path:
+    """Write one self-contained page that shows the model in 3D without a network."""
+    bounds = np.array([mesh.bounds for mesh in layers.values()])
+    low, high = bounds[:, 0].min(axis=0), bounds[:, 1].max(axis=0)
+    size = high - low
+    # 16-bit coordinates keep the page small and are finer than any printer.
+    step = float(size.max()) / 65535.0
+    blob = bytearray()
+    entries = []
+    for name, mesh in layers.items():
+        positions = np.clip(np.round((mesh.vertices - low) / step), 0, 65535).astype("<u2")
+        entry = {"name": name, "color": hex_to_rgb(colors[name])}
+        entry |= {"vertices": len(positions), "indices": int(mesh.faces.size)}
+        entry["positionOffset"] = len(blob)
+        blob += positions.tobytes()
+        blob += b"\0" * (-len(blob) % 4)
+        entry["indexOffset"] = len(blob)
+        blob += mesh.faces.astype("<u4").tobytes()
+        entries.append(entry)
+    yaw, pitch = view_angles(size)
+    model = {
+        "size": size.tolist(),
+        "step": step,
+        "yaw": yaw,
+        "pitch": pitch,
+        "layers": entries,
+        "data": base64.b64encode(zlib.compress(bytes(blob), 9)).decode("ascii"),
+    }
+    page = Template(_TEMPLATE.read_text(encoding="utf-8")).substitute(
+        title=html.escape(title),
+        details=f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm",
+        credit=html.escape(credit),
+        model=json.dumps(model),
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(page, encoding="utf-8")
     return out_path

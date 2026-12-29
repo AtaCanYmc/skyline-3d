@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from manifold3d import Manifold
-from shapely import set_precision
+from shapely import set_precision, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
@@ -36,6 +36,12 @@ KEYHOLE_DEPTH_MM = 3.4
 WALL_MOUNT_MIN_BASE_MM = 5.0
 WALL_MOUNT_MIN_WIDTH_MM = 60.0
 
+BACK_TEXT_DEPTH_MM = 0.4
+# Water is cut up to 0.6 mm deep from above, so this leaves at least 0.5 mm in between.
+BACK_TEXT_MIN_BASE_MM = 1.5
+BACK_TEXT_MIN_HEIGHT_MM = 2.0
+BACK_TEXT_MAX_HEIGHT_MM = 5.0
+
 # Curved and slanted plate edges do not lie on the overlay grid, so the city stays this far
 # inside them. Otherwise clipped walls would be almost, but not exactly, flush with the plate.
 _CLIP_INSET_MM = 0.02
@@ -48,6 +54,7 @@ class PlateStyle:
     frame_mm: float = 0.0
     label: str | None = None
     wall_mount: bool = False
+    back_text: tuple[str, ...] = ()
 
 
 def plate_outline(shape: str, width_mm: float) -> Polygon:
@@ -96,6 +103,11 @@ def validate_plate_style(style: PlateStyle, *, width_mm: float, base_mm: float) 
     if style.wall_mount and base_mm < WALL_MOUNT_MIN_BASE_MM:
         raise ValueError(
             f"A wall mount needs a base of at least {WALL_MOUNT_MIN_BASE_MM:g} mm. "
+            "Increase --base-mm."
+        )
+    if style.back_text and base_mm < BACK_TEXT_MIN_BASE_MM:
+        raise ValueError(
+            f"An engraved credit needs a base of at least {BACK_TEXT_MIN_BASE_MM:g} mm. "
             "Increase --base-mm."
         )
     if style.wall_mount and width_mm < WALL_MOUNT_MIN_WIDTH_MM:
@@ -180,6 +192,35 @@ def label_geometry(
     geometry = extract_polygonal(set_precision(closed, GRID_MM))
     if geometry is None:
         raise ValueError("The label has no printable characters.")
+    return geometry
+
+
+def back_text_geometry(lines: tuple[str, ...], width_mm: float) -> Polygon | MultiPolygon:
+    """Lay out centered lines for the underside, readable when the model is turned over."""
+    layouts = []
+    for line in lines:
+        strokes = text_strokes(line)
+        xs = [x for stroke in strokes for x, _ in stroke]
+        layouts.append((strokes, (min(xs) + max(xs)) / 2.0, max(xs) - min(xs) + 1.0))
+    # Every plate shape contains the area below the keyhole at this width.
+    scale = min(
+        width_mm * 0.7 / max(length for _, _, length in layouts), BACK_TEXT_MAX_HEIGHT_MM / 7
+    )
+    if scale * 7.0 < BACK_TEXT_MIN_HEIGHT_MM:
+        raise ValueError("The base is too small for the engraved credit. Increase --width-mm.")
+    pen = max(scale, 0.45)
+    shapes = []
+    for row, (strokes, middle, _) in enumerate(layouts):
+        up = width_mm / 2.0 - (row - (len(layouts) - 1) / 2.0) * 11.0 * scale - 3.0 * scale
+        for stroke in strokes:
+            # Mirrored from left to right, because it is read from below.
+            placed = [(width_mm / 2.0 - (x - middle) * scale, up + y * scale) for x, y in stroke]
+            line = Point(placed[0]) if len(placed) == 1 else LineString(placed)
+            shapes.append(line.buffer(pen / 2.0, quad_segs=4))
+    text = union_all(shapes, grid_size=GRID_MM).buffer(0.03).buffer(-0.03)
+    geometry = extract_polygonal(set_precision(text, GRID_MM))
+    if geometry is None:
+        raise ValueError("The engraved credit has no printable characters.")
     return geometry
 
 

@@ -82,6 +82,20 @@ def test_core_and_cli_do_not_need_the_mcp_package() -> None:
     assert "skyline-3d[mcp]" in done.stdout
 
 
+def test_preview_and_print_checks(tmp_path: Path) -> None:
+    out, page = tmp_path / "city.3mf", tmp_path / "city.html"
+    mcp_module.build_model(
+        **PLACE, out=str(out), layers=True, engrave_credit=True, preview=str(page)
+    )
+    checks = mcp_module.inspect_model(str(out), bed="220x220x250")["print"]
+    assert checks["fits_bed"] is True
+    assert set(checks["part_volumes_mm3"]) >= {"base", "buildings"}
+    with pytest.raises(ToolError, match="already exists"):
+        mcp_module.build_model(**PLACE, out=str(tmp_path / "new.stl"), preview=str(page))
+    with pytest.raises(ToolError, match="Invalid bed size"):
+        mcp_module.inspect_model(str(out), bed="big")
+
+
 def test_terrain_reports_its_relief_and_credit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

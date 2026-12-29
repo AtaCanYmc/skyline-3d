@@ -17,10 +17,12 @@ from shapely.geometry.polygon import orient
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
 from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
 from skyline_3d.core.plate import (
+    BACK_TEXT_DEPTH_MM,
     FRAME_OVERLAP_MM,
     FRAME_RISE_MM,
     LABEL_RISE_MM,
     PlateStyle,
+    back_text_geometry,
     build_frame_body,
     build_keyhole,
     city_area,
@@ -304,7 +306,16 @@ def _build_plate(
                 outline, z_bottom=-1.0, height=base_mm + ground.relief_mm + 2.0
             )
             plate = surface ^ column
-    return plate - build_keyhole(normalized.width_mm) if style.wall_mount else plate, surface
+    if style.wall_mount:
+        plate = plate - build_keyhole(normalized.width_mm)
+    if style.back_text:
+        text = back_text_geometry(style.back_text, normalized.width_mm)
+        letters = [
+            extrude_polygon(poly, z_bottom=-1.0, height=BACK_TEXT_DEPTH_MM + 1.0)
+            for poly in _iter_polygons(text)
+        ]
+        plate = plate - Manifold.batch_boolean([s for s in letters if s is not None], OpType.Add)
+    return plate, surface
 
 
 def _build_trim(

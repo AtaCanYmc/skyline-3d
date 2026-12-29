@@ -50,6 +50,7 @@ Details that span modules:
 - **Terrain**: `terrain.py` returns a `Ground` or `None`. With `None` the flat code path must stay as it is. Heights computed in 2D must use `Ground.at()`, which interpolates on the mesh triangles. Tests monkeypatch `terrain._request` or `pipeline.fetch_elevation`.
 - **Overlaps on terrain**: `uneven_ground=True` keeps overlapping footprints of different buildings, because their heights cannot be compared before the ground is known.
 - **Search area**: `projection.plate_bounds()` turns the square plate into the Overpass bounding box.
+- **Previews**: `.svg` comes from the 2D city, `.html` and `.png` from the finished meshes. `viewer.html` is a `string.Template`, so a literal dollar sign is written twice. It must stay free of network requests. The site has its own viewer in `site/assets/viewer.js`.
 - **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.
 - **Coastline**: OSM direction (land left, sea right) decides which side is sea. Lines must keep their direction, so do not pass them through `_stitch_rings`.
 - **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.

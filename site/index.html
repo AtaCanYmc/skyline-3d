@@ -117,7 +117,7 @@ pip install skyline-3d</code></pre></div></div>
   --layers --frame --label "Izmir 38.419N 27.129E" \
   --out konak.3mf</code></pre></div></div>
         <div><h3>Kendi şehrini üret</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
-  --layers --preview onizleme.svg --out galata.3mf</code></pre></div></div>
+  --layers --preview galata.html --out galata.3mf</code></pre></div></div>
       </div>
     </section>
 
@@ -133,14 +133,18 @@ Watertight: True
 Volume:     99942.82 mm^3
 Extents:    160.00 x 160.00 x 22.53 mm
 Triangles:  27054
-Vertices:   13525</code></pre></div></div>
+Vertices:   13525
+Thin wall:  0.72 mm at x 79.3, y 0.7, z 4.4
+Levels:     2.20, 2.50, 5.38 mm</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
 Volume:     78126.48 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
 Triangles:  13460
-Vertices:   6732</code></pre></div></div>
+Vertices:   6732
+Thin wall:  0.86 mm at x 56.7, y 2.0, z 4.1
+Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
       </div>
     </section>
 
