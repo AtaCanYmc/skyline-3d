@@ -25,7 +25,8 @@ flowchart LR
     Ground["terrain.py: ground surface"] -.->|"--terrain"| Mesh
     Ground -.-> Horizon
     Plate["plate.py: outline, frame, label, keyhole"] --> Mesh
-    Norm -.->|"--preview"| Preview["preview.py: SVG"]
+    Norm -.->|"--preview .svg"| Preview["preview.py, render.py: previews"]
+    Mesh -.->|"--preview .html / .png"| Preview
     Mesh -->|"Solid model"| Export["4. Validation and output: export.py"]
     Export --> Out(["STL / 3MF"])
 ```
@@ -87,7 +88,14 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 
 - Checks that the model is watertight and has a positive volume, then writes it to disk.
 - A layered `3MF` holds one object with a part per layer. Colors use the color group of the materials extension. `Metadata/model_settings.config` gives slicers based on Bambu Studio and OrcaSlicer the filament number of each part. `palette.py` holds the colors, and equal colors share a filament.
-- The `inspect` command runs the same validation on an existing file.
+- The `inspect` command runs the same validation on an existing file and adds the measurements of `print_report.py`.
+- The thinnest wall is measured in 24 horizontal sections, straight from each upright surface to the parallel surface behind it. Surfaces shorter than `0.4 mm` and pointed corners do not count.
+
+### 5. Previews (`preview.py`, `render.py`)
+
+- `.svg` is drawn from the 2D city. `.html` and `.png` show the finished solids.
+- The page is `viewer.html` with the model packed into it. A content security policy blocks every request, so it works offline and sends nothing.
+- `render.py` draws the picture with `numpy` alone, so no image library or graphics card is needed.
 
 ## Cross-Module Rules
 

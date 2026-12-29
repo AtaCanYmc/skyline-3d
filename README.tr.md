@@ -68,6 +68,8 @@ Volume:     69131.53 mm^3
 Extents:    160.00 x 160.00 x 12.10 mm
 Triangles:  96
 Vertices:   50
+Thin wall:  4.90 mm at x 88.4, y 63.1, z 8.9
+Levels:     2.50 mm
 ```
 
 ## Neler Üretir
@@ -78,7 +80,6 @@ Vertices:   50
 | Kaide, su, yol, park ve bina tek nesnenin ayrı parçalarıdır. Her birinin rengi ve filament numarası vardır. | Tek parça katı model. Su ve yollar oyuk, parklar kabartmadır. |
 
 - `--layers` verilmezse model yalnızca kaide ve binalardan oluşur.
-- `--preview` kuşbakışı bir `SVG` yazar. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
 - Açık kenarı olan veya hacmi pozitif olmayan bir model varsayılan olarak yazılmaz.
 
 ### Çerçeve, Yazı ve Ufuk Çizgisi
@@ -126,6 +127,17 @@ Zemin, Copernicus GLO-30 yükseklik modelinden gelir. Galata'da yükseklik fark�
 
 Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
 
+### Önizleme ve Baskı Kontrolleri
+
+| `--preview city.html` | `--preview city.png` |
+| :---: | :---: |
+| ![Konak'ın 3D modeli ve baskı katmanı sürgüsü olan tarayıcı sayfası](docs/assets/preview-html.png) | ![Tepesi üzerindeki Galata'nın gölgeli görseli](docs/assets/preview-png.png) |
+| Güncel bir tarayıcıda ağ bağlantısı olmadan açılan tek dosya. Modeli çevir, yakınlaştır, katmanlarda gezin. | `--palette` renkleriyle `1600 x 1200` görsel. |
+
+- `--preview city.svg` kuşbakışı plan çizer. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
+- `inspect` her parçanın hacmini, en ince duvarı ve filament değişimine uygun düz seviyeleri yazar. Boyutu yazıcınla karşılaştırmak için `--bed 220x220x250` ekle.
+- `--engrave-credit` harita atfını, ölçeği ve koordinatları alt yüzeye kazır. Böylece bilgi nesneyle birlikte kalır.
+
 ## CLI Kullanımı
 
 ### `skyline-3d build`
@@ -153,7 +165,8 @@ Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus Worl
 | `--terrain-scale` | Yalnızca zemin için ek dikey ölçek. `--z-scale` ile çarpılır. | `1.0` |
 | `--terrain-style` | `smooth` eğimler veya düz `steps` basamakları. | `smooth` |
 | `--terrain-step-mm` | Bir basamağın yüksekliği, milimetre, en az `0.2`. | `1.0` |
-| `--preview` | Kuşbakışı `SVG` önizlemesinin yazılacağı yol. | Yok |
+| `--engrave-credit` | Harita atfını, ölçeği ve koordinatları alt yüzeye kazır. `--base-mm 1.5` veya üzeri gerektirir. | Kapalı |
+| `--preview` | Önizleme yolu: `.html` sayfa, `.png` görsel veya `.svg` plan. | Yok |
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
 | `--cache-dir` | Harita ve yükseklik verisi için önbellek dizini. | `~/.cache/skyline-3d` |
 | `--no-cache` | Önbelleği atlar ve güncel veri ister. | Kapalı |
@@ -164,7 +177,7 @@ Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus Worl
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--frame`, `--label` ve `--wall-mount` ile birlikte kullanılamaz.
+`horizon`; `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount` ve `--engrave-credit` ile birlikte kullanılamaz.
 
 ### `skyline-3d inspect`
 

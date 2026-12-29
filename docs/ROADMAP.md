@@ -8,7 +8,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | :--- | :--- | :--- |
 | [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | In progress |
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
-| [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | Planned |
+| [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Planned |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Planned |
 
@@ -66,11 +66,11 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 
 - [x] **Colors in `3MF` (`--palette`).** Write layer colors and filament numbers into the file, with built-in palettes and custom values.
 - [ ] **Slicer compatibility.** Anycubic Slicer Next is tested. *Done when* Bambu Studio, OrcaSlicer and PrusaSlicer have been tried and the result is documented for each.
-- [ ] **Browser preview (`--preview model.html`).** One offline file with the 3D viewer from the project website. It can be sent to someone before printing.
-- [ ] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
-- [ ] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, material volume per layer and the height for a filament change.
+- [x] **Browser preview (`--preview model.html`).** One offline file with a 3D viewer. It can be sent to someone before printing.
+- [x] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
+- [x] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, the volume of each part and the flat levels for a filament change.
 - [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The [printing guide](PRINTING.md) has general values today.
-- [ ] **Credit on the back.** Engrave `© OpenStreetMap contributors`, scale and coordinates into the underside, so the credit stays with the object.
+- [x] **Credit on the back (`--engrave-credit`).** The map credit, scale and coordinates are engraved into the underside, so they stay with the object.
 
 ## 4. Personal Pieces
 

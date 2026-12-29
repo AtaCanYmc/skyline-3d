@@ -68,6 +68,8 @@ Volume:     69131.53 mm^3
 Extents:    160.00 x 160.00 x 12.10 mm
 Triangles:  96
 Vertices:   50
+Thin wall:  4.90 mm at x 88.4, y 63.1, z 8.9
+Levels:     2.50 mm
 ```
 
 ## What It Produces
@@ -78,7 +80,6 @@ Vertices:   50
 | Base, water, roads, parks and buildings are separate parts of one object. Each has a color and a filament number. | A single solid. Water and roads are recessed, parks are raised. |
 
 - Without `--layers` the model contains only the base and the buildings.
-- `--preview` writes a top-down `SVG`. Buildings with a tagged height are blue in it.
 - By default, a model with open edges or without a positive volume is not written.
 
 ### Frame, Label and Skyline
@@ -126,6 +127,17 @@ The ground comes from the Copernicus GLO-30 elevation model. Galata rises by `73
 
 When you share a terrain model, add this credit: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
 
+### Previews and Print Checks
+
+| `--preview city.html` | `--preview city.png` |
+| :---: | :---: |
+| ![Browser page with a 3D model of Konak and a slider for print layers](docs/assets/preview-html.png) | ![Shaded picture of Galata on its hill](docs/assets/preview-png.png) |
+| One file that opens in any current browser, without a network. Turn, zoom and step through the layers. | A `1600 x 1200` picture in the colors of `--palette`. |
+
+- `--preview city.svg` draws a top-down plan. Buildings with a tagged height are blue in it.
+- `inspect` lists the volume of each part, the thinnest wall, and the flat levels that suit a filament change. Add `--bed 220x220x250` to check the size against your printer.
+- `--engrave-credit` puts the map credit, the scale and the coordinates on the underside, so they stay with the object.
+
 ## CLI Usage
 
 ### `skyline-3d build`
@@ -153,7 +165,8 @@ When you share a terrain model, add this credit: "produced using Copernicus Worl
 | `--terrain-scale` | Extra vertical scale for the ground only. Multiplies with `--z-scale`. | `1.0` |
 | `--terrain-style` | `smooth` slopes or level `steps`. | `smooth` |
 | `--terrain-step-mm` | Height of one step in millimeters, `0.2` or more. | `1.0` |
-| `--preview` | Path for a top-down `SVG` preview. | None |
+| `--engrave-credit` | Engraves the map credit, scale and coordinates into the underside. Requires `--base-mm 1.5` or more. | Off |
+| `--preview` | Path for a preview: `.html` page, `.png` picture or `.svg` plan. | None |
 | `--input-osm` | Reads a local Overpass JSON file instead of the network. | None |
 | `--cache-dir` | Cache directory for map and elevation data. | `~/.cache/skyline-3d` |
 | `--no-cache` | Skips the cache and requests fresh data. | Off |
@@ -164,7 +177,7 @@ When you share a terrain model, add this credit: "produced using Copernicus Worl
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label` or `--wall-mount`.
+`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount` or `--engrave-credit`.
 
 ### `skyline-3d inspect`
 

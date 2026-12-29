@@ -104,10 +104,18 @@ skyline-3d inspect galata.3mf
 
 - `Watertight: True` is required. Otherwise the command exits with code `1`.
 - Compare `Extents` with the plate size of your printer.
+- `Thin wall` is the thinnest upright wall and its position. Two extrusion widths, `0.8 mm` with a `0.4 mm` nozzle, print reliably. The value can fall slightly below `--min-wall-mm` where buildings of different heights overlap.
+- `--bed 220x220x250` tells whether the model fits your printer.
 - The `default height` share in the `build` output shows how much height data is missing. `inspect` does not report it.
 
-For a top-down check, add `--preview preview.svg` when building. Buildings with a tagged height are blue, and buildings at the default height are dark grey.
+### Two Colors Without a Multi-Material Unit
+
+`Levels` in the `inspect` output lists the heights with a large flat surface. In a flat model without `--layers`, the first one is the top of the base. Set a filament change in the slicer at the first layer above it, and the buildings get their own color. Models with terrain have few flat levels, so this does not work for them.
+
+### Before You Slice
+
+`--preview model.html` shows the finished model with a layer slider. For a top-down check, add `--preview preview.svg` when building. Buildings with a tagged height are blue, and buildings at the default height are dark grey.
 
 ## Sharing
 
-Map data is licensed under ODbL. Add the credit `© OpenStreetMap contributors` when you publish a model or a photo of it.
+Map data is licensed under ODbL. Add the credit `© OpenStreetMap contributors` when you publish a model or a photo of it. `--engrave-credit` also puts it on the object. A model with terrain needs the full Copernicus credit from the `build` output as well, because the engraving only names the source.
