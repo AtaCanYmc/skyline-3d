@@ -509,34 +509,39 @@ def _build_layers(
         solids["route"] = route_solid
 
     blocks: dict[str, list[Manifold]] = {"highlight": [], "buildings": []}
+    # Buildings can overlap below roofs and on slopes. A highlighted one stays complete, and the
+    # others are cut a seam wider. With equal growth, corners of both could end in the same line.
+    below_ground = [] if surface is None else [surface]
+    cutters: dict[str, list[Manifold]] = {"highlight": [], "buildings": []}
     feet = building_feet(normalized.buildings, ground)
     for bldg, foot in zip(normalized.buildings, feet, strict=True):
         below = 0.0 if ground is None else foot - ground.range_below(bldg.geometry)[0] + 0.2
-        blocks["highlight" if bldg.highlighted else "buildings"].extend(
-            building_solids(
+
+        def grown(seams: float, bldg=bldg, foot=foot, below=below) -> list[Manifold]:
+            return building_solids(
                 bldg,
                 z_bottom=base_mm + foot - below,
                 base_mm=base_mm + foot,
                 clip_box=clip_box,
-                seam_overlap_mm=seam_overlap_mm,
+                seam_overlap_mm=seam_overlap_mm * seams,
             )
-        )
+
+        blocks["highlight" if bldg.highlighted else "buildings"].extend(grown(1.0))
+        if bldg.highlighted:
+            cutters["buildings"].extend(grown(2.0))
 
     if not any(blocks.values()):
         raise RuntimeError("No building solids produced for 3MF export.")
 
     solids["base"] = base_plate
-    taken = [] if surface is None else [surface]
     for name, group in blocks.items():
         if not group:
             continue
-        solid = Manifold.batch_boolean(
-            [Manifold.batch_boolean(group, OpType.Add), *taken], OpType.Subtract
-        )
+        fused = Manifold.batch_boolean(group, OpType.Add)
+        cut = [fused, *below_ground, *cutters[name]]
+        solid = Manifold.batch_boolean(cut, OpType.Subtract)
         if not solid.is_empty():
             solids[name] = solid
-        # Buildings can overlap below roofs and on slopes. A highlighted one stays complete.
-        taken.append(solid)
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))
     return {
         name: to_trimesh(_to_plate_origin(solid, style), min_edge_mm)

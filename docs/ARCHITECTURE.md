@@ -73,7 +73,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - In `STL` output, water and roads are carved into the base and parks are raised.
 - When `3MF` and `--layers` are used together, `base`, `water`, `roads`, `parks` and `buildings` are produced as separate solids.
 - The route stands `0.6 mm` above the ground. In a single solid it reaches down to the bed of the water that it crosses.
-- Highlighted buildings become the `highlight` part. Where solids overlap, it stays complete and `buildings` is cut.
+- Highlighted buildings become the `highlight` part. Where solids overlap, it stays complete and `buildings` is cut one seam wider.
 - `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed.
 - `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
