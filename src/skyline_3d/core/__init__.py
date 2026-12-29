@@ -2,14 +2,17 @@
 
 from skyline_3d.core.export import MeshReport, inspect_mesh, inspect_print
 from skyline_3d.core.pipeline import EXPECTED_ERRORS, BuildResult, build_model
+from skyline_3d.core.places import Place, find_place
 from skyline_3d.core.print_report import PrintReport
 
 __all__ = [
     "EXPECTED_ERRORS",
     "BuildResult",
     "MeshReport",
+    "Place",
     "PrintReport",
     "build_model",
+    "find_place",
     "inspect_mesh",
     "inspect_print",
 ]

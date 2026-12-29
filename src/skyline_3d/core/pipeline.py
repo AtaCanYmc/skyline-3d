@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,12 +18,18 @@ from skyline_3d.core.export import (
 )
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
 from skyline_3d.core.mesh_horizon import build_horizon_mesh
-from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, NormalizationResult, normalize_buildings
+from skyline_3d.core.normalize import (
+    DEFAULT_HEIGHT_M,
+    DEFAULT_ROUTE_MM,
+    NormalizationResult,
+    normalize_buildings,
+)
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import PlateStyle
 from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
 from skyline_3d.core.render import render_preview_png
+from skyline_3d.core.route import read_gpx
 from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
 
 MODES = ("blocks", "horizon")
@@ -90,6 +97,10 @@ def build_model(
     terrain_step_mm: float = 1.0,
     wall_mount: bool = False,
     engrave_credit: bool = False,
+    rotate_deg: float = 0.0,
+    highlight: Collection[str] = (),
+    route: Path | None = None,
+    route_mm: float = DEFAULT_ROUTE_MM,
     mode: str = "blocks",
     bearing_deg: float = 0.0,
     depth_mm: float = 6.0,
@@ -120,6 +131,17 @@ def build_model(
             "--layers, --shape, --frame, --label, --wall-mount or --engrave-credit."
         )
 
+    if mode == "horizon" and (rotate_deg != 0.0 or route is not None):
+        raise ValueError(
+            "Horizon mode cannot be combined with --rotate or --route. "
+            "Use --bearing to choose the viewing direction."
+        )
+    if highlight and not (layers and file_type == "3mf"):
+        raise ValueError(
+            "A highlighted building is a separate object. Use --highlight with --layers and .3mf."
+        )
+    route_lines = None if route is None else read_gpx(route)
+
     if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
         raise ValueError("Terrain options have no effect on a flat base. Add --terrain.")
     if palette is not None and not (layers and file_type == "3mf"):
@@ -134,10 +156,13 @@ def build_model(
         use_cache=use_cache,
         fixture_path=input_osm,
         include_layers=layers,
+        rotate_deg=rotate_deg,
     )
     elevation = None
     if terrain:
-        elevation = fetch_elevation(lat, lon, radius_m, cache_dir=cache_dir, use_cache=use_cache)
+        elevation = fetch_elevation(
+            lat, lon, radius_m, rotate_deg=rotate_deg, cache_dir=cache_dir, use_cache=use_cache
+        )
     # A local input file can contain context features even when layers are off.
     city = normalize_buildings(
         map_data.buildings,
@@ -158,6 +183,10 @@ def build_model(
         vary_default_height=vary_default_height,
         min_tower_mm=min_tower_mm,
         uneven_ground=elevation is not None,
+        rotate_deg=rotate_deg,
+        highlight=highlight,
+        route_lines=route_lines,
+        route_mm=route_mm,
     )
 
     ground = None

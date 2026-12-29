@@ -71,8 +71,12 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     parts.extend(_svg_polygons(normalized.parks, height_mm=h, fill="#86efac", opacity=0.85))
     parts.extend(_svg_polygons(normalized.roads, height_mm=h, fill="#cbd5e1", opacity=0.9))
 
+    parts.extend(_svg_polygons(normalized.route, height_mm=h, fill="#dc2626"))
+
     for bldg in normalized.buildings:
         fill = "#2563eb" if bldg.height_source != "default" else "#475569"
+        if bldg.highlighted:
+            fill = "#f59e0b"
         parts.extend(
             _svg_polygons(
                 bldg.geometry,
@@ -85,6 +89,8 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
         )
 
     cx, cy = w / 2.0, h / 2.0
+    turn = normalized.rotate_deg % 360.0
+    north = "N ↑" if turn == 0.0 else f"N ↻ {turn:g}°"
     parts.append(
         f'<line x1="{cx:.2f}" y1="{cy - 4:.2f}" x2="{cx:.2f}" y2="{cy + 4:.2f}" '
         'stroke="#dc2626" stroke-width="0.6"/>'
@@ -95,7 +101,7 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     )
     parts.append(
         '<text x="3" y="7" font-family="sans-serif" font-size="4.5" fill="#0f172a">'
-        "N ↑ · blue=tagged height · gray=default · green=park · light-blue=water</text>"
+        f"{north} · blue=tagged height · gray=default · green=park · light-blue=water</text>"
     )
 
     svg = (

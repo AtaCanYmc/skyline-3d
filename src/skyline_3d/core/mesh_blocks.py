@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import trimesh
@@ -28,6 +28,7 @@ from skyline_3d.core.plate import (
     city_area,
     label_geometry,
     plate_outline,
+    route_area,
     validate_plate_style,
 )
 from skyline_3d.core.terrain import Ground, building_feet, water_groups
@@ -42,6 +43,7 @@ SEAMS_MM = (0.005, 0.008, 0.013)
 MIN_EDGES_MM = (0.0005, 0.002, 0.005)
 _STEP_OVERLAP_MM = 0.1
 PARK_HEIGHT_MM = 0.3
+ROUTE_HEIGHT_MM = 0.6
 
 
 def _iter_polygons(geom: Polygon | MultiPolygon | None) -> Iterable[Polygon]:
@@ -431,6 +433,17 @@ def _build_mesh(
     if parks_solid is not None:
         solids.append(parks_solid)
 
+    # The route has to reach the bed of the water that it crosses.
+    route_site = replace(site, clip_box=route_area(normalized.shape, normalized.width_mm))
+    route_solid = route_site.slab(
+        normalized.route,
+        low=-min(0.6, base_mm * 0.4) - embed_mm,
+        high=ROUTE_HEIGHT_MM,
+        grow=2.5,
+    )
+    if route_solid is not None:
+        solids.append(route_solid)
+
     feet = building_feet(normalized.buildings, ground)
     for bldg, foot in zip(normalized.buildings, feet, strict=True):
         # A raised building still has to reach the lowest ground below it.
@@ -491,11 +504,15 @@ def _build_layers(
     if parks_solid is not None:
         solids["parks"] = parks_solid
 
-    blocks: list[Manifold] = []
+    route_solid = site.slab(normalized.route, low=0.0, high=ROUTE_HEIGHT_MM, grow=-1.0)
+    if route_solid is not None:
+        solids["route"] = route_solid
+
+    blocks: dict[str, list[Manifold]] = {"highlight": [], "buildings": []}
     feet = building_feet(normalized.buildings, ground)
     for bldg, foot in zip(normalized.buildings, feet, strict=True):
         below = 0.0 if ground is None else foot - ground.range_below(bldg.geometry)[0] + 0.2
-        blocks.extend(
+        blocks["highlight" if bldg.highlighted else "buildings"].extend(
             building_solids(
                 bldg,
                 z_bottom=base_mm + foot - below,
@@ -505,12 +522,21 @@ def _build_layers(
             )
         )
 
-    if not blocks:
+    if not any(blocks.values()):
         raise RuntimeError("No building solids produced for 3MF export.")
 
-    buildings_fused = blocks[0] if len(blocks) == 1 else Manifold.batch_boolean(blocks, OpType.Add)
     solids["base"] = base_plate
-    solids["buildings"] = buildings_fused if surface is None else buildings_fused - surface
+    taken = [] if surface is None else [surface]
+    for name, group in blocks.items():
+        if not group:
+            continue
+        solid = Manifold.batch_boolean(
+            [Manifold.batch_boolean(group, OpType.Add), *taken], OpType.Subtract
+        )
+        if not solid.is_empty():
+            solids[name] = solid
+        # Buildings can overlap below roofs and on slopes. A highlighted one stays complete.
+        taken.append(solid)
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))
     return {
         name: to_trimesh(_to_plate_origin(solid, style), min_edge_mm)

@@ -10,9 +10,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skyline_3d import __version__
-from skyline_3d.core import EXPECTED_ERRORS, MeshReport, PrintReport, build_model, inspect_print
-from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
+from skyline_3d.core import (
+    EXPECTED_ERRORS,
+    MeshReport,
+    PrintReport,
+    build_model,
+    find_place,
+    inspect_print,
+)
+from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
+from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
 from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
@@ -37,8 +45,45 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     build_p = subparsers.add_parser("build", help="Fetch OSM buildings and export a 3D mesh.")
-    build_p.add_argument("--lat", type=float, required=True, help="Center latitude (WGS84).")
-    build_p.add_argument("--lon", type=float, required=True, help="Center longitude (WGS84).")
+    build_p.add_argument("--lat", type=float, default=None, help="Center latitude (WGS84).")
+    build_p.add_argument("--lon", type=float, default=None, help="Center longitude (WGS84).")
+    build_p.add_argument(
+        "--place",
+        default=None,
+        help="Center on a place name instead of --lat and --lon. Sends the name to the geocoder.",
+    )
+    build_p.add_argument(
+        "--geocoder-url",
+        default=DEFAULT_NOMINATIM_URL,
+        help="Nominatim search URL for --place (default: the public OpenStreetMap server).",
+    )
+    build_p.add_argument(
+        "--rotate",
+        type=float,
+        default=0.0,
+        metavar="DEG",
+        help="Turn the city clockwise on the base by this angle in degrees (default: 0).",
+    )
+    build_p.add_argument(
+        "--route",
+        type=Path,
+        default=None,
+        help="Raise the tracks and routes of a GPX file on the ground.",
+    )
+    build_p.add_argument(
+        "--route-mm",
+        type=float,
+        default=DEFAULT_ROUTE_MM,
+        help=f"Width of the route in millimeters (default: {DEFAULT_ROUTE_MM}).",
+    )
+    build_p.add_argument(
+        "--highlight",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="OSM id of a building that becomes its own part, such as way/123. Can be repeated. "
+        "Requires --layers and .3mf.",
+    )
     build_p.add_argument(
         "--radius",
         type=float,
@@ -260,10 +305,30 @@ def _format_checks(checks: PrintReport, bed: str | None) -> str:
     return "\n".join(lines)
 
 
+def _resolve_center(args: argparse.Namespace) -> tuple[float, float]:
+    """Return the coordinates, after looking up a place name and showing the match."""
+    if args.place is None:
+        if args.lat is None or args.lon is None:
+            raise ValueError("Set the center with --lat and --lon, or with --place.")
+        return args.lat, args.lon
+    if args.lat is not None or args.lon is not None:
+        raise ValueError("Use either --place or --lat and --lon, not both.")
+    place = find_place(
+        args.place,
+        cache_dir=args.cache_dir,
+        use_cache=not args.no_cache,
+        endpoint=args.geocoder_url,
+    )
+    print(f"Place:      {place.name}", flush=True)
+    print(f"Center:     --lat {place.lat:.6f} --lon {place.lon:.6f} ({place.osm_id})", flush=True)
+    return place.lat, place.lon
+
+
 def _cmd_build(args: argparse.Namespace) -> int:
+    lat, lon = _resolve_center(args)
     result = build_model(
-        args.lat,
-        args.lon,
+        lat,
+        lon,
         args.out,
         radius_m=args.radius,
         width_mm=args.width_mm,
@@ -284,6 +349,10 @@ def _cmd_build(args: argparse.Namespace) -> int:
         terrain_scale=args.terrain_scale,
         terrain_style=args.terrain_style,
         terrain_step_mm=args.terrain_step_mm,
+        rotate_deg=args.rotate,
+        route=args.route,
+        route_mm=args.route_mm,
+        highlight=args.highlight,
         mode=args.mode,
         bearing_deg=args.bearing,
         depth_mm=args.depth_mm,

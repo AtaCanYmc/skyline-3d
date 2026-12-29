@@ -78,11 +78,12 @@ def build_overpass_query(
     timeout_s: int = 45,
     *,
     include_layers: bool = False,
+    rotate_deg: float = 0.0,
 ) -> str:
     """Build an Overpass QL query for buildings and optional context layers."""
     validate_coordinates(lat, lon, radius_m)
     # The plate is square, so a search circle would leave its corners empty.
-    south, west, north, east = plate_bounds(lat, lon, radius_m)
+    south, west, north, east = plate_bounds(lat, lon, radius_m, rotate_deg)
     lines = [
         f"[out:json][timeout:{timeout_s}][bbox:{south:.6f},{west:.6f},{north:.6f},{east:.6f}];",
         "(",
@@ -234,6 +235,7 @@ def fetch_overpass_payload(
     lon: float,
     radius_m: float,
     *,
+    rotate_deg: float = 0.0,
     cache_dir: Path | None = None,
     use_cache: bool = True,
     endpoint: str = DEFAULT_OVERPASS_URL,
@@ -253,10 +255,8 @@ def fetch_overpass_payload(
             raise OverpassError(f"Fixture {fixture_path} missing 'elements' array.")
         return payload
 
-    query = (
-        build_overpass_query(lat, lon, radius_m, include_layers=True)
-        if include_layers
-        else build_overpass_query(lat, lon, radius_m)
+    query = build_overpass_query(
+        lat, lon, radius_m, include_layers=include_layers, rotate_deg=rotate_deg
     )
     resolved_cache_dir = cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR
     cache_file = resolved_cache_dir / f"{cache_key(query)}.json"
@@ -600,6 +600,7 @@ def fetch_map_data(
     lon: float,
     radius_m: float,
     *,
+    rotate_deg: float = 0.0,
     cache_dir: Path | None = None,
     use_cache: bool = True,
     endpoint: str = DEFAULT_OVERPASS_URL,
@@ -612,6 +613,7 @@ def fetch_map_data(
         lat,
         lon,
         radius_m,
+        rotate_deg=rotate_deg,
         cache_dir=cache_dir,
         use_cache=use_cache,
         endpoint=endpoint,

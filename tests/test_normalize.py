@@ -13,9 +13,9 @@ from skyline_3d.core.normalize import (
     NormalizationError,
     normalize_buildings,
     parse_height_meters,
-    utm_epsg_for_wgs84,
 )
 from skyline_3d.core.osm import RawBuilding, fetch_buildings
+from skyline_3d.core.projection import utm_epsg_for_wgs84
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 
