@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import math
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -80,9 +81,23 @@ def _read_cache(cache_file: Path) -> dict[str, Any] | None:
 
 def _write_cache(cache_file: Path, payload: dict[str, Any]) -> None:
     cache_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp_file = cache_file.with_suffix(".tmp")
-    tmp_file.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
-    tmp_file.replace(cache_file)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=cache_file.parent,
+            prefix=f"{cache_file.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            json.dump(payload, tmp, separators=(",", ":"))
+        tmp_path.replace(cache_file)
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
@@ -111,8 +126,9 @@ def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
                 "Overpass API timed out (HTTP 504). Try reducing --radius."
             ) from exc
         raise OverpassError(f"Overpass API HTTP error {exc.code}: {exc.reason}") from exc
-    except urllib.error.URLError as exc:
-        raise OverpassError(f"Overpass API network error: {exc.reason}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        reason = getattr(exc, "reason", str(exc) or "request timed out")
+        raise OverpassError(f"Overpass API network error: {reason}") from exc
 
     try:
         payload = json.loads(raw)
@@ -207,6 +223,7 @@ def _stitch_rings(segments: list[list[tuple[float, float]]]) -> list[list[tuple[
         progressed = True
         while progressed and current[0] != current[-1]:
             progressed = False
+            start = current[0]
             end = current[-1]
             for idx, candidate in enumerate(remaining):
                 if candidate[0] == end:
@@ -219,12 +236,31 @@ def _stitch_rings(segments: list[list[tuple[float, float]]]) -> list[list[tuple[
                     remaining.pop(idx)
                     progressed = True
                     break
+                if candidate[-1] == start:
+                    current = candidate[:-1] + current
+                    remaining.pop(idx)
+                    progressed = True
+                    break
+                if candidate[0] == start:
+                    current = list(reversed(candidate[1:])) + current
+                    remaining.pop(idx)
+                    progressed = True
+                    break
         if current[0] != current[-1] and len(current) >= 3:
             current.append(current[0])
         if len(current) >= 4:
             rings.append(current)
 
     return rings
+
+
+_NON_BUILDING_VALUES = {"", "no", "false", "0"}
+
+
+def _is_building_tags(tags: dict[str, Any]) -> bool:
+    if "building" not in tags:
+        return False
+    return str(tags["building"]).strip().lower() not in _NON_BUILDING_VALUES
 
 
 def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
@@ -238,14 +274,16 @@ def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
     relation_way_ids: set[int] = set()
 
     for elem in elements:
+        if not isinstance(elem, dict):
+            continue
         elem_type = elem.get("type")
-        if elem_type == "node" and "lat" in elem and "lon" in elem:
+        if elem_type == "node" and "lat" in elem and "lon" in elem and "id" in elem:
             nodes_by_id[int(elem["id"])] = (float(elem["lon"]), float(elem["lat"]))
-        elif elem_type == "way":
+        elif elem_type == "way" and "id" in elem:
             ways_by_id[int(elem["id"])] = elem
         elif elem_type == "relation":
             tags = elem.get("tags") or {}
-            if "building" in tags:
+            if _is_building_tags(tags):
                 for member in elem.get("members", []):
                     if member.get("type") == "way" and "ref" in member:
                         relation_way_ids.add(int(member["ref"]))
@@ -253,14 +291,18 @@ def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
     buildings: list[RawBuilding] = []
 
     for elem in elements:
+        if not isinstance(elem, dict):
+            continue
         elem_type = elem.get("type")
         tags = elem.get("tags") or {}
-        if "building" not in tags:
+        if not _is_building_tags(tags):
             continue
 
         str_tags = {str(k): str(v) for k, v in tags.items()}
 
         if elem_type == "way":
+            if "id" not in elem:
+                continue
             way_id = int(elem["id"])
             if way_id in relation_way_ids:
                 continue
@@ -280,6 +322,8 @@ def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
                 )
 
         elif elem_type == "relation":
+            if "id" not in elem:
+                continue
             outer_segments: list[list[tuple[float, float]]] = []
             inner_segments: list[list[tuple[float, float]]] = []
             for member in elem.get("members", []):
@@ -293,6 +337,8 @@ def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
                         if "lon" in pt and "lat" in pt
                     ]
                 else:
+                    if "ref" not in member:
+                        continue
                     ref_way = ways_by_id.get(int(member["ref"]))
                     if ref_way is None:
                         continue

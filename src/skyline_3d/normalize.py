@@ -218,12 +218,18 @@ def normalize_buildings(
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
-    if width_mm <= 0.0:
-        raise ValueError(f"Invalid width_mm {width_mm!r}: expected > 0.")
-    if min_wall_mm < 0.0:
-        raise ValueError(f"Invalid min_wall_mm {min_wall_mm!r}: expected >= 0.")
-    if z_scale <= 0.0:
-        raise ValueError(f"Invalid z_scale {z_scale!r}: expected > 0.")
+    if not math.isfinite(width_mm) or width_mm <= 0.0:
+        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
+    if not math.isfinite(min_wall_mm) or min_wall_mm < 0.0:
+        raise ValueError(f"Invalid min_wall_mm {min_wall_mm!r}: expected finite value >= 0.")
+    if not math.isfinite(z_scale) or z_scale <= 0.0:
+        raise ValueError(f"Invalid z_scale {z_scale!r}: expected finite value > 0.")
+    if not math.isfinite(default_height_m) or default_height_m <= 0.0:
+        raise ValueError(
+            f"Invalid default_height_m {default_height_m!r}: expected finite value > 0."
+        )
+    if not math.isfinite(level_height_m) or level_height_m <= 0.0:
+        raise ValueError(f"Invalid level_height_m {level_height_m!r}: expected finite value > 0.")
     if not raw_buildings:
         raise NormalizationError(
             "No OSM buildings found in the requested area. "
@@ -239,7 +245,6 @@ def normalize_buildings(
     clip_box = box(0.0, 0.0, width_mm, width_mm)
 
     candidates: list[NormalizedBuilding] = []
-    missing_height_count = 0
     filtered_count = 0
 
     for raw in raw_buildings:
@@ -263,8 +268,6 @@ def normalize_buildings(
             default_height_m=default_height_m,
             level_height_m=level_height_m,
         )
-        if source == "default":
-            missing_height_count += 1
 
         height_mm = max(0.2, height_m * scale_mm_per_m * z_scale)
         candidates.append(
@@ -299,6 +302,11 @@ def normalize_buildings(
             if geom is None:
                 filtered_count += 1
                 continue
+            if min_wall_mm > 0.0:
+                geom = _apply_min_wall_filter(geom, min_wall_mm)
+                if geom is None:
+                    filtered_count += 1
+                    continue
 
         resolved.append(
             NormalizedBuilding(
@@ -313,6 +321,8 @@ def normalize_buildings(
 
     if not resolved:
         raise NormalizationError("No valid building geometry remained after overlap resolution.")
+
+    missing_height_count = sum(1 for b in resolved if b.height_source == "default")
 
     return NormalizationResult(
         buildings=resolved,

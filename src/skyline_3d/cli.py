@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skyline_3d import __version__
-from skyline_3d.export import MeshReport, export_mesh, inspect_mesh
+from skyline_3d.export import MeshReport, export_mesh, inspect_mesh, validate_output_path
 from skyline_3d.mesh_blocks import build_blocks_mesh
 from skyline_3d.normalize import DEFAULT_HEIGHT_M, normalize_buildings
 from skyline_3d.osm import fetch_buildings
@@ -143,6 +143,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+
+    validate_output_path(args.out)
 
     raw_buildings = fetch_buildings(
         args.lat,
