@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.2](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.1...v0.1.2) (2026-12-29)
+
+
+### Features
+
+* **core:** add 3D previews, print checks and an engraved credit ([#19](https://github.com/AtaCanYmc/skyline-3d/issues/19)) ([5c31bea](https://github.com/AtaCanYmc/skyline-3d/commit/5c31beae3b6a1d2e7f4edbf41bbdc6405944a7c6))
+* **core:** add building parts, roof shapes, bridges and download retries ([#17](https://github.com/AtaCanYmc/skyline-3d/issues/17)) ([1efe020](https://github.com/AtaCanYmc/skyline-3d/commit/1efe0208f858613dc27c0de1951a5d741c741dd9))
+* **core:** add terrain from Copernicus elevation data ([#18](https://github.com/AtaCanYmc/skyline-3d/issues/18)) ([1f48c0a](https://github.com/AtaCanYmc/skyline-3d/commit/1f48c0a60507a0633dad2868b52894c3e699cb39))
+* **core:** fill plate corners and color layered 3MF files ([#16](https://github.com/AtaCanYmc/skyline-3d/issues/16)) ([109730f](https://github.com/AtaCanYmc/skyline-3d/commit/109730f2343b80eeb607048d03f46d69ed9cd357))
+* **core:** horizon mode, sea, frame, label and wall mount ([#13](https://github.com/AtaCanYmc/skyline-3d/issues/13)) ([018d6b2](https://github.com/AtaCanYmc/skyline-3d/commit/018d6b2dbc3203406b8513d48c75cb6915ce8319))
+
+
+### Bug Fixes
+
+* **core:** harden terrain, roofs, coastline, previews and validation edge cases ([#20](https://github.com/AtaCanYmc/skyline-3d/issues/20)) ([a2f3a74](https://github.com/AtaCanYmc/skyline-3d/commit/a2f3a741190260032123920a381c50b07670f86b))
+
+
+### Documentation
+
+* **roadmap:** rebuild the roadmap around measured data ([#15](https://github.com/AtaCanYmc/skyline-3d/issues/15)) ([7cb9569](https://github.com/AtaCanYmc/skyline-3d/commit/7cb9569a50a7cc39128b1dcbcdb1e5a7ae541431))
+
 ## [0.1.1](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.0...v0.1.1) (2026-12-29)
 
 
