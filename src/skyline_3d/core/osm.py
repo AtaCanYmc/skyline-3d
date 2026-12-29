@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import math
@@ -113,10 +114,13 @@ def _read_cache(cache_file: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(cache_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         logger.warning("Ignoring corrupt cache file %s: %s", cache_file, exc)
         return None
-    if not isinstance(data, dict) or "elements" not in data:
+    if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+        return None
+    if data.get("remark"):
+        logger.warning("Ignoring partial Overpass response in cache file %s", cache_file)
         return None
     return data
 
@@ -155,7 +159,7 @@ def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8")
+            raw = resp.read()
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
             logger.warning("Overpass API rate limit hit (HTTP 429) at %s", endpoint)
@@ -168,13 +172,13 @@ def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
                 "Overpass API timed out (HTTP 504). Try reducing --radius."
             ) from exc
         raise OverpassError(f"Overpass API HTTP error {exc.code}: {exc.reason}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        reason = getattr(exc, "reason", str(exc) or "request timed out")
+    except (OSError, http.client.HTTPException) as exc:
+        reason = getattr(exc, "reason", None) or str(exc) or "request timed out"
         raise OverpassError(f"Overpass API network error: {reason}") from exc
 
     try:
         payload = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except ValueError as exc:
         raise OverpassError(f"Overpass API returned invalid JSON: {exc}") from exc
 
     if not isinstance(payload, dict) or "elements" not in payload:
@@ -205,7 +209,7 @@ def fetch_overpass_payload(
     if fixture_path is not None:
         try:
             payload = json.loads(fixture_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             raise OverpassError(f"Failed to read OSM fixture {fixture_path}: {exc}") from exc
         if not isinstance(payload, dict) or "elements" not in payload:
             raise OverpassError(f"Fixture {fixture_path} missing 'elements' array.")
@@ -227,8 +231,12 @@ def fetch_overpass_payload(
 
     payload = _post_overpass(query, endpoint=endpoint, timeout=timeout)
 
-    if use_cache:
-        _write_cache(cache_file, payload)
+    # A remark marks a truncated result, so caching it would make the gap permanent.
+    if use_cache and not payload.get("remark"):
+        try:
+            _write_cache(cache_file, payload)
+        except OSError as exc:
+            logger.warning("Could not write cache file %s: %s", cache_file, exc)
 
     return payload
 
@@ -332,6 +340,10 @@ def _classify_context_layer(tags: dict[str, Any]) -> str | None:
     return None
 
 
+def _feature_kind(tags: dict[str, Any]) -> str | None:
+    return "buildings" if _is_building_tags(tags) else _classify_context_layer(tags)
+
+
 def _extract_relation_rings(
     elem: dict[str, Any],
     ways_by_id: dict[int, dict[str, Any]],
@@ -373,7 +385,9 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
 
     nodes_by_id: dict[int, tuple[float, float]] = {}
     ways_by_id: dict[int, dict[str, Any]] = {}
-    relation_way_ids: set[int] = set()
+    # Outer ways repeat their relation's own feature. Inner ways, and ways of another kind
+    # (a building inside a park relation), are features in their own right.
+    relation_outline_ids: dict[str, set[int]] = {"buildings": set(), "water": set(), "parks": set()}
 
     for elem in elements:
         if not isinstance(elem, dict):
@@ -384,11 +398,15 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
         elif elem_type == "way" and "id" in elem:
             ways_by_id[int(elem["id"])] = elem
         elif elem_type == "relation":
-            tags = elem.get("tags") or {}
-            if _is_building_tags(tags) or _classify_context_layer(tags) in ("water", "parks"):
+            outline_ids = relation_outline_ids.get(_feature_kind(elem.get("tags") or {}) or "")
+            if outline_ids is not None:
                 for member in elem.get("members", []):
-                    if member.get("type") == "way" and "ref" in member:
-                        relation_way_ids.add(int(member["ref"]))
+                    if (
+                        member.get("type") == "way"
+                        and "ref" in member
+                        and member.get("role") != "inner"
+                    ):
+                        outline_ids.add(int(member["ref"]))
 
     buildings: list[RawBuilding] = []
     water: list[RawFeature] = []
@@ -406,7 +424,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
         if _is_building_tags(tags):
             if elem_type == "way":
                 way_id = int(elem["id"])
-                if way_id in relation_way_ids:
+                if way_id in relation_outline_ids["buildings"]:
                     continue
                 coords = _way_coords(elem, nodes_by_id)
                 if len(coords) < 3:
@@ -441,7 +459,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
 
         if elem_type == "way":
             way_id = int(elem["id"])
-            if layer in ("water", "parks") and way_id in relation_way_ids:
+            if way_id in relation_outline_ids.get(layer, ()):
                 continue
             coords = _way_coords(elem, nodes_by_id)
             if layer == "roads":

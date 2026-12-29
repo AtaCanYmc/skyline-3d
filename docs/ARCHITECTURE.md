@@ -1,6 +1,16 @@
 # Mimari ve Veri Hattı
 
-`skyline-3d` dört aşamalı bir veri ve geometri hattı izler. Çekirdek modüller `src/skyline_3d/` altında yer alır; `mesh_horizon.py` `v0.2` kapsamında eklenecektir.
+`skyline-3d` dört aşamalı bir veri ve geometri hattı izler. `mesh_horizon.py` `v0.2` kapsamında eklenecektir.
+
+## Katmanlar
+
+| Katman | Sorumluluk |
+| :--- | :--- |
+| `skyline_3d/core/` | Arayüzden bağımsız veri ve geometri hattı. Terminale yazmaz, argüman ayrıştırmaz. |
+| `skyline_3d/cli.py` | Komut satırı argümanları, metin çıktısı ve çıkış kodları. |
+| `skyline_3d/mcp.py` | Yapay zeka araçları için MCP sunucusu. İsteğe bağlı `mcp` paketini gerektirir. |
+
+Bağımlılık yönü tektir: `cli.py` ve `mcp.py` yalnızca `core` paketini kullanır, birbirlerini içe aktarmaz. `core` da arayüzleri içe aktarmaz. İki arayüz de aynı işi `core/pipeline.py` içindeki `build_model()` ile yapar.
 
 ## Veri Akışı
 
@@ -45,3 +55,4 @@ flowchart LR
 
 - Üretilen mesh üzerinde `is_watertight`, pozitif hacim ve minimum duvar kalınlığı doğrulaması çalıştırır.
 - Doğrulamadan geçen modelleri `STL` ve `3MF` biçiminde diske yazar.
+- İsteğe bağlı kuşbakışı SVG önizlemesi `preview.py` tarafından üretilir.

@@ -30,4 +30,4 @@ Hedef: Tekrarlanabilir proje profilleri ve dış araçlarla entegrasyon.
 - [ ] TOML tabanlı konfigürasyon dosyası desteği: `skyline-3d build --config izmir.toml`.
 - [ ] Hafif 3B önizleme çıktısı: HTML veya SVG ve PNG kesit önizlemesi.
 - [ ] İsteğe bağlı yol ve su yüzeyi katmanı: gölet, deniz, ana arter kabartması veya oyuğu.
-- [ ] MCP veya hafif HTTP sarmalayıcı ile yapay zeka araçlarından çağrılabilme.
+- [x] MCP veya hafif HTTP sarmalayıcı ile yapay zeka araçlarından çağrılabilme.

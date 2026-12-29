@@ -28,7 +28,9 @@ skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
 
 ## Architecture
 
-`cli.py` runs a linear pipeline; each stage hands a frozen dataclass or mesh to the next:
+`core/` holds everything that does not depend on an interface. `cli.py` and `mcp.py` are thin adapters that only import `core`, never each other. Both call `core.build_model()` in `core/pipeline.py`, so new build options belong there first.
+
+The pipeline is linear; each stage hands a frozen dataclass or mesh to the next (paths are relative to `core/`):
 
 1. `osm.py`: Overpass JSON (from `--input-osm`, disk cache, or network) to `RawBuilding`, with rings in WGS84 `(lon, lat)` order. Ways that belong to a building relation are skipped so they are not emitted twice.
 2. `normalize.py`: `RawBuilding` to `NormalizationResult`. All 2D work happens here: UTM projection, scaling, clipping, thin-wall filtering, height resolution, overlap removal.
@@ -40,9 +42,12 @@ Details that span modules:
 - **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
 - **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.
+- **Overlay grid**: Shapely overlays in `normalize.py` run on a 1-micron grid (`GRID_MM`). Without it, `difference` can return wrong results for footprints with nearly identical edges.
+- **Watertight means after vertex merging**: a mesh can be closed in memory yet get a non-manifold edge once a file reader merges coincident vertices. `validate_mesh` merges first, and `mesh_blocks.py` retries with the next `SEAMS_MM` width if an edge is pinched. In layered 3MF files each object is validated separately, because neighbouring objects share walls.
 - **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m). Unparseable or non-positive values fall through to the next source.
-- **Cache key**: a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. Entries never expire; use `--no-cache` to force fresh data.
-- **Exit codes**: `main()` turns `RuntimeError`, `ValueError` (including the project exceptions derived from them) and `FileNotFoundError` into exit code 1 with a one-line error. Other exceptions surface as tracebacks.
+- **Cache**: keyed by a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. Responses with a `remark` are partial and are not cached. Entries never expire; use `--no-cache` to force fresh data.
+- **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
+- **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
 `--mode horizon` is a stub that exits with code 2. The `mesh_horizon.py` described in `docs/ARCHITECTURE.md` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).
 

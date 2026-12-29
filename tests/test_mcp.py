@@ -1,0 +1,81 @@
+"""Tests for the MCP server through a real stdio client session."""
+
+from __future__ import annotations
+
+import asyncio
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
+
+from skyline_3d import mcp as mcp_module
+from skyline_3d.core import osm
+
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
+PLACE = {"lat": 38.4237, "lon": 27.1428, "radius_m": 200.0}
+
+
+@pytest.fixture(autouse=True)
+def offline_osm(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = osm.fetch_overpass_payload(38.4237, 27.1428, 200.0, fixture_path=FIXTURE_PATH)
+    monkeypatch.setattr(osm, "fetch_overpass_payload", lambda *args, **kwargs: payload)
+
+
+@pytest.mark.parametrize(("name", "layers"), [("city.stl", False), ("city.3mf", True)])
+def test_build_then_inspect(name: str, layers: bool, tmp_path: Path) -> None:
+    out = tmp_path / name
+    built = mcp_module.build_model(**PLACE, out=str(out), layers=layers)
+    assert built["path"] == str(out.resolve())
+    assert built["building_count"] == 4
+
+    inspected = mcp_module.inspect_model(str(out))
+    assert inspected["is_watertight"] is True
+    assert inspected["volume_mm3"] == pytest.approx(built["volume_mm3"], rel=1e-4)
+
+
+def test_build_never_overwrites_a_file(tmp_path: Path) -> None:
+    existing = tmp_path / "city.stl"
+    existing.write_text("keep me", encoding="utf-8")
+    with pytest.raises(ToolError, match="already exists"):
+        mcp_module.build_model(**PLACE, out=str(existing))
+    assert existing.read_text(encoding="utf-8") == "keep me"
+
+
+def test_expected_failures_become_tool_errors(tmp_path: Path) -> None:
+    with pytest.raises(ToolError, match="Unsupported output format"):
+        mcp_module.build_model(**PLACE, out=str(tmp_path / "city.obj"))
+    with pytest.raises(ToolError, match="not found"):
+        mcp_module.inspect_model(str(tmp_path / "missing.stl"))
+
+
+def test_stdio_server_lists_and_runs_tools(tmp_path: Path) -> None:
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    async def talk() -> tuple[set[str], Any]:
+        params = StdioServerParameters(command=sys.executable, args=["-m", "skyline_3d.mcp"])
+        async with stdio_client(params) as streams, ClientSession(*streams) as session:
+            await session.initialize()
+            tools = await session.list_tools()
+            missing = str(tmp_path / "missing.stl")
+            result = await session.call_tool("inspect_model", {"path": missing})
+            return {tool.name for tool in tools.tools}, result
+
+    names, result = asyncio.run(asyncio.wait_for(talk(), timeout=30))
+    assert names == {"build_model", "inspect_model"}
+    assert result.is_error
+    assert "Mesh file not found" in result.content[0].text
+
+
+def test_core_and_cli_do_not_need_the_mcp_package() -> None:
+    code = (
+        "import sys; sys.modules['mcp'] = None\n"
+        "import skyline_3d.cli\n"
+        "try:\n    import skyline_3d.mcp\n"
+        "except SystemExit as exc:\n    print(exc)\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert "skyline-3d[mcp]" in done.stdout

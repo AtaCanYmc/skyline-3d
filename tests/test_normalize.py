@@ -8,15 +8,14 @@ from pathlib import Path
 import pytest
 from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon
 
-from skyline_3d.normalize import (
+from skyline_3d.core.geometry import clean_geometry, extract_polygonal
+from skyline_3d.core.normalize import (
     NormalizationError,
-    _clean_geometry,
-    _extract_polygonal,
     normalize_buildings,
     parse_height_meters,
     utm_epsg_for_wgs84,
 )
-from skyline_3d.osm import RawBuilding, fetch_buildings
+from skyline_3d.core.osm import RawBuilding, fetch_buildings
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 
@@ -161,7 +160,7 @@ def test_overlap_sliver_removed_by_min_wall_mm() -> None:
 
 def test_self_intersecting_bowtie_and_geometry_collection_cleanup() -> None:
     bowtie = Polygon([(0, 0), (10, 10), (10, 0), (0, 10), (0, 0)])
-    cleaned = _clean_geometry(bowtie)
+    cleaned = clean_geometry(bowtie)
     assert cleaned is not None
     assert cleaned.is_valid
     assert cleaned.area == pytest.approx(50.0)
@@ -173,10 +172,10 @@ def test_self_intersecting_bowtie_and_geometry_collection_cleanup() -> None:
             MultiPolygon([Polygon([(4, 4), (6, 4), (6, 6), (4, 6)])]),
         ]
     )
-    extracted = _extract_polygonal(gc)
+    extracted = extract_polygonal(gc)
     assert isinstance(extracted, MultiPolygon)
     assert extracted.area == pytest.approx(8.0)
 
-    assert _extract_polygonal(LineString([(0, 0), (1, 1)])) is None
-    assert _extract_polygonal(GeometryCollection([LineString([(0, 0), (1, 1)])])) is None
-    assert _clean_geometry(Polygon()) is None
+    assert extract_polygonal(LineString([(0, 0), (1, 1)])) is None
+    assert extract_polygonal(GeometryCollection([LineString([(0, 0), (1, 1)])])) is None
+    assert clean_geometry(Polygon()) is None

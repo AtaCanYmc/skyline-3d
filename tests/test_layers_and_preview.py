@@ -8,17 +8,17 @@ from pathlib import Path
 import pytest
 import trimesh
 
-from skyline_3d import osm
 from skyline_3d.cli import main
-from skyline_3d.export import (
+from skyline_3d.core import osm
+from skyline_3d.core.export import (
     MeshValidationError,
     export_mesh,
     export_scene_3mf,
     inspect_mesh,
-    render_preview_svg,
 )
-from skyline_3d.mesh_blocks import build_blocks_layers, build_blocks_mesh
-from skyline_3d.normalize import normalize_buildings
+from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
+from skyline_3d.core.normalize import normalize_buildings
+from skyline_3d.core.preview import render_preview_svg
 
 
 def _sample_layers_payload() -> dict[str, object]:

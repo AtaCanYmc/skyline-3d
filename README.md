@@ -9,6 +9,7 @@ Seçilen enlem ve boylam etrafındaki OpenStreetMap bina verilerinden, arazi top
 - [Hedef](#hedef)
 - [Kurulum](#kurulum)
 - [CLI Kullanımı](#cli-kullanımı)
+- [MCP Sunucusu](#mcp-sunucusu)
 - [Çıktı Modları](#çıktı-modları)
 - [Kapsam Dışı](#kapsam-dışı)
 - [Depo Yapısı](#depo-yapısı)
@@ -75,6 +76,29 @@ skyline-3d inspect konak-blocks.stl
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
 
+## MCP Sunucusu
+
+Yapay zeka araçları modeli MCP üzerinden üretip denetleyebilir. MCP desteği isteğe bağlı bir pakettir:
+
+```bash
+pip install -e ".[mcp]"
+```
+
+MCP istemcisine eklenecek yapılandırma:
+
+```json
+{
+  "mcpServers": {
+    "skyline-3d": { "command": "/tam/yol/.venv/bin/skyline-3d-mcp" }
+  }
+}
+```
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `build_model` | Koordinattan `STL` veya `3MF` üretir. Var olan bir dosyanın üzerine yazmaz. |
+| `inspect_model` | Var olan bir dosyanın su geçirmezlik, hacim ve boyut bilgilerini döndürür. |
+
 ## Çıktı Modları
 
 | Mod | Açıklama | Durum |
@@ -115,16 +139,25 @@ Aşağıdaki kalemler `v0.1` kapsamı dışındadır:
 │   └── skyline_3d/
 │       ├── __init__.py
 │       ├── cli.py
-│       ├── export.py
-│       ├── mesh_blocks.py
-│       ├── normalize.py
-│       └── osm.py
+│       ├── mcp.py
+│       └── core/
+│           ├── __init__.py
+│           ├── export.py
+│           ├── geometry.py
+│           ├── mesh_blocks.py
+│           ├── normalize.py
+│           ├── osm.py
+│           ├── pipeline.py
+│           └── preview.py
 ├── tests/
 │   ├── fixtures/
 │   │   └── sample_overpass.json
+│   ├── test_layers_and_preview.py
+│   ├── test_mcp.py
 │   ├── test_mesh_and_cli.py
 │   ├── test_normalize.py
-│   └── test_osm.py
+│   ├── test_osm.py
+│   └── test_robustness.py
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
