@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, replace
+from itertools import groupby
 
-from pyproj import Transformer
 from shapely import STRtree, difference, intersection, union_all
 from shapely.geometry import LineString, MultiPolygon, Polygon
 
@@ -15,7 +16,7 @@ from skyline_3d.core.coastline import sea_from_coastlines
 from skyline_3d.core.geometry import GRID_MM, clean_geometry, extract_polygonal
 from skyline_3d.core.osm import RawBuilding, RawFeature
 from skyline_3d.core.plate import city_area
-from skyline_3d.core.projection import utm_epsg_for_wgs84, validate_coordinates
+from skyline_3d.core.projection import CityGrid, validate_coordinates
 from skyline_3d.core.roofs import (
     MIN_ROOF_MM,
     Roof,
@@ -37,6 +38,8 @@ TOWER_MIN_HEIGHT_M = 15.0
 PARTS_COVER_SHARE = 0.5
 MIN_BUILDING_MM = 0.2
 DEFAULT_PIER_WIDTH_M = 4.0
+DEFAULT_ROUTE_MM = 1.2
+MIN_ROUTE_MM = 0.4
 # Bridges keep this much ground next to the road, so the deck stands out from the water.
 BRIDGE_EDGE_MM = 0.4
 ROAD_WIDTHS_M: dict[str, float] = {
@@ -71,6 +74,7 @@ class NormalizedBuilding:
     roof: Roof | None = None
     # The building a part belongs to. Empty for a building of its own.
     owner_id: str = ""
+    highlighted: bool = False
 
     @property
     def walls_mm(self) -> float:
@@ -94,6 +98,8 @@ class NormalizationResult:
     parks: Polygon | MultiPolygon | None = None
     roads: Polygon | MultiPolygon | None = None
     shape: str = "square"
+    route: Polygon | MultiPolygon | None = None
+    rotate_deg: float = 0.0
 
     @property
     def building_count(self) -> int:
@@ -160,37 +166,28 @@ def _widen_tower(
 
 def _project_ring(
     ring: list[tuple[float, float]],
-    transformer: Transformer,
-    center_x: float,
-    center_y: float,
+    grid: CityGrid,
     scale_mm_per_m: float,
     half_width_mm: float,
 ) -> list[tuple[float, float]]:
     lons = [pt[0] for pt in ring]
     lats = [pt[1] for pt in ring]
-    xs, ys = transformer.transform(lons, lats)
+    xs, ys = grid.from_wgs84(lons, lats)
     return [
-        (
-            (x - center_x) * scale_mm_per_m + half_width_mm,
-            (y - center_y) * scale_mm_per_m + half_width_mm,
-        )
-        for x, y in zip(xs, ys, strict=True)
+        (x * scale_mm_per_m + half_width_mm, y * scale_mm_per_m + half_width_mm)
+        for x, y in zip(xs.tolist(), ys.tolist(), strict=True)
     ]
 
 
 def _build_footprint(
     raw: RawBuilding | RawFeature,
-    transformer: Transformer,
-    center_x: float,
-    center_y: float,
+    grid: CityGrid,
     scale_mm_per_m: float,
     half_width_mm: float,
 ) -> Polygon | MultiPolygon | None:
     outer_polys: list[Polygon | MultiPolygon] = []
     for ring in raw.outer_rings:
-        projected = _project_ring(
-            ring, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
-        )
+        projected = _project_ring(ring, grid, scale_mm_per_m, half_width_mm)
         if len(projected) < 4:
             continue
         poly = clean_geometry(Polygon(projected))
@@ -207,9 +204,7 @@ def _build_footprint(
     if raw.inner_rings:
         hole_polys: list[Polygon | MultiPolygon] = []
         for ring in raw.inner_rings:
-            projected = _project_ring(
-                ring, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
-            )
+            projected = _project_ring(ring, grid, scale_mm_per_m, half_width_mm)
             if len(projected) < 4:
                 continue
             hole = clean_geometry(Polygon(projected))
@@ -247,9 +242,7 @@ def _apply_min_wall_filter(
 def _normalize_polygon_layer(
     features: list[RawFeature] | None,
     *,
-    transformer: Transformer,
-    center_x: float,
-    center_y: float,
+    grid: CityGrid,
     scale_mm_per_m: float,
     half_width_mm: float,
     clip_box: Polygon,
@@ -258,9 +251,7 @@ def _normalize_polygon_layer(
 ) -> Polygon | MultiPolygon | None:
     polys: list[Polygon | MultiPolygon] = [] if extra is None else [extra]
     for feat in features or []:
-        geom = _build_footprint(
-            feat, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
-        )
+        geom = _build_footprint(feat, grid, scale_mm_per_m, half_width_mm)
         if geom is None:
             continue
         clipped = extract_polygonal(geom.intersection(clip_box))
@@ -281,9 +272,7 @@ def _normalize_polygon_layer(
 def _normalize_road_layer(
     features: list[RawFeature] | None,
     *,
-    transformer: Transformer,
-    center_x: float,
-    center_y: float,
+    grid: CityGrid,
     scale_mm_per_m: float,
     half_width_mm: float,
     clip_box: Polygon,
@@ -298,9 +287,7 @@ def _normalize_road_layer(
         road_width_m = ROAD_WIDTHS_M.get(feat.tags.get("highway", ""), 5.5)
         half_road_mm = max(min_half_mm, (road_width_m * scale_mm_per_m) / 2.0)
         for line_coords in feat.outer_rings:
-            projected = _project_ring(
-                line_coords, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
-            )
+            projected = _project_ring(line_coords, grid, scale_mm_per_m, half_width_mm)
             if len(projected) < 2:
                 continue
             line = LineString(projected)
@@ -328,15 +315,13 @@ def _bridge_decks(
     decks: list[RawFeature] | None,
     roads: list[RawFeature] | None,
     *,
-    transformer: Transformer,
-    center_x: float,
-    center_y: float,
+    grid: CityGrid,
     scale_mm_per_m: float,
     half_width_mm: float,
     min_wall_mm: float,
 ) -> Polygon | MultiPolygon | None:
     """Return piers and bridges, which keep the ground level where they cross water."""
-    frame = (transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
+    frame = (grid, scale_mm_per_m, half_width_mm)
     min_half_mm = max(0.35, min_wall_mm * 0.5)
     lines: list[tuple[list[tuple[float, float]], float]] = []
     shapes: list[Polygon | MultiPolygon] = []
@@ -361,6 +346,65 @@ def _bridge_decks(
     return extract_polygonal(union_all(shapes, grid_size=GRID_MM)) if shapes else None
 
 
+def _normalize_route(
+    lines: list[list[tuple[float, float]]],
+    *,
+    grid: CityGrid,
+    scale_mm_per_m: float,
+    half_width_mm: float,
+    clip_box: Polygon,
+    route_mm: float,
+    subtract: list[Polygon | MultiPolygon],
+) -> Polygon | MultiPolygon:
+    """Widen a route to a printable strip that runs around the buildings."""
+    nearby = clip_box.buffer(2.0 * route_mm)
+    strips: list[Polygon | MultiPolygon] = []
+    for line in lines:
+        points = _project_ring(line, grid, scale_mm_per_m, half_width_mm)
+        # Points on the far side of the world have no position on this grid.
+        for usable, run in groupby(points, key=lambda p: math.isfinite(p[0] + p[1])):
+            path = list(run)
+            if usable and len(path) >= 2:
+                # Recorders store far more points than a printer can show.
+                part = LineString(path).simplify(route_mm / 20.0).intersection(nearby)
+                if part.length > 0.0:
+                    strips.append(part.buffer(route_mm / 2.0))
+    route = None
+    if strips:
+        route = extract_polygonal(union_all(strips, grid_size=GRID_MM))
+        route = extract_polygonal(intersection(route, clip_box, grid_size=GRID_MM))
+    if route is None or route.is_empty:
+        points = [point for line in lines for point in line]
+        lon, lat = points[len(points) // 2]
+        raise NormalizationError(
+            f"The route does not cross the plate. Its middle is at {lat:.5f}, {lon:.5f}."
+        )
+    for mask in subtract:
+        route = extract_polygonal(difference(route, mask, grid_size=GRID_MM))
+        # Recorded positions stray into buildings, which leaves slivers along the walls.
+        route = None if route is None else _apply_min_wall_filter(route, MIN_ROUTE_MM)
+        if route is None:
+            raise NormalizationError("The route is completely covered by buildings.")
+    return route
+
+
+def _mark_highlights(
+    buildings: list[NormalizedBuilding], highlight: Collection[str]
+) -> list[NormalizedBuilding]:
+    """Mark buildings by OSM id. The id of an outline includes all of its parts."""
+    present = {b.osm_id for b in buildings} | {b.owner_id for b in buildings if b.owner_id}
+    for osm_id in highlight:
+        if osm_id not in present:
+            raise NormalizationError(
+                f"Building {osm_id!r} is not on the plate. Expected an id such as way/123 of a "
+                "building in the area that is large enough to print."
+            )
+    return [
+        replace(b, highlighted=True) if b.osm_id in highlight or b.owner_id in highlight else b
+        for b in buildings
+    ]
+
+
 def normalize_buildings(
     raw_buildings: list[RawBuilding],
     *,
@@ -382,6 +426,10 @@ def normalize_buildings(
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     uneven_ground: bool = False,
+    rotate_deg: float = 0.0,
+    highlight: Collection[str] = (),
+    route_lines: list[list[tuple[float, float]]] | None = None,
+    route_mm: float = DEFAULT_ROUTE_MM,
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
@@ -399,6 +447,8 @@ def normalize_buildings(
         raise ValueError(f"Invalid level_height_m {level_height_m!r}: expected finite value > 0.")
     if not math.isfinite(min_tower_mm) or min_tower_mm < 0.0:
         raise ValueError(f"Invalid min_tower_mm {min_tower_mm!r}: expected finite value >= 0.")
+    if not math.isfinite(route_mm) or route_mm < MIN_ROUTE_MM:
+        raise ValueError(f"Invalid route_mm {route_mm!r}: expected {MIN_ROUTE_MM} mm or more.")
     clip_box = city_area(shape, width_mm)
     if not raw_buildings and not part_features:
         raise NormalizationError(
@@ -406,9 +456,7 @@ def normalize_buildings(
             "Try increasing --radius or checking coordinates."
         )
 
-    epsg = utm_epsg_for_wgs84(lat, lon)
-    transformer = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
-    center_x, center_y = transformer.transform(lon, lat)
+    grid = CityGrid(lat, lon, rotate_deg)
 
     scale_mm_per_m = width_mm / (2.0 * radius_m)
     half_width_mm = width_mm / 2.0
@@ -416,7 +464,7 @@ def normalize_buildings(
     filtered_count = 0
 
     def project(raw: RawBuilding) -> Polygon | MultiPolygon | None:
-        return _build_footprint(raw, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
+        return _build_footprint(raw, grid, scale_mm_per_m, half_width_mm)
 
     def measure(
         raw: RawBuilding,
@@ -474,7 +522,7 @@ def normalize_buildings(
         shape = roof_shape(raw.tags)
         roof = None
         if shape is not None and roof_mm >= MIN_ROOF_MM:
-            roof = build_roof(raw.tags, shape, geom, roof_mm)
+            roof = build_roof(raw.tags, shape, geom, roof_mm, north_deg=rotate_deg)
         return NormalizedBuilding(
             osm_id=raw.osm_id,
             geometry=filtered,
@@ -598,6 +646,8 @@ def normalize_buildings(
     if not resolved:
         raise NormalizationError("No valid building geometry remained after overlap resolution.")
 
+    resolved = _mark_highlights(resolved, frozenset(highlight))
+
     missing_height_count = len(
         {b.owner_id or b.osm_id for b in resolved if b.height_source == "default"}
     )
@@ -606,9 +656,7 @@ def normalize_buildings(
     building_masks = [building_union] if building_union is not None else []
     roads_geom = _normalize_road_layer(
         road_features,
-        transformer=transformer,
-        center_x=center_x,
-        center_y=center_y,
+        grid=grid,
         scale_mm_per_m=scale_mm_per_m,
         half_width_mm=half_width_mm,
         clip_box=clip_box,
@@ -619,15 +667,13 @@ def normalize_buildings(
     if roads_geom is not None:
         water_masks.append(roads_geom)
     coastlines = [
-        _project_ring(line, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
+        _project_ring(line, grid, scale_mm_per_m, half_width_mm)
         for feat in coastline_features or []
         for line in feat.outer_rings
     ]
     water_geom = _normalize_polygon_layer(
         water_features,
-        transformer=transformer,
-        center_x=center_x,
-        center_y=center_y,
+        grid=grid,
         scale_mm_per_m=scale_mm_per_m,
         half_width_mm=half_width_mm,
         clip_box=clip_box,
@@ -640,9 +686,7 @@ def normalize_buildings(
         decks_geom = _bridge_decks(
             deck_features,
             road_features,
-            transformer=transformer,
-            center_x=center_x,
-            center_y=center_y,
+            grid=grid,
             scale_mm_per_m=scale_mm_per_m,
             half_width_mm=half_width_mm,
             min_wall_mm=min_wall_mm,
@@ -652,11 +696,21 @@ def normalize_buildings(
     park_masks = list(water_masks)
     if all_water is not None:
         park_masks.append(all_water)
+    route_geom = None
+    if route_lines is not None:
+        route_geom = _normalize_route(
+            route_lines,
+            grid=grid,
+            scale_mm_per_m=scale_mm_per_m,
+            half_width_mm=half_width_mm,
+            clip_box=clip_box,
+            route_mm=route_mm,
+            subtract=building_masks,
+        )
+        park_masks.append(route_geom)
     parks_geom = _normalize_polygon_layer(
         park_features,
-        transformer=transformer,
-        center_x=center_x,
-        center_y=center_y,
+        grid=grid,
         scale_mm_per_m=scale_mm_per_m,
         half_width_mm=half_width_mm,
         clip_box=clip_box,
@@ -668,7 +722,7 @@ def normalize_buildings(
         scale_mm_per_m=scale_mm_per_m,
         width_mm=width_mm,
         depth_mm=width_mm,
-        utm_epsg=epsg,
+        utm_epsg=grid.epsg,
         total_input=len(raw_buildings) + len(parts_by_outline.get(None, [])),
         missing_height_count=missing_height_count,
         filtered_count=filtered_count,
@@ -676,4 +730,6 @@ def normalize_buildings(
         parks=parks_geom,
         roads=roads_geom,
         shape=shape,
+        route=route_geom,
+        rotate_deg=rotate_deg,
     )

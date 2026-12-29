@@ -66,7 +66,7 @@ def test_stdio_server_lists_and_runs_tools(tmp_path: Path) -> None:
             return {tool.name for tool in tools.tools}, result
 
     names, result = asyncio.run(asyncio.wait_for(talk(), timeout=30))
-    assert names == {"build_model", "inspect_model"}
+    assert names == {"build_model", "find_place", "inspect_model"}
     assert result.is_error
     assert "Mesh file not found" in result.content[0].text
 
@@ -94,6 +94,18 @@ def test_preview_and_print_checks(tmp_path: Path) -> None:
         mcp_module.build_model(**PLACE, out=str(tmp_path / "new.stl"), preview=str(page))
     with pytest.raises(ToolError, match="Invalid bed size"):
         mcp_module.inspect_model(str(out), bed="big")
+
+
+def test_find_place(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from skyline_3d.core import places
+
+    monkeypatch.setattr(places, "DEFAULT_CACHE_DIR", tmp_path)
+    answer = b'[{"display_name":"Galata","lat":"41","lon":"29","osm_type":"way","osm_id":7}]'
+    monkeypatch.setattr(places, "_request", lambda url, timeout: answer)
+    expected = {"name": "Galata", "lat": 41.0, "lon": 29.0, "osm_id": "way/7"}
+    assert mcp_module.find_place("Galata") == expected
+    with pytest.raises(ToolError, match="empty"):
+        mcp_module.find_place("")
 
 
 def test_terrain_reports_its_relief_and_credit(

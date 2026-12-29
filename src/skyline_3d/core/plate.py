@@ -93,6 +93,16 @@ def city_area(shape: str, width_mm: float) -> Polygon:
     return set_precision(outline.buffer(-_CLIP_INSET_MM, join_style="mitre"), GRID_MM)
 
 
+def route_area(shape: str, width_mm: float) -> Polygon:
+    """Return the area of a route in a single solid.
+
+    On a curved plate it ends halfway into the rim outside the city area. Ending on the same line
+    as the water below it would pinch the solid there.
+    """
+    area = city_area(shape, width_mm)
+    return area if shape == "square" else area.buffer(_CLIP_INSET_MM / 2.0, join_style="mitre")
+
+
 def validate_plate_style(style: PlateStyle, *, width_mm: float, base_mm: float) -> None:
     """Reject options that cannot produce a printable plate."""
     frame = style.frame_mm

@@ -121,9 +121,17 @@ def roof_span(footprint: Polygon | MultiPolygon) -> float:
 
 
 def build_roof(
-    tags: dict[str, str], shape: str, footprint: Polygon | MultiPolygon, height_mm: float
+    tags: dict[str, str],
+    shape: str,
+    footprint: Polygon | MultiPolygon,
+    height_mm: float,
+    *,
+    north_deg: float = 0.0,
 ) -> Roof:
-    """Describe the roof envelope of a footprint."""
+    """Describe the roof envelope of a footprint.
+
+    north_deg is the direction of north on the plate, in degrees clockwise from up.
+    """
     direction = parse_direction(tags.get("roof:direction"))
 
     if shape in ("pyramidal", "dome"):
@@ -141,6 +149,7 @@ def build_roof(
     ridge, across, _, _ = _axes(footprint)
     if direction is not None:
         # The tag gives the way the slope faces, which is across the ridge.
+        direction += north_deg
         facing = (math.sin(math.radians(direction)), math.cos(math.radians(direction)))
         if shape == "skillion":
             across, ridge = facing, (-facing[1], facing[0])

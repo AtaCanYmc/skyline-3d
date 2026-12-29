@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
@@ -42,6 +43,9 @@ def build_model(
     mode: Literal["blocks", "horizon"] = "blocks",
     bearing_deg: float = 0.0,
     preview: str | None = None,
+    rotate_deg: float = 0.0,
+    route: str | None = None,
+    highlight: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
@@ -55,6 +59,9 @@ def build_model(
     plate options.
     `engrave_credit` puts the map credit, scale and coordinates on the underside. `preview` is a
     second path: .html for an offline 3D page, .png for a picture, .svg for a plan.
+    `rotate_deg` turns the city clockwise on the base. `route` is the path of a GPX file whose
+    tracks are raised on the ground. `highlight` lists OSM ids such as "way/123" of buildings that
+    become their own part, which needs `layers` and .3mf. Use `find_place` for coordinates and ids.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
@@ -87,6 +94,9 @@ def build_model(
             min_tower_mm=min_tower_mm,
             mode=mode,
             bearing_deg=bearing_deg,
+            rotate_deg=rotate_deg,
+            route=None if route is None else Path(route).expanduser().resolve(),
+            highlight=highlight or (),
         )
     except core.EXPECTED_ERRORS as exc:
         raise ToolError(str(exc)) from exc
@@ -99,6 +109,19 @@ def build_model(
         "terrain_relief_mm": 0.0 if result.ground is None else round(result.ground.relief_mm, 1),
         "terrain_credit": None if result.ground is None else TERRAIN_CREDIT,
     }
+
+
+@server.tool()
+def find_place(name: str) -> dict[str, Any]:
+    """Look up a place name and return its full name, WGS84 coordinates and OSM id.
+
+    Sends the name to the public Nominatim server of OpenStreetMap. Check that the returned name
+    is the place that the user means before building.
+    """
+    try:
+        return asdict(core.find_place(name))
+    except core.EXPECTED_ERRORS as exc:
+        raise ToolError(str(exc)) from exc
 
 
 @server.tool()

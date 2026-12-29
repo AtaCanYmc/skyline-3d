@@ -137,7 +137,7 @@ def print_report(
     buildings = [
         mesh
         for name, mesh in parts.items()
-        if name == "buildings" or name.startswith("buildings (")
+        if name.partition(" (")[0] in ("buildings", "highlight")
     ]
     measured = [_thinnest_wall(mesh) for mesh in buildings or parts.values()]
     wall, place = min(measured, key=lambda result: math.inf if result[0] is None else result[0])

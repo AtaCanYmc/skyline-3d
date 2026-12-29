@@ -17,12 +17,11 @@ from pathlib import Path
 
 import numpy as np
 import shapely
-from pyproj import Transformer
 from shapely.geometry import MultiPolygon, Polygon
 
 from skyline_3d.core.normalize import NormalizedBuilding
 from skyline_3d.core.osm import DEFAULT_CACHE_DIR, USER_AGENT
-from skyline_3d.core.projection import plate_bounds, utm_epsg_for_wgs84
+from skyline_3d.core.projection import CityGrid, plate_bounds
 
 logger = logging.getLogger(__name__)
 
@@ -245,17 +244,16 @@ def _read_tile(
     return top * (1.0 - fy) + bottom * fy
 
 
-def _sample_points(lat: float, lon: float, radius_m: float) -> tuple[np.ndarray, np.ndarray, int]:
+def _sample_points(
+    lat: float, lon: float, radius_m: float, rotate_deg: float = 0.0
+) -> tuple[np.ndarray, np.ndarray, int]:
     """Return latitudes and longitudes of a square sample grid around the plate."""
     cells = max(4, math.ceil(2.0 * radius_m / SAMPLE_M))
     step = 2.0 * radius_m / cells
     axis = (np.arange(-MARGIN_SAMPLES, cells + MARGIN_SAMPLES + 1) * step) - radius_m
-    to_utm = Transformer.from_crs("EPSG:4326", utm_epsg_for_wgs84(lat, lon), always_xy=True)
-    x, y = to_utm.transform(lon, lat)
-    grid_x, grid_y = np.meshgrid(x + axis, y + axis)
-    lons, lats = to_utm.transform(grid_x.ravel(), grid_y.ravel(), direction="INVERSE")
-    lons = (np.asarray(lons) + 180.0) % 360.0 - 180.0
-    return np.asarray(lats), lons, len(axis)
+    grid_x, grid_y = np.meshgrid(axis, axis)
+    lons, lats = CityGrid(lat, lon, rotate_deg).to_wgs84(grid_x.ravel(), grid_y.ravel())
+    return lats, (lons + 180.0) % 360.0 - 180.0, len(axis)
 
 
 def fetch_elevation(
@@ -263,16 +261,20 @@ def fetch_elevation(
     lon: float,
     radius_m: float,
     *,
+    rotate_deg: float = 0.0,
     cache_dir: Path | None = None,
     use_cache: bool = True,
     timeout: float = 60.0,
 ) -> np.ndarray | None:
     """Return elevations in meters around the plate, or None where no data is published."""
-    bounds = plate_bounds(lat, lon, radius_m)
+    bounds = plate_bounds(lat, lon, radius_m, rotate_deg)
     key = f"glo30 {bounds} {SAMPLE_M} {MARGIN_SAMPLES}"
+    if rotate_deg % 360.0 != 0.0:
+        # Different angles can share the same bounds.
+        key += f" {rotate_deg % 360.0}"
     name = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
     cache_file = (cache_dir or DEFAULT_CACHE_DIR) / f"terrain-{name}.npy"
-    lats, lons, size = _sample_points(lat, lon, radius_m)
+    lats, lons, size = _sample_points(lat, lon, radius_m, rotate_deg)
     if use_cache and cache_file.exists():
         try:
             cached = np.load(cache_file, allow_pickle=False)

@@ -29,11 +29,13 @@ Effect of the radius with a `160 mm` base:
 
 ## Multi-Color Printing
 
-A `3MF` built with `--layers` contains one object with up to seven parts. Each part has a color from `--palette` and a filament number, and parts with the same color share a filament.
+A `3MF` built with `--layers` contains one object with up to nine parts. Each part has a color from `--palette` and a filament number, and parts with the same color share a filament.
 
 | Object | Example filament | Position on the default base |
 | :--- | :--- | :--- |
 | `buildings` | Matte white | On top of the base |
+| `highlight` | Gold or another accent | On top of the base, like `buildings` |
+| `route` | Red or another accent | `0.6 mm` above the base |
 | `label` | Matte white or gold | `0.4 mm` above the frame |
 | `frame` | Black or wood | Around the base, `2 mm` higher than its surface |
 | `parks` | Matte sage green | `0.3 mm` above the base |
@@ -48,7 +50,9 @@ Load your filaments in the order of the part numbers, or change the assignment i
 | White | `base`, `buildings`, `label` |
 | Dark grey | `roads`, `frame` |
 | Sage green | `parks` |
-| Petrol blue | `water` |
+| Petrol blue | `water`, `highlight`, `route` |
+
+To give the route or a highlighted building its own filament, set its color, for example `--palette classic,route=#D9442E`. This can need a fifth filament.
 
 Numbers follow the parts in the file and skip missing layers, so check them in the slicer.
 

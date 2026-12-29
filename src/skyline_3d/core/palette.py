@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-LAYERS = ("base", "water", "roads", "parks", "buildings", "frame", "label")
+LAYERS = ("base", "water", "roads", "parks", "buildings", "highlight", "route", "frame", "label")
 DEFAULT_PALETTE = "classic"
 
 # Common multi-material units hold four spools, so no palette needs more than four colors.
@@ -15,6 +15,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "roads": "#30383E",
         "parks": "#7B9C76",
         "buildings": "#F4F4F0",
+        "highlight": "#0F5C78",
+        "route": "#0F5C78",
         "frame": "#30383E",
         "label": "#F4F4F0",
     },
@@ -24,6 +26,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "roads": "#E0A43A",
         "parks": "#20262B",
         "buildings": "#7A858D",
+        "highlight": "#E0A43A",
+        "route": "#1F5F8B",
         "frame": "#20262B",
         "label": "#E0A43A",
     },
@@ -33,6 +37,8 @@ PALETTES: dict[str, dict[str, str]] = {
         "roads": "#4A3327",
         "parks": "#E6DCC8",
         "buildings": "#BF6244",
+        "highlight": "#5B8FA3",
+        "route": "#BF6244",
         "frame": "#4A3327",
         "label": "#E6DCC8",
     },

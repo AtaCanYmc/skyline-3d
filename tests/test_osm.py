@@ -92,7 +92,9 @@ def test_changed_query_misses_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
     original = osm.build_overpass_query
     monkeypatch.setattr(
-        osm, "build_overpass_query", lambda *args: original(*args) + "// changed query\n"
+        osm,
+        "build_overpass_query",
+        lambda *args, **options: original(*args, **options) + "// changed query\n",
     )
     osm.fetch_buildings(38.4237, 27.1428, 250.0, cache_dir=tmp_path)
     assert len(calls) == 2
