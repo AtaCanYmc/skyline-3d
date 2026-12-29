@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -64,13 +65,22 @@ def validate_mesh(
                 "Mesh is not watertight (open edges or non-manifold geometry detected). "
                 "Pass --allow-non-manifold to inspect or export anyway."
             )
-        if volume <= 0.0:
+        if not math.isfinite(volume) or volume <= 0.0:
             raise MeshValidationError(
                 f"Mesh volume must be positive (got {volume:.4f} mm^3). "
                 "Check face winding or input polygons."
             )
 
     return report
+
+
+def validate_output_path(out_path: Path) -> str:
+    """Validate that out_path has a supported extension and return normalized file type."""
+    suffix = out_path.suffix.lower()
+    if suffix not in SUPPORTED_EXTENSIONS:
+        supported = ", ".join(sorted(SUPPORTED_EXTENSIONS))
+        raise ValueError(f"Unsupported output format {suffix!r}. Expected one of: {supported}.")
+    return suffix.lstrip(".")
 
 
 def export_mesh(
@@ -80,15 +90,9 @@ def export_mesh(
     allow_non_manifold: bool = False,
 ) -> MeshReport:
     """Validate and export a mesh to STL or 3MF."""
-    suffix = out_path.suffix.lower()
-    if suffix not in SUPPORTED_EXTENSIONS:
-        supported = ", ".join(sorted(SUPPORTED_EXTENSIONS))
-        raise ValueError(f"Unsupported output format {suffix!r}. Expected one of: {supported}.")
-
+    file_type = validate_output_path(out_path)
     report = validate_mesh(mesh, path=out_path, allow_non_manifold=allow_non_manifold)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    file_type = suffix.lstrip(".")
     try:
         mesh.export(str(out_path), file_type=file_type)
     except Exception as exc:

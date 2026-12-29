@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Iterable
 
 import numpy as np
 import trimesh
 from manifold3d import CrossSection, Manifold, OpType
-from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
 from skyline_3d.normalize import NormalizationResult
@@ -74,21 +75,27 @@ def build_blocks_mesh(
     base_mm: float = 2.5,
 ) -> trimesh.Trimesh:
     """Extrude normalized building footprints and fuse them onto a solid base plate."""
-    if base_mm <= 0.0:
-        raise ValueError(f"Invalid base_mm {base_mm!r}: expected > 0.")
+    if not math.isfinite(base_mm) or base_mm <= 0.0:
+        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
     if not normalized.buildings:
         raise ValueError("Cannot build mesh from an empty building set.")
 
     base_plate = Manifold.cube((normalized.width_mm, normalized.depth_mm, base_mm), center=False)
+    clip_box = box(0.0, 0.0, normalized.width_mm, normalized.depth_mm)
 
-    # Embed buildings slightly into the base plate to avoid coplanar face degeneracies.
+    # Embed buildings into the base plate and overlap neighbors by 5 microns so
+    # corner-touching footprints fuse cleanly without 4-face pinch edges in STL.
     embed_mm = min(0.2, base_mm * 0.5)
     z_bottom = base_mm - embed_mm
+    seam_overlap_mm = 0.005
 
     solids: list[Manifold] = [base_plate]
     for bldg in normalized.buildings:
         extrude_height = bldg.height_mm + embed_mm
-        for poly in _iter_polygons(bldg.geometry):
+        expanded = bldg.geometry.buffer(
+            seam_overlap_mm, join_style="mitre", mitre_limit=2.0
+        ).intersection(clip_box)
+        for poly in _iter_polygons(expanded):
             solid = _extrude_polygon(poly, z_bottom=z_bottom, height=extrude_height)
             if solid is not None:
                 solids.append(solid)
