@@ -14,7 +14,7 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.polygon import orient
 
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
-from skyline_3d.core.normalize import NormalizationResult
+from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
 from skyline_3d.core.plate import (
     FRAME_OVERLAP_MM,
     FRAME_RISE_MM,
@@ -122,6 +122,32 @@ def _extrude_layer(
         return None
     fused = solids[0] if len(solids) == 1 else Manifold.batch_boolean(solids, OpType.Add)
     return None if fused.is_empty() else fused
+
+
+def _building_solids(
+    building: NormalizedBuilding,
+    *,
+    z_bottom: float,
+    base_mm: float,
+    clip_box: Polygon,
+    seam_overlap_mm: float,
+) -> list[Manifold]:
+    """Extrude a footprint to its full height and cut it with the envelope of its roof."""
+    top = base_mm + building.height_mm
+    envelope = None
+    if building.roof is not None:
+        walls = top - building.roof.height_mm
+        corners = [(x, y, walls + rise) for x, y, rise in building.roof.points]
+        corners += [(x, y, z_bottom - 1.0) for x, y, _ in building.roof.points]
+        envelope = Manifold.hull_points(np.asarray(corners, dtype=np.float64))
+    solids: list[Manifold] = []
+    for poly in _iter_polygons(_offset_seam(building.geometry, seam_overlap_mm, clip_box)):
+        solid = extrude_polygon(poly, z_bottom=z_bottom, height=top - z_bottom)
+        if solid is None:
+            logger.debug("Skipped empty extrusion for %s", building.osm_id)
+            continue
+        solids.append(solid if envelope is None else solid ^ envelope)
+    return solids
 
 
 def to_trimesh(solid: Manifold) -> trimesh.Trimesh:
@@ -276,14 +302,15 @@ def _build_mesh(
         solids.append(parks_solid)
 
     for bldg in normalized.buildings:
-        extrude_height = bldg.height_mm + embed_mm
-        expanded = _offset_seam(bldg.geometry, seam_overlap_mm, clip_box)
-        for poly in _iter_polygons(expanded):
-            solid = extrude_polygon(poly, z_bottom=z_bottom, height=extrude_height)
-            if solid is not None:
-                solids.append(solid)
-            else:
-                logger.debug("Skipped empty extrusion for %s", bldg.osm_id)
+        solids.extend(
+            _building_solids(
+                bldg,
+                z_bottom=z_bottom,
+                base_mm=base_mm,
+                clip_box=clip_box,
+                seam_overlap_mm=seam_overlap_mm,
+            )
+        )
 
     solids.extend(_build_trim(normalized, base_mm=base_mm, style=style, fused=True).values())
 
@@ -345,11 +372,15 @@ def _build_layers(
 
     building_solids: list[Manifold] = []
     for bldg in normalized.buildings:
-        expanded = _offset_seam(bldg.geometry, seam_overlap_mm, clip_box)
-        for poly in _iter_polygons(expanded):
-            solid = extrude_polygon(poly, z_bottom=base_mm, height=bldg.height_mm)
-            if solid is not None:
-                building_solids.append(solid)
+        building_solids.extend(
+            _building_solids(
+                bldg,
+                z_bottom=base_mm,
+                base_mm=base_mm,
+                clip_box=clip_box,
+                seam_overlap_mm=seam_overlap_mm,
+            )
+        )
 
     if not building_solids:
         raise RuntimeError("No building solids produced for 3MF export.")

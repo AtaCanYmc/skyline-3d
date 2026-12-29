@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pyproj import Transformer
 from shapely import STRtree, difference, intersection, union_all
@@ -16,6 +16,14 @@ from skyline_3d.core.geometry import GRID_MM, clean_geometry, extract_polygonal
 from skyline_3d.core.osm import RawBuilding, RawFeature
 from skyline_3d.core.plate import city_area
 from skyline_3d.core.projection import utm_epsg_for_wgs84, validate_coordinates
+from skyline_3d.core.roofs import (
+    MIN_ROOF_MM,
+    Roof,
+    build_roof,
+    resolve_roof_height_m,
+    roof_shape,
+    roof_span,
+)
 
 DEFAULT_HEIGHT_M = 9.0
 DEFAULT_LEVEL_HEIGHT_M = 3.2
@@ -24,6 +32,12 @@ FEET_TO_METERS = 0.3048
 HEIGHT_VARIATION = 0.2
 # Only tagged buildings at least this tall count as towers.
 TOWER_MIN_HEIGHT_M = 15.0
+# From this share on, the parts describe the building and its outline only fills the gaps.
+PARTS_COVER_SHARE = 0.5
+MIN_BUILDING_MM = 0.2
+DEFAULT_PIER_WIDTH_M = 4.0
+# Bridges keep this much ground next to the road, so the deck stands out from the water.
+BRIDGE_EDGE_MM = 0.4
 ROAD_WIDTHS_M: dict[str, float] = {
     "motorway": 14.0,
     "trunk": 13.0,
@@ -53,6 +67,9 @@ class NormalizedBuilding:
     height_mm: float
     height_m: float
     height_source: str
+    roof: Roof | None = None
+    # The building a part belongs to. Empty for a building of its own.
+    owner_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +89,22 @@ class NormalizationResult:
     roads: Polygon | MultiPolygon | None = None
     shape: str = "square"
 
+    @property
+    def building_count(self) -> int:
+        """Number of buildings, with all parts of one building counted once."""
+        return len({b.owner_id or b.osm_id for b in self.buildings})
+
+
+def _parse_length_m(value: str) -> float | None:
+    """Parse a positive length in meters or feet."""
+    match = _HEIGHT_RE.match(value)
+    if match is None:
+        return None
+    length = float(match.group("value").replace(",", "."))
+    if (match.group("unit") or "m").lower() in ("ft", "feet", "'"):
+        length *= FEET_TO_METERS
+    return length if math.isfinite(length) and length > 0.0 else None
+
 
 def parse_height_meters(
     tags: dict[str, str],
@@ -80,16 +113,9 @@ def parse_height_meters(
     level_height_m: float = DEFAULT_LEVEL_HEIGHT_M,
 ) -> tuple[float, str]:
     """Resolve building height in meters using height > building:levels * 3.2 > default."""
-    raw_height = tags.get("height")
-    if raw_height:
-        match = _HEIGHT_RE.match(raw_height)
-        if match:
-            val = float(match.group("value").replace(",", "."))
-            unit = (match.group("unit") or "m").lower()
-            if unit in ("ft", "feet", "'"):
-                val *= FEET_TO_METERS
-            if math.isfinite(val) and val > 0.0:
-                return val, "height"
+    tagged = _parse_length_m(tags.get("height", ""))
+    if tagged is not None:
+        return tagged, "height"
 
     raw_levels = tags.get("building:levels")
     if raw_levels:
@@ -292,6 +318,43 @@ def _normalize_road_layer(
     return clean_geometry(merged)
 
 
+def _bridge_decks(
+    decks: list[RawFeature] | None,
+    roads: list[RawFeature] | None,
+    *,
+    transformer: Transformer,
+    center_x: float,
+    center_y: float,
+    scale_mm_per_m: float,
+    half_width_mm: float,
+    min_wall_mm: float,
+) -> Polygon | MultiPolygon | None:
+    """Return piers and bridges, which keep the ground level where they cross water."""
+    frame = (transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
+    min_half_mm = max(0.35, min_wall_mm * 0.5)
+    lines: list[tuple[list[tuple[float, float]], float]] = []
+    shapes: list[Polygon | MultiPolygon] = []
+    for feat in decks or []:
+        ring = feat.outer_rings[0]
+        if ring[0] == ring[-1]:
+            area = _build_footprint(feat, *frame)
+            if area is not None:
+                shapes.append(area)
+        else:
+            width_m = _parse_length_m(feat.tags.get("width", "")) or DEFAULT_PIER_WIDTH_M
+            lines.append((ring, max(min_half_mm, width_m * scale_mm_per_m / 2.0)))
+    for feat in roads or []:
+        if feat.tags.get("bridge", "no") != "no":
+            width_m = ROAD_WIDTHS_M.get(feat.tags.get("highway", ""), 5.5)
+            half_mm = max(min_half_mm, width_m * scale_mm_per_m / 2.0) + BRIDGE_EDGE_MM
+            lines.extend((line, half_mm) for line in feat.outer_rings)
+    for line, half_mm in lines:
+        deck = LineString(_project_ring(line, *frame)).buffer(half_mm, cap_style="flat")
+        if not deck.is_empty:
+            shapes.append(deck)
+    return extract_polygonal(union_all(shapes, grid_size=GRID_MM)) if shapes else None
+
+
 def normalize_buildings(
     raw_buildings: list[RawBuilding],
     *,
@@ -307,6 +370,8 @@ def normalize_buildings(
     park_features: list[RawFeature] | None = None,
     road_features: list[RawFeature] | None = None,
     coastline_features: list[RawFeature] | None = None,
+    part_features: list[RawBuilding] | None = None,
+    deck_features: list[RawFeature] | None = None,
     shape: str = "square",
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
@@ -328,7 +393,7 @@ def normalize_buildings(
     if not math.isfinite(min_tower_mm) or min_tower_mm < 0.0:
         raise ValueError(f"Invalid min_tower_mm {min_tower_mm!r}: expected finite value >= 0.")
     clip_box = city_area(shape, width_mm)
-    if not raw_buildings:
+    if not raw_buildings and not part_features:
         raise NormalizationError(
             "No OSM buildings found in the requested area. "
             "Try increasing --radius or checking coordinates."
@@ -341,46 +406,122 @@ def normalize_buildings(
     scale_mm_per_m = width_mm / (2.0 * radius_m)
     half_width_mm = width_mm / 2.0
 
-    candidates: list[NormalizedBuilding] = []
     filtered_count = 0
 
-    for raw in raw_buildings:
-        geom = _build_footprint(raw, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
-        if geom is None:
-            filtered_count += 1
-            continue
+    def project(raw: RawBuilding) -> Polygon | MultiPolygon | None:
+        return _build_footprint(raw, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
 
+    def prepare(
+        raw: RawBuilding, geom: Polygon | MultiPolygon, owner: NormalizedBuilding | None = None
+    ) -> NormalizedBuilding | None:
+        """Resolve height and roof, then clip and clean one footprint."""
         height_m, source = parse_height_meters(
             raw.tags,
             default_height_m=default_height_m,
             level_height_m=level_height_m,
         )
-        if source == "default" and vary_default_height:
+        if source == "default" and owner is not None:
+            height_m, source = owner.height_m, owner.height_source
+        elif source == "default" and vary_default_height:
             area_m2 = geom.area / scale_mm_per_m**2
             height_m = vary_height(height_m, osm_id=raw.osm_id, area_m2=area_m2)
         elif source != "default" and height_m >= TOWER_MIN_HEIGHT_M and min_tower_mm > 0.0:
             geom = _widen_tower(geom, min_tower_mm) or geom
 
+        shape = roof_shape(raw.tags)
+        roof_m = 0.0
+        if shape is not None:
+            roof_m = resolve_roof_height_m(
+                raw.tags,
+                shape,
+                span_m=roof_span(geom) / scale_mm_per_m,
+                walls_m=height_m,
+                level_height_m=level_height_m,
+                parse_length=_parse_length_m,
+            )
+            # The height tag includes the roof, while building:levels does not.
+            if source == "building:levels":
+                height_m += roof_m
+
         clipped = extract_polygonal(intersection(geom, clip_box, grid_size=GRID_MM))
         if clipped is None or clipped.is_empty:
-            filtered_count += 1
-            continue
-
+            return None
         filtered = _apply_min_wall_filter(clipped, min_wall_mm)
         if filtered is None:
+            return None
+
+        mm_per_m = scale_mm_per_m * z_scale
+        height_mm = max(MIN_BUILDING_MM, height_m * mm_per_m)
+        roof_mm = min(roof_m * mm_per_m, height_mm - MIN_BUILDING_MM)
+        roof = None
+        if shape is not None and roof_mm >= MIN_ROOF_MM:
+            roof = build_roof(raw.tags, shape, geom, roof_mm)
+        return NormalizedBuilding(
+            osm_id=raw.osm_id,
+            geometry=filtered,
+            height_mm=height_mm,
+            height_m=height_m,
+            height_source=source,
+            roof=roof,
+            owner_id="" if owner is None else owner.osm_id,
+        )
+
+    footprints = [(raw, project(raw)) for raw in raw_buildings]
+    outlines: list[tuple[RawBuilding, Polygon | MultiPolygon]] = [
+        (raw, geom) for raw, geom in footprints if geom is not None
+    ]
+    filtered_count += len(footprints) - len(outlines)
+
+    # Parts replace the outline that holds most of them.
+    parts_by_outline: dict[int | None, list[tuple[RawBuilding, Polygon | MultiPolygon]]] = {}
+    outline_tree = STRtree([geom for _, geom in outlines])
+    for raw in part_features or []:
+        geom = project(raw)
+        if geom is None:
+            continue
+        shares = {
+            int(i): outlines[int(i)][1].intersection(geom).area / geom.area
+            for i in sorted(outline_tree.query(geom))
+        }
+        best = max(shares, key=lambda i: shares[i], default=None)
+        if best is not None and shares[best] < 0.5:
+            best = None
+        parts_by_outline.setdefault(best, []).append((raw, geom))
+
+    candidates: list[NormalizedBuilding] = []
+    for raw, geom in parts_by_outline.get(None, []):
+        part = prepare(raw, geom)
+        if part is not None:
+            candidates.append(part)
+    for index, (raw, geom) in enumerate(outlines):
+        outline = prepare(raw, geom)
+        if outline is None:
             filtered_count += 1
             continue
-
-        height_mm = max(0.2, height_m * scale_mm_per_m * z_scale)
-        candidates.append(
-            NormalizedBuilding(
-                osm_id=raw.osm_id,
-                geometry=filtered,
-                height_mm=height_mm,
-                height_m=height_m,
-                height_source=source,
-            )
-        )
+        parts = [
+            part
+            for part_raw, part_geom in parts_by_outline.get(index, [])
+            if (part := prepare(part_raw, part_geom, outline)) is not None
+        ]
+        candidates.extend(parts)
+        if parts:
+            covered = union_all([part.geometry for part in parts], grid_size=GRID_MM)
+            rest = extract_polygonal(difference(outline.geometry, covered, grid_size=GRID_MM))
+            rest = None if rest is None else _apply_min_wall_filter(rest, min_wall_mm)
+            if rest is None:
+                continue
+            if rest.area <= outline.geometry.area * (1.0 - PARTS_COVER_SHARE):
+                lowest = min(parts, key=lambda part: part.height_mm)
+                if lowest.height_mm < outline.height_mm:
+                    outline = replace(
+                        outline,
+                        height_mm=lowest.height_mm,
+                        height_m=lowest.height_m,
+                        height_source=lowest.height_source,
+                        roof=None,
+                    )
+            outline = replace(outline, geometry=rest)
+        candidates.append(outline)
 
     if not candidates:
         raise NormalizationError(
@@ -414,21 +555,15 @@ def normalize_buildings(
                     filtered_count += 1
                     continue
 
-        resolved.append(
-            NormalizedBuilding(
-                osm_id=bldg.osm_id,
-                geometry=geom,
-                height_mm=bldg.height_mm,
-                height_m=bldg.height_m,
-                height_source=bldg.height_source,
-            )
-        )
+        resolved.append(replace(bldg, geometry=geom))
         placed[idx] = geom
 
     if not resolved:
         raise NormalizationError("No valid building geometry remained after overlap resolution.")
 
-    missing_height_count = sum(1 for b in resolved if b.height_source == "default")
+    missing_height_count = len(
+        {b.owner_id or b.osm_id for b in resolved if b.height_source == "default"}
+    )
 
     building_union = extract_polygonal(union_all(list(placed.values()), grid_size=GRID_MM))
     building_masks = [building_union] if building_union is not None else []
@@ -462,9 +597,24 @@ def normalize_buildings(
         subtract=water_masks,
         extra=sea_from_coastlines(coastlines, clip_box),
     )
-    park_masks = list(water_masks)
+    # Parks keep clear of the water below a deck too, so nothing grows on a bridge.
+    all_water = water_geom
     if water_geom is not None:
-        park_masks.append(water_geom)
+        decks_geom = _bridge_decks(
+            deck_features,
+            road_features,
+            transformer=transformer,
+            center_x=center_x,
+            center_y=center_y,
+            scale_mm_per_m=scale_mm_per_m,
+            half_width_mm=half_width_mm,
+            min_wall_mm=min_wall_mm,
+        )
+        if decks_geom is not None:
+            water_geom = extract_polygonal(difference(water_geom, decks_geom, grid_size=GRID_MM))
+    park_masks = list(water_masks)
+    if all_water is not None:
+        park_masks.append(all_water)
     parks_geom = _normalize_polygon_layer(
         park_features,
         transformer=transformer,
@@ -482,7 +632,7 @@ def normalize_buildings(
         width_mm=width_mm,
         depth_mm=width_mm,
         utm_epsg=epsg,
-        total_input=len(raw_buildings),
+        total_input=len(raw_buildings) + len(parts_by_outline.get(None, [])),
         missing_height_count=missing_height_count,
         filtered_count=filtered_count,
         water=water_geom,

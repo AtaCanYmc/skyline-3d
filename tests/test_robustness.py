@@ -116,8 +116,9 @@ def test_relation_outline_is_not_emitted_twice(tags: dict[str, str], bucket: str
 
 def test_partial_response_is_not_cached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     complete = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    replies = [{"elements": [], "remark": "runtime error: Query timed out"}, complete]
+    replies = [{"elements": [], "remark": "runtime error: Query timed out"}] * 3 + [complete]
     monkeypatch.setattr(osm, "_post_overpass", lambda *args, **kwargs: replies.pop(0))
+    monkeypatch.setattr(osm.time, "sleep", lambda seconds: None)
 
     assert osm.fetch_buildings(LAT, LON, 200.0, cache_dir=tmp_path) == []
     assert len(osm.fetch_buildings(LAT, LON, 200.0, cache_dir=tmp_path)) == 5

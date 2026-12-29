@@ -75,9 +75,10 @@ def build_model(
         raise ToolError(str(exc)) from exc
     return {
         **result.report.to_dict(),
-        "building_count": len(result.city.buildings),
+        "building_count": result.city.building_count,
         "filtered_count": result.city.filtered_count,
         "default_height_percent": round(result.default_height_percent, 1),
+        "map_data_timestamp": result.map_timestamp,
     }
 
 
