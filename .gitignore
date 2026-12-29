@@ -22,6 +22,9 @@ htmlcov/
 .env.*
 !.env.example
 
+# Generated outputs
+out/
+
 # IDE and OS
 .idea/
 .vscode/
