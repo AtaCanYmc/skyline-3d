@@ -1,0 +1,345 @@
+"""Overpass API client, disk cache, and OSM building polygon parser."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import math
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+DEFAULT_CACHE_DIR = Path.home() / ".cache" / "skyline-3d"
+USER_AGENT = "skyline-3d/0.1.0 (+https://github.com/AtaCanYmc/skyline-3d)"
+
+
+class OverpassError(RuntimeError):
+    """Raised when Overpass API fetching or payload parsing fails."""
+
+
+@dataclass(frozen=True, slots=True)
+class RawBuilding:
+    """Raw OSM building footprint in WGS84 (lon, lat) coordinates."""
+
+    osm_id: str
+    outer_rings: list[list[tuple[float, float]]]
+    inner_rings: list[list[tuple[float, float]]]
+    tags: dict[str, str]
+
+
+def validate_coordinates(lat: float, lon: float, radius_m: float) -> None:
+    """Validate geographic coordinates and search radius."""
+    if not math.isfinite(lat) or not (-90.0 <= lat <= 90.0):
+        raise ValueError(f"Invalid latitude {lat!r}: expected finite value in [-90, 90].")
+    if not math.isfinite(lon) or not (-180.0 <= lon <= 180.0):
+        raise ValueError(f"Invalid longitude {lon!r}: expected finite value in [-180, 180].")
+    if not math.isfinite(radius_m) or radius_m <= 0:
+        raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
+
+
+def build_overpass_query(lat: float, lon: float, radius_m: float, timeout_s: int = 45) -> str:
+    """Build an Overpass QL query for building ways and multipolygon relations."""
+    validate_coordinates(lat, lon, radius_m)
+    r = round(radius_m, 2)
+    return (
+        f"[out:json][timeout:{timeout_s}];\n"
+        "(\n"
+        f'  way["building"](around:{r},{lat:.6f},{lon:.6f});\n'
+        f'  relation["building"](around:{r},{lat:.6f},{lon:.6f});\n'
+        ");\n"
+        "out body;\n"
+        ">;\n"
+        "out skel qt;\n"
+    )
+
+
+def cache_key(lat: float, lon: float, radius_m: float) -> str:
+    """Return a deterministic cache key for a coordinate and radius."""
+    canonical = f"{lat:.6f}:{lon:.6f}:{radius_m:.2f}"
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
+
+def _read_cache(cache_file: Path) -> dict[str, Any] | None:
+    if not cache_file.exists():
+        return None
+    try:
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Ignoring corrupt cache file %s: %s", cache_file, exc)
+        return None
+    if not isinstance(data, dict) or "elements" not in data:
+        return None
+    return data
+
+
+def _write_cache(cache_file: Path, payload: dict[str, Any]) -> None:
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp_file = cache_file.with_suffix(".tmp")
+    tmp_file.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    tmp_file.replace(cache_file)
+
+
+def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
+    encoded = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=encoded,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+            "User-Agent": USER_AGENT,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            logger.warning("Overpass API rate limit hit (HTTP 429) at %s", endpoint)
+            raise OverpassError(
+                "Overpass API rate limit exceeded (HTTP 429). Retry later or use cached data."
+            ) from exc
+        if exc.code == 504:
+            logger.warning("Overpass API gateway timeout (HTTP 504) at %s", endpoint)
+            raise OverpassError(
+                "Overpass API timed out (HTTP 504). Try reducing --radius."
+            ) from exc
+        raise OverpassError(f"Overpass API HTTP error {exc.code}: {exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise OverpassError(f"Overpass API network error: {exc.reason}") from exc
+
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise OverpassError(f"Overpass API returned invalid JSON: {exc}") from exc
+
+    if not isinstance(payload, dict) or "elements" not in payload:
+        raise OverpassError("Overpass API response missing 'elements' array.")
+
+    remark = payload.get("remark")
+    if remark:
+        logger.warning("Overpass API remark (possible partial response): %s", remark)
+
+    return payload
+
+
+def fetch_overpass_payload(
+    lat: float,
+    lon: float,
+    radius_m: float,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    endpoint: str = DEFAULT_OVERPASS_URL,
+    timeout: float = 60.0,
+    fixture_path: Path | None = None,
+) -> dict[str, Any]:
+    """Fetch Overpass JSON payload from fixture, disk cache, or remote API."""
+    validate_coordinates(lat, lon, radius_m)
+
+    if fixture_path is not None:
+        try:
+            payload = json.loads(fixture_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise OverpassError(f"Failed to read OSM fixture {fixture_path}: {exc}") from exc
+        if not isinstance(payload, dict) or "elements" not in payload:
+            raise OverpassError(f"Fixture {fixture_path} missing 'elements' array.")
+        return payload
+
+    resolved_cache_dir = cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR
+    cache_file = resolved_cache_dir / f"{cache_key(lat, lon, radius_m)}.json"
+
+    if use_cache:
+        cached = _read_cache(cache_file)
+        if cached is not None:
+            logger.debug("Cache hit: %s", cache_file)
+            return cached
+
+    query = build_overpass_query(lat, lon, radius_m)
+    payload = _post_overpass(query, endpoint=endpoint, timeout=timeout)
+
+    if use_cache:
+        _write_cache(cache_file, payload)
+
+    return payload
+
+
+def _way_coords(
+    way: dict[str, Any],
+    nodes_by_id: dict[int, tuple[float, float]],
+) -> list[tuple[float, float]]:
+    """Extract (lon, lat) coordinates from a way via inline geometry or node IDs."""
+    geometry = way.get("geometry")
+    if isinstance(geometry, list) and geometry:
+        return [
+            (float(pt["lon"]), float(pt["lat"])) for pt in geometry if "lon" in pt and "lat" in pt
+        ]
+
+    coords: list[tuple[float, float]] = []
+    for node_id in way.get("nodes", []):
+        pt = nodes_by_id.get(int(node_id))
+        if pt is not None:
+            coords.append(pt)
+    return coords
+
+
+def _stitch_rings(segments: list[list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+    """Stitch open or closed way coordinate segments into closed linear rings."""
+    rings: list[list[tuple[float, float]]] = []
+    remaining: list[list[tuple[float, float]]] = []
+
+    for seg in segments:
+        if len(seg) < 2:
+            continue
+        if seg[0] == seg[-1] and len(seg) >= 4:
+            rings.append(seg)
+        else:
+            remaining.append(list(seg))
+
+    while remaining:
+        current = remaining.pop(0)
+        progressed = True
+        while progressed and current[0] != current[-1]:
+            progressed = False
+            end = current[-1]
+            for idx, candidate in enumerate(remaining):
+                if candidate[0] == end:
+                    current.extend(candidate[1:])
+                    remaining.pop(idx)
+                    progressed = True
+                    break
+                if candidate[-1] == end:
+                    current.extend(reversed(candidate[:-1]))
+                    remaining.pop(idx)
+                    progressed = True
+                    break
+        if current[0] != current[-1] and len(current) >= 3:
+            current.append(current[0])
+        if len(current) >= 4:
+            rings.append(current)
+
+    return rings
+
+
+def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
+    """Parse Overpass JSON elements into RawBuilding footprints."""
+    elements = payload.get("elements", [])
+    if not isinstance(elements, list):
+        raise OverpassError("Overpass payload 'elements' must be a list.")
+
+    nodes_by_id: dict[int, tuple[float, float]] = {}
+    ways_by_id: dict[int, dict[str, Any]] = {}
+    relation_way_ids: set[int] = set()
+
+    for elem in elements:
+        elem_type = elem.get("type")
+        if elem_type == "node" and "lat" in elem and "lon" in elem:
+            nodes_by_id[int(elem["id"])] = (float(elem["lon"]), float(elem["lat"]))
+        elif elem_type == "way":
+            ways_by_id[int(elem["id"])] = elem
+        elif elem_type == "relation":
+            tags = elem.get("tags") or {}
+            if "building" in tags:
+                for member in elem.get("members", []):
+                    if member.get("type") == "way" and "ref" in member:
+                        relation_way_ids.add(int(member["ref"]))
+
+    buildings: list[RawBuilding] = []
+
+    for elem in elements:
+        elem_type = elem.get("type")
+        tags = elem.get("tags") or {}
+        if "building" not in tags:
+            continue
+
+        str_tags = {str(k): str(v) for k, v in tags.items()}
+
+        if elem_type == "way":
+            way_id = int(elem["id"])
+            if way_id in relation_way_ids:
+                continue
+            coords = _way_coords(elem, nodes_by_id)
+            if len(coords) < 3:
+                continue
+            if coords[0] != coords[-1]:
+                coords.append(coords[0])
+            if len(coords) >= 4:
+                buildings.append(
+                    RawBuilding(
+                        osm_id=f"way/{way_id}",
+                        outer_rings=[coords],
+                        inner_rings=[],
+                        tags=str_tags,
+                    )
+                )
+
+        elif elem_type == "relation":
+            outer_segments: list[list[tuple[float, float]]] = []
+            inner_segments: list[list[tuple[float, float]]] = []
+            for member in elem.get("members", []):
+                if member.get("type") != "way":
+                    continue
+                role = member.get("role", "outer")
+                if "geometry" in member and isinstance(member["geometry"], list):
+                    coords = [
+                        (float(pt["lon"]), float(pt["lat"]))
+                        for pt in member["geometry"]
+                        if "lon" in pt and "lat" in pt
+                    ]
+                else:
+                    ref_way = ways_by_id.get(int(member["ref"]))
+                    if ref_way is None:
+                        continue
+                    coords = _way_coords(ref_way, nodes_by_id)
+                if not coords:
+                    continue
+                if role == "inner":
+                    inner_segments.append(coords)
+                else:
+                    outer_segments.append(coords)
+
+            outer_rings = _stitch_rings(outer_segments)
+            inner_rings = _stitch_rings(inner_segments)
+            if outer_rings:
+                buildings.append(
+                    RawBuilding(
+                        osm_id=f"relation/{elem['id']}",
+                        outer_rings=outer_rings,
+                        inner_rings=inner_rings,
+                        tags=str_tags,
+                    )
+                )
+
+    return buildings
+
+
+def fetch_buildings(
+    lat: float,
+    lon: float,
+    radius_m: float,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    endpoint: str = DEFAULT_OVERPASS_URL,
+    timeout: float = 60.0,
+    fixture_path: Path | None = None,
+) -> list[RawBuilding]:
+    """Fetch and parse OSM building footprints around (lat, lon)."""
+    payload = fetch_overpass_payload(
+        lat,
+        lon,
+        radius_m,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+        endpoint=endpoint,
+        timeout=timeout,
+        fixture_path=fixture_path,
+    )
+    return parse_overpass_json(payload)

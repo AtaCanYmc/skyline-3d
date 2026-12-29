@@ -1,0 +1,56 @@
+name: Hata Bildirimi
+description: Beklenmeyen davranış, non-manifold mesh veya CLI hatası bildir.
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Yeni kayıt açmadan önce mevcut issue listesini kontrol edin.
+        Güvenlik açıklarını herkese açık issue olarak bildirmeyin; [SECURITY.md](../../SECURITY.md) dosyasını izleyin.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Sorunun Özeti
+      description: Beklenen davranış ile gerçekleşen davranışı özetleyin.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Çalıştırılan Komut ve Parametreler
+      description: Koordinat, yarıçap, mod ve diğer bayrakları paylaşın.
+      render: bash
+      placeholder: |
+        skyline-3d build --lat 38.4237 --lon 27.1428 --radius 500 --mode blocks --out out.stl
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Hata Çıktısı / Log
+      render: text
+
+  - type: dropdown
+    id: slicer_issue
+    attributes:
+      label: Sorun Nerede Görülüyor?
+      options:
+        - Overpass API / veri çekme
+        - Normalizasyon / yükseklik hesabı
+        - Mesh üretimi / non-manifold / açık kenar
+        - Slicer aşaması
+        - Diğer
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Ortam
+      placeholder: "macOS / Python 3.12 / Anycubic Slicer Next"
+    validations:
+      required: true

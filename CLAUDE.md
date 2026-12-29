@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+`skyline-3d` is a Python 3.11+ CLI and library that turns OpenStreetMap building footprints around a coordinate into watertight, print-ready STL/3MF models. The import package is `skyline_3d`.
+
+## Commands
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+# CI runs these three on Python 3.11, 3.12 and 3.13
+ruff check .
+ruff format --check .
+pytest
+
+# Single test
+pytest tests/test_normalize.py::test_height_fallback_priority
+
+# Offline end-to-end run (no Overpass request)
+skyline-3d build --lat 38.4237 --lon 27.1428 --radius 200 \
+  --input-osm tests/fixtures/sample_overpass.json --out /tmp/konak.stl
+skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
+```
+
+`CONTRIBUTING.md` mentions `pre-commit install`, but the repo has no pre-commit config.
+
+## Architecture
+
+`cli.py` runs a linear pipeline; each stage hands a frozen dataclass or mesh to the next:
+
+1. `osm.py`: Overpass JSON (from `--input-osm`, disk cache, or network) to `RawBuilding`, with rings in WGS84 `(lon, lat)` order. Ways that belong to a building relation are skipped so they are not emitted twice.
+2. `normalize.py`: `RawBuilding` to `NormalizationResult`. All 2D work happens here: UTM projection, scaling, clipping, thin-wall filtering, height resolution, overlap removal.
+3. `mesh_blocks.py`: extrudes footprints with `manifold3d`, unions them with the base plate, returns a `trimesh.Trimesh`.
+4. `export.py`: validates, then writes. `inspect` uses the same `validate_mesh`.
+
+Details that span modules:
+
+- **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
+- **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
+- **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.
+- **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m). Unparseable or non-positive values fall through to the next source.
+- **Cache key**: covers only lat, lon and radius. Changing the Overpass query does not invalidate entries in `~/.cache/skyline-3d`; use `--no-cache` when testing query changes.
+- **Exit codes**: `main()` turns `RuntimeError`, `ValueError` (including the project exceptions derived from them) and `FileNotFoundError` into exit code 1 with a one-line error. Other exceptions surface as tracebacks.
+
+`--mode horizon` is a stub that exits with code 2. The `mesh_horizon.py` described in `docs/ARCHITECTURE.md` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).
+
+## Project rules
+
+- Changes to mesh generation or fusion need a test asserting `is_watertight` and positive volume.
+- Tests must not call the live Overpass API. Use `tests/fixtures/`, or monkeypatch `osm._post_overpass`.
+- When adding or changing a CLI flag, update `README.md` and the relevant file in `docs/`.
+- Docs are written in Turkish; code, comments, CLI output and commit messages are in English.
+- Commits follow Conventional Commits with a scope, e.g. `fix(normalize): ...`. Branches are `feat/...`, `fix/...`, `docs/...`, `refactor/...`.
+- PRs that affect mesh output include a slicer screenshot and `skyline-3d inspect` output.
