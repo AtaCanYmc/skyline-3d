@@ -1,6 +1,15 @@
 """Interface-independent geometry pipeline: OSM data in, printable mesh out."""
 
-from skyline_3d.core.export import MeshReport, inspect_mesh
+from skyline_3d.core.export import MeshReport, inspect_mesh, inspect_print
 from skyline_3d.core.pipeline import EXPECTED_ERRORS, BuildResult, build_model
+from skyline_3d.core.print_report import PrintReport
 
-__all__ = ["EXPECTED_ERRORS", "BuildResult", "MeshReport", "build_model", "inspect_mesh"]
+__all__ = [
+    "EXPECTED_ERRORS",
+    "BuildResult",
+    "MeshReport",
+    "PrintReport",
+    "build_model",
+    "inspect_mesh",
+    "inspect_print",
+]

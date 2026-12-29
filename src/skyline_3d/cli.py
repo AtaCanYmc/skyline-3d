@@ -10,10 +10,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skyline_3d import __version__
-from skyline_3d.core import EXPECTED_ERRORS, MeshReport, build_model, inspect_mesh
+from skyline_3d.core import EXPECTED_ERRORS, MeshReport, PrintReport, build_model, inspect_print
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.plate import SHAPES
+from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
 
 DEFAULT_FRAME_MM = 5.0
@@ -118,6 +119,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Cut a keyhole into the back of the plate. Requires --base-mm 5 or more.",
     )
     build_p.add_argument(
+        "--engrave-credit",
+        action="store_true",
+        help="Engrave the map credit, scale and coordinates into the underside of the plate.",
+    )
+    build_p.add_argument(
         "--width-mm",
         type=float,
         default=160.0,
@@ -184,7 +190,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--preview",
         type=Path,
         default=None,
-        help="Write a top-down 2D SVG verification preview to this path.",
+        help="Write a preview: .svg for a top-down plan, .html for an offline 3D page, "
+        ".png for a picture.",
     )
     build_p.add_argument(
         "--allow-non-manifold",
@@ -204,6 +211,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--allow-non-manifold",
         action="store_true",
         help="Return exit code 0 even if the mesh is not watertight.",
+    )
+    inspect_p.add_argument(
+        "--bed",
+        default=None,
+        metavar="WxDxH",
+        help="Check the size against a printer, for example 220x220x250 (millimeters).",
     )
     inspect_p.add_argument(
         "--json",
@@ -228,6 +241,25 @@ def _format_report(report: MeshReport) -> str:
     return "\n".join(lines)
 
 
+def _format_checks(checks: PrintReport, bed: str | None) -> str:
+    lines = []
+    if len(checks.part_volumes_mm3) > 1:
+        volumes = checks.part_volumes_mm3.items()
+        parts = ", ".join(f"{name} {volume / 1000.0:.1f}" for name, volume in volumes)
+        lines.append(f"Parts:      {parts} cm^3")
+    if checks.thinnest_wall_mm is not None and checks.thinnest_wall_at_mm is not None:
+        x, y, z = checks.thinnest_wall_at_mm
+        lines.append(
+            f"Thin wall:  {checks.thinnest_wall_mm:.2f} mm at x {x:.1f}, y {y:.1f}, z {z:.1f}"
+        )
+    if checks.flat_levels:
+        levels = ", ".join(f"{level.z_mm:.2f}" for level in checks.flat_levels)
+        lines.append(f"Levels:     {levels} mm")
+    if checks.fits_bed is not None:
+        lines.append(f"Bed:        {'fits' if checks.fits_bed else 'does not fit'} {bed} mm")
+    return "\n".join(lines)
+
+
 def _cmd_build(args: argparse.Namespace) -> int:
     result = build_model(
         args.lat,
@@ -247,6 +279,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         frame_mm=args.frame,
         label=args.label,
         wall_mount=args.wall_mount,
+        engrave_credit=args.engrave_credit,
         terrain=args.terrain,
         terrain_scale=args.terrain_scale,
         terrain_style=args.terrain_style,
@@ -290,11 +323,16 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
-    report = inspect_mesh(args.path, allow_non_manifold=args.allow_non_manifold)
+    report, checks = inspect_print(
+        args.path,
+        allow_non_manifold=args.allow_non_manifold,
+        bed=None if args.bed is None else parse_bed(args.bed),
+    )
     if args.as_json:
-        print(json.dumps(report.to_dict(), indent=2))
+        print(json.dumps({**report.to_dict(), "print": checks.to_dict()}, indent=2))
     else:
         print(_format_report(report))
+        print(_format_checks(checks, args.bed))
     return 0
 
 

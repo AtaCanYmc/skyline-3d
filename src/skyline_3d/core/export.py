@@ -13,6 +13,7 @@ import trimesh
 from lxml import etree
 
 from skyline_3d.core.palette import parse_palette
+from skyline_3d.core.print_report import PrintReport, print_report
 
 SUPPORTED_EXTENSIONS = {".stl", ".3mf"}
 _MODEL_PATH = "3D/3dmodel.model"
@@ -223,14 +224,23 @@ def export_scene_3mf(
     return report
 
 
-def inspect_mesh(path: Path, *, allow_non_manifold: bool = False) -> MeshReport:
-    """Load an STL or 3MF file and validate its geometry."""
+def read_parts(path: Path) -> dict[str, trimesh.Trimesh]:
+    """Load an STL or 3MF file as named parts in one coordinate system."""
     if not path.exists():
         raise FileNotFoundError(f"Mesh file not found: {path}")
 
+    parts: dict[str, trimesh.Trimesh] = {}
     try:
         loaded = trimesh.load(str(path))
-        parts = loaded.dump() if isinstance(loaded, trimesh.Scene) else [loaded]
+        if isinstance(loaded, trimesh.Scene):
+            for node in loaded.graph.nodes_geometry:
+                transform, name = loaded.graph[node]
+                geometry = loaded.geometry[name].copy()
+                geometry.apply_transform(transform)
+                # A file from another program can place the same object several times.
+                parts[name if name not in parts else f"{name} ({node})"] = geometry
+        else:
+            parts["model"] = loaded
     except Exception as exc:
         raise MeshValidationError(f"Could not read mesh file {path}: {exc}") from exc
 
@@ -238,7 +248,25 @@ def inspect_mesh(path: Path, *, allow_non_manifold: bool = False) -> MeshReport:
         raise MeshValidationError(
             f"Unsupported geometry loaded from {path}: {type(loaded).__name__}"
         )
-    meshes = [part for part in parts if isinstance(part, trimesh.Trimesh)]
+    meshes = {name: part for name, part in parts.items() if isinstance(part, trimesh.Trimesh)}
     if not meshes:
         raise MeshValidationError(f"No triangle mesh found in {path}.")
-    return _validate_parts(meshes, path=path, allow_non_manifold=allow_non_manifold)
+    return meshes
+
+
+def inspect_mesh(path: Path, *, allow_non_manifold: bool = False) -> MeshReport:
+    """Load an STL or 3MF file and validate its geometry."""
+    parts = list(read_parts(path).values())
+    return _validate_parts(parts, path=path, allow_non_manifold=allow_non_manifold)
+
+
+def inspect_print(
+    path: Path,
+    *,
+    allow_non_manifold: bool = False,
+    bed: tuple[float, float, float] | None = None,
+) -> tuple[MeshReport, PrintReport]:
+    """Validate a file and also measure what matters for printing it."""
+    parts = read_parts(path)
+    report = _validate_parts(list(parts.values()), path=path, allow_non_manifold=allow_non_manifold)
+    return report, print_report(parts, bed=bed)

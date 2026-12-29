@@ -20,14 +20,17 @@ from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, NormalizationResult, nor
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import PlateStyle
-from skyline_3d.core.preview import render_preview_svg
-from skyline_3d.core.terrain import Ground, build_ground, fetch_elevation
+from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
+from skyline_3d.core.render import render_preview_png
+from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
 
 MODES = ("blocks", "horizon")
 
 # Failures an interface should report as a message rather than a traceback. The project's own
 # exceptions derive from RuntimeError or ValueError.
 EXPECTED_ERRORS = (RuntimeError, ValueError, OSError, ShapelyError)
+
+OSM_CREDIT = "© OpenStreetMap contributors"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +58,11 @@ class BuildResult:
         return max(0, ((now or datetime.now(UTC)) - taken).days)
 
 
+def _coordinates(lat: float, lon: float) -> str:
+    north, east = "N" if lat >= 0 else "S", "E" if lon >= 0 else "W"
+    return f"{abs(lat):.4f}°{north} {abs(lon):.4f}°{east}"
+
+
 def build_model(
     lat: float,
     lon: float,
@@ -78,6 +86,7 @@ def build_model(
     terrain_style: str = "smooth",
     terrain_step_mm: float = 1.0,
     wall_mount: bool = False,
+    engrave_credit: bool = False,
     mode: str = "blocks",
     bearing_deg: float = 0.0,
     depth_mm: float = 6.0,
@@ -91,11 +100,17 @@ def build_model(
     file_type = validate_output_path(out)
     if mode not in MODES:
         raise ValueError(f"Invalid mode {mode!r}: expected one of {', '.join(MODES)}.")
-    style = PlateStyle(frame_mm=frame_mm, label=label, wall_mount=wall_mount)
+    preview_type = None if preview is None else validate_preview_path(preview)
+    back_text: tuple[str, ...] = ()
+    if engrave_credit:
+        back_text = (OSM_CREDIT, f"1:{2000.0 * radius_m / width_mm:.0f}  {_coordinates(lat, lon)}")
+        if terrain:
+            back_text += ("Elevation: Copernicus WorldDEM-30",)
+    style = PlateStyle(frame_mm=frame_mm, label=label, wall_mount=wall_mount, back_text=back_text)
     if mode == "horizon" and (layers or shape != "square" or style != PlateStyle()):
         raise ValueError(
             "Horizon mode has no city plate, so it cannot be combined with "
-            "--layers, --shape, --frame, --label or --wall-mount."
+            "--layers, --shape, --frame, --label, --wall-mount or --engrave-credit."
         )
 
     if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
@@ -150,7 +165,7 @@ def build_model(
             water=city.water,
         )
 
-    if preview is not None:
+    if preview is not None and preview_type == "svg":
         render_preview_svg(city, preview)
 
     if layers and file_type == "3mf":
@@ -163,5 +178,12 @@ def build_model(
             )
         else:
             mesh = build_blocks_mesh(city, base_mm=base_mm, style=style, ground=ground)
+        # A single solid is one color, whatever it contains.
+        meshes = {"buildings": mesh}
         report = export_mesh(mesh, out, allow_non_manifold=allow_non_manifold)
+    if preview is not None and preview_type == "png":
+        render_preview_png(meshes, preview, colors=colors)
+    elif preview is not None and preview_type == "html":
+        credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
+        render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
     return BuildResult(report=report, city=city, map_timestamp=map_data.timestamp, ground=ground)

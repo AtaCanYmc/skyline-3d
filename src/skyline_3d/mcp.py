@@ -12,6 +12,7 @@ except ImportError as exc:
     raise SystemExit("MCP support is not installed. Run: pip install 'skyline-3d[mcp]'") from exc
 
 from skyline_3d import __version__, core
+from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT
 
 server = MCPServer("skyline-3d", version=__version__)
@@ -32,6 +33,7 @@ def build_model(
     frame_mm: float = 0.0,
     label: str | None = None,
     wall_mount: bool = False,
+    engrave_credit: bool = False,
     terrain: bool = False,
     terrain_scale: float = 1.0,
     terrain_style: Literal["smooth", "steps"] = "smooth",
@@ -39,6 +41,7 @@ def build_model(
     min_tower_mm: float = 0.0,
     mode: Literal["blocks", "horizon"] = "blocks",
     bearing_deg: float = 0.0,
+    preview: str | None = None,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
@@ -50,12 +53,16 @@ def build_model(
     from elevation data, and the returned `terrain_relief_mm` is 0 if the base stayed flat.
     Mode "horizon" builds a skyline silhouette seen towards `bearing_deg` and takes none of the
     plate options.
+    `engrave_credit` puts the map credit, scale and coordinates on the underside. `preview` is a
+    second path: .html for an offline 3D page, .png for a picture, .svg for a plan.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
-    # The path is chosen by a model, so never let it replace a user's file.
-    if path.exists():
-        raise ToolError(f"Output already exists: {path}. Choose another path.")
+    preview_path = None if preview is None else Path(preview).expanduser().resolve()
+    # The paths are chosen by a model, so never let them replace a user's file.
+    for target in (path, preview_path):
+        if target is not None and target.exists():
+            raise ToolError(f"Output already exists: {target}. Choose another path.")
     try:
         result = core.build_model(
             lat,
@@ -71,6 +78,8 @@ def build_model(
             frame_mm=frame_mm,
             label=label,
             wall_mount=wall_mount,
+            engrave_credit=engrave_credit,
+            preview=preview_path,
             terrain=terrain,
             terrain_scale=terrain_scale,
             terrain_style=terrain_style,
@@ -93,13 +102,21 @@ def build_model(
 
 
 @server.tool()
-def inspect_model(path: str) -> dict[str, Any]:
-    """Report watertightness, volume and dimensions of an existing .stl or .3mf file."""
+def inspect_model(path: str, bed: str | None = None) -> dict[str, Any]:
+    """Report watertightness, dimensions and print checks of an existing .stl or .3mf file.
+
+    `print` holds the volume of each part, the thinnest wall and the flat levels that suit a
+    filament change. `bed` is a printer size such as "220x220x250" and fills `fits_bed`.
+    """
     try:
-        report = core.inspect_mesh(Path(path).expanduser().resolve(), allow_non_manifold=True)
+        report, checks = core.inspect_print(
+            Path(path).expanduser().resolve(),
+            allow_non_manifold=True,
+            bed=None if bed is None else parse_bed(bed),
+        )
     except core.EXPECTED_ERRORS as exc:
         raise ToolError(str(exc)) from exc
-    return report.to_dict()
+    return {**report.to_dict(), "print": checks.to_dict()}
 
 
 def main() -> None:

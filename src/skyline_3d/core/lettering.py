@@ -59,6 +59,7 @@ _GLYPHS = {
     ")": "06 15 11 00",
     "·": "03",
     "°": "05 06 16 15 05",
+    "©": "10 30 41 45 36 16 05 01 10;34 24 13 22 32",
 }
 
 # Combining marks, relative to the centre of the letter.
