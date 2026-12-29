@@ -70,6 +70,8 @@ skyline-3d inspect konak-blocks.stl
 | `--base-mm` | Kaide kalınlığı, milimetre. | `2.5` |
 | `--min-wall-mm` | Minimum kesit kalınlığı filtresi, milimetre. | `0.8` |
 | `--z-scale` | Dikey ölçek çarpanı. | `1.0` |
+| `--layers` | Su, park ve yol katmanlarını ekler (STL oyuk/kabartma, 3MF çoklu nesne). | Kapalı |
+| `--preview` | Kuşbakışı 2D SVG doğrulama önizlemesi yazar. | Yok |
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
 

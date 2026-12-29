@@ -35,6 +35,27 @@ class RawBuilding:
     tags: dict[str, str]
 
 
+@dataclass(frozen=True, slots=True)
+class RawFeature:
+    """Raw OSM context feature (water, park, or road) in WGS84 (lon, lat) coordinates."""
+
+    osm_id: str
+    layer: str
+    outer_rings: list[list[tuple[float, float]]]
+    inner_rings: list[list[tuple[float, float]]]
+    tags: dict[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class RawMapData:
+    """Parsed OSM buildings and optional map context layers."""
+
+    buildings: list[RawBuilding]
+    water: list[RawFeature]
+    parks: list[RawFeature]
+    roads: list[RawFeature]
+
+
 def validate_coordinates(lat: float, lon: float, radius_m: float) -> None:
     """Validate geographic coordinates and search radius."""
     if not math.isfinite(lat) or not (-90.0 <= lat <= 90.0):
@@ -45,20 +66,41 @@ def validate_coordinates(lat: float, lon: float, radius_m: float) -> None:
         raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
 
 
-def build_overpass_query(lat: float, lon: float, radius_m: float, timeout_s: int = 45) -> str:
-    """Build an Overpass QL query for building ways and multipolygon relations."""
+def build_overpass_query(
+    lat: float,
+    lon: float,
+    radius_m: float,
+    timeout_s: int = 45,
+    *,
+    include_layers: bool = False,
+) -> str:
+    """Build an Overpass QL query for buildings and optional context layers."""
     validate_coordinates(lat, lon, radius_m)
     r = round(radius_m, 2)
-    return (
-        f"[out:json][timeout:{timeout_s}];\n"
-        "(\n"
-        f'  way["building"](around:{r},{lat:.6f},{lon:.6f});\n'
-        f'  relation["building"](around:{r},{lat:.6f},{lon:.6f});\n'
-        ");\n"
-        "out body;\n"
-        ">;\n"
-        "out skel qt;\n"
-    )
+    around = f"(around:{r},{lat:.6f},{lon:.6f})"
+    lines = [
+        f"[out:json][timeout:{timeout_s}];",
+        "(",
+        f'  way["building"]{around};',
+        f'  relation["building"]{around};',
+    ]
+    if include_layers:
+        lines.extend(
+            [
+                f'  way["natural"="water"]{around};',
+                f'  relation["natural"="water"]{around};',
+                f'  way["waterway"="riverbank"]{around};',
+                f'  relation["waterway"="riverbank"]{around};',
+                f'  way["leisure"="park"]{around};',
+                f'  relation["leisure"="park"]{around};',
+                f'  way["landuse"~"^(grass|forest|recreation_ground|meadow)$"]{around};',
+                f'  relation["landuse"~"^(grass|forest|recreation_ground|meadow)$"]{around};',
+                '  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|'
+                f'residential|unclassified)$"]{around};',
+            ]
+        )
+    lines.extend([");", "out body;", ">;", "out skel qt;", ""])
+    return "\n".join(lines)
 
 
 def cache_key(query: str) -> str:
@@ -155,6 +197,7 @@ def fetch_overpass_payload(
     endpoint: str = DEFAULT_OVERPASS_URL,
     timeout: float = 60.0,
     fixture_path: Path | None = None,
+    include_layers: bool = False,
 ) -> dict[str, Any]:
     """Fetch Overpass JSON payload from fixture, disk cache, or remote API."""
     validate_coordinates(lat, lon, radius_m)
@@ -168,7 +211,11 @@ def fetch_overpass_payload(
             raise OverpassError(f"Fixture {fixture_path} missing 'elements' array.")
         return payload
 
-    query = build_overpass_query(lat, lon, radius_m)
+    query = (
+        build_overpass_query(lat, lon, radius_m, include_layers=True)
+        if include_layers
+        else build_overpass_query(lat, lon, radius_m)
+    )
     resolved_cache_dir = cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR
     cache_file = resolved_cache_dir / f"{cache_key(query)}.json"
 
@@ -263,8 +310,63 @@ def _is_building_tags(tags: dict[str, Any]) -> bool:
     return str(tags["building"]).strip().lower() not in _NON_BUILDING_VALUES
 
 
-def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
-    """Parse Overpass JSON elements into RawBuilding footprints."""
+_PARK_LANDUSE_VALUES = {"grass", "forest", "recreation_ground", "meadow"}
+_ROAD_HIGHWAY_VALUES = {
+    "motorway",
+    "trunk",
+    "primary",
+    "secondary",
+    "tertiary",
+    "residential",
+    "unclassified",
+}
+
+
+def _classify_context_layer(tags: dict[str, Any]) -> str | None:
+    if tags.get("natural") == "water" or tags.get("waterway") == "riverbank":
+        return "water"
+    if tags.get("leisure") == "park" or tags.get("landuse") in _PARK_LANDUSE_VALUES:
+        return "parks"
+    if tags.get("highway") in _ROAD_HIGHWAY_VALUES:
+        return "roads"
+    return None
+
+
+def _extract_relation_rings(
+    elem: dict[str, Any],
+    ways_by_id: dict[int, dict[str, Any]],
+    nodes_by_id: dict[int, tuple[float, float]],
+) -> tuple[list[list[tuple[float, float]]], list[list[tuple[float, float]]]]:
+    outer_segments: list[list[tuple[float, float]]] = []
+    inner_segments: list[list[tuple[float, float]]] = []
+    for member in elem.get("members", []):
+        if member.get("type") != "way":
+            continue
+        role = member.get("role", "outer")
+        if "geometry" in member and isinstance(member["geometry"], list):
+            coords = [
+                (float(pt["lon"]), float(pt["lat"]))
+                for pt in member["geometry"]
+                if "lon" in pt and "lat" in pt
+            ]
+        else:
+            if "ref" not in member:
+                continue
+            ref_way = ways_by_id.get(int(member["ref"]))
+            if ref_way is None:
+                continue
+            coords = _way_coords(ref_way, nodes_by_id)
+        if not coords:
+            continue
+        if role == "inner":
+            inner_segments.append(coords)
+        else:
+            outer_segments.append(coords)
+    return _stitch_rings(outer_segments), _stitch_rings(inner_segments)
+
+
+def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
+    """Parse Overpass JSON elements into buildings plus water, park, and road layers."""
     elements = payload.get("elements", [])
     if not isinstance(elements, list):
         raise OverpassError("Overpass payload 'elements' must be a list.")
@@ -283,86 +385,137 @@ def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
             ways_by_id[int(elem["id"])] = elem
         elif elem_type == "relation":
             tags = elem.get("tags") or {}
-            if _is_building_tags(tags):
+            if _is_building_tags(tags) or _classify_context_layer(tags) in ("water", "parks"):
                 for member in elem.get("members", []):
                     if member.get("type") == "way" and "ref" in member:
                         relation_way_ids.add(int(member["ref"]))
 
     buildings: list[RawBuilding] = []
+    water: list[RawFeature] = []
+    parks: list[RawFeature] = []
+    roads: list[RawFeature] = []
+    layer_buckets = {"water": water, "parks": parks, "roads": roads}
 
     for elem in elements:
-        if not isinstance(elem, dict):
+        if not isinstance(elem, dict) or "id" not in elem:
             continue
         elem_type = elem.get("type")
         tags = elem.get("tags") or {}
-        if not _is_building_tags(tags):
-            continue
-
         str_tags = {str(k): str(v) for k, v in tags.items()}
 
+        if _is_building_tags(tags):
+            if elem_type == "way":
+                way_id = int(elem["id"])
+                if way_id in relation_way_ids:
+                    continue
+                coords = _way_coords(elem, nodes_by_id)
+                if len(coords) < 3:
+                    continue
+                if coords[0] != coords[-1]:
+                    coords.append(coords[0])
+                if len(coords) >= 4:
+                    buildings.append(
+                        RawBuilding(
+                            osm_id=f"way/{way_id}",
+                            outer_rings=[coords],
+                            inner_rings=[],
+                            tags=str_tags,
+                        )
+                    )
+            elif elem_type == "relation":
+                outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
+                if outer_rings:
+                    buildings.append(
+                        RawBuilding(
+                            osm_id=f"relation/{elem['id']}",
+                            outer_rings=outer_rings,
+                            inner_rings=inner_rings,
+                            tags=str_tags,
+                        )
+                    )
+            continue
+
+        layer = _classify_context_layer(tags)
+        if layer is None:
+            continue
+
         if elem_type == "way":
-            if "id" not in elem:
-                continue
             way_id = int(elem["id"])
-            if way_id in relation_way_ids:
+            if layer in ("water", "parks") and way_id in relation_way_ids:
                 continue
             coords = _way_coords(elem, nodes_by_id)
-            if len(coords) < 3:
-                continue
-            if coords[0] != coords[-1]:
-                coords.append(coords[0])
-            if len(coords) >= 4:
-                buildings.append(
-                    RawBuilding(
-                        osm_id=f"way/{way_id}",
-                        outer_rings=[coords],
-                        inner_rings=[],
-                        tags=str_tags,
+            if layer == "roads":
+                if len(coords) >= 2:
+                    roads.append(
+                        RawFeature(
+                            osm_id=f"way/{way_id}",
+                            layer="roads",
+                            outer_rings=[coords],
+                            inner_rings=[],
+                            tags=str_tags,
+                        )
                     )
-                )
-
-        elif elem_type == "relation":
-            if "id" not in elem:
-                continue
-            outer_segments: list[list[tuple[float, float]]] = []
-            inner_segments: list[list[tuple[float, float]]] = []
-            for member in elem.get("members", []):
-                if member.get("type") != "way":
+            else:
+                if len(coords) < 3:
                     continue
-                role = member.get("role", "outer")
-                if "geometry" in member and isinstance(member["geometry"], list):
-                    coords = [
-                        (float(pt["lon"]), float(pt["lat"]))
-                        for pt in member["geometry"]
-                        if "lon" in pt and "lat" in pt
-                    ]
-                else:
-                    if "ref" not in member:
-                        continue
-                    ref_way = ways_by_id.get(int(member["ref"]))
-                    if ref_way is None:
-                        continue
-                    coords = _way_coords(ref_way, nodes_by_id)
-                if not coords:
-                    continue
-                if role == "inner":
-                    inner_segments.append(coords)
-                else:
-                    outer_segments.append(coords)
-
-            outer_rings = _stitch_rings(outer_segments)
-            inner_rings = _stitch_rings(inner_segments)
+                if coords[0] != coords[-1]:
+                    coords.append(coords[0])
+                if len(coords) >= 4:
+                    layer_buckets[layer].append(
+                        RawFeature(
+                            osm_id=f"way/{way_id}",
+                            layer=layer,
+                            outer_rings=[coords],
+                            inner_rings=[],
+                            tags=str_tags,
+                        )
+                    )
+        elif elem_type == "relation" and layer in ("water", "parks"):
+            outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
             if outer_rings:
-                buildings.append(
-                    RawBuilding(
+                layer_buckets[layer].append(
+                    RawFeature(
                         osm_id=f"relation/{elem['id']}",
+                        layer=layer,
                         outer_rings=outer_rings,
                         inner_rings=inner_rings,
                         tags=str_tags,
                     )
                 )
 
-    return buildings
+    return RawMapData(buildings=buildings, water=water, parks=parks, roads=roads)
+
+
+def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:
+    """Parse Overpass JSON elements into RawBuilding footprints."""
+    return parse_overpass_map_data(payload).buildings
+
+
+def fetch_map_data(
+    lat: float,
+    lon: float,
+    radius_m: float,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    endpoint: str = DEFAULT_OVERPASS_URL,
+    timeout: float = 60.0,
+    fixture_path: Path | None = None,
+    include_layers: bool = True,
+) -> RawMapData:
+    """Fetch and parse OSM buildings and optional context layers around (lat, lon)."""
+    payload = fetch_overpass_payload(
+        lat,
+        lon,
+        radius_m,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+        endpoint=endpoint,
+        timeout=timeout,
+        fixture_path=fixture_path,
+        include_layers=include_layers,
+    )
+    return parse_overpass_map_data(payload)
 
 
 def fetch_buildings(
@@ -377,7 +530,7 @@ def fetch_buildings(
     fixture_path: Path | None = None,
 ) -> list[RawBuilding]:
     """Fetch and parse OSM building footprints around (lat, lon)."""
-    payload = fetch_overpass_payload(
+    return fetch_map_data(
         lat,
         lon,
         radius_m,
@@ -386,5 +539,5 @@ def fetch_buildings(
         endpoint=endpoint,
         timeout=timeout,
         fixture_path=fixture_path,
-    )
-    return parse_overpass_json(payload)
+        include_layers=False,
+    ).buildings

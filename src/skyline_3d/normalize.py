@@ -8,14 +8,23 @@ from dataclasses import dataclass
 
 from pyproj import Transformer
 from shapely import make_valid
-from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box
+from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon, box
 from shapely.ops import unary_union
 
-from skyline_3d.osm import RawBuilding, validate_coordinates
+from skyline_3d.osm import RawBuilding, RawFeature, validate_coordinates
 
 DEFAULT_HEIGHT_M = 9.0
 DEFAULT_LEVEL_HEIGHT_M = 3.2
 FEET_TO_METERS = 0.3048
+ROAD_WIDTHS_M: dict[str, float] = {
+    "motorway": 14.0,
+    "trunk": 13.0,
+    "primary": 11.0,
+    "secondary": 9.0,
+    "tertiary": 7.0,
+    "residential": 5.5,
+    "unclassified": 5.0,
+}
 
 _HEIGHT_RE = re.compile(
     r"^\s*(?P<value>[+-]?\d+(?:[.,]\d+)?)\s*(?P<unit>m|meter|meters|ft|feet|')?\s*$",
@@ -50,6 +59,9 @@ class NormalizationResult:
     total_input: int
     missing_height_count: int
     filtered_count: int
+    water: Polygon | MultiPolygon | None = None
+    parks: Polygon | MultiPolygon | None = None
+    roads: Polygon | MultiPolygon | None = None
 
 
 def utm_epsg_for_wgs84(lat: float, lon: float) -> int:
@@ -147,7 +159,7 @@ def _project_ring(
 
 
 def _build_footprint(
-    raw: RawBuilding,
+    raw: RawBuilding | RawFeature,
     transformer: Transformer,
     center_x: float,
     center_y: float,
@@ -204,6 +216,87 @@ def _apply_min_wall_filter(
     return cleaned
 
 
+def _normalize_polygon_layer(
+    features: list[RawFeature] | None,
+    *,
+    transformer: Transformer,
+    center_x: float,
+    center_y: float,
+    scale_mm_per_m: float,
+    half_width_mm: float,
+    clip_box: Polygon,
+    subtract: list[Polygon | MultiPolygon],
+) -> Polygon | MultiPolygon | None:
+    if not features:
+        return None
+    polys: list[Polygon | MultiPolygon] = []
+    for feat in features:
+        geom = _build_footprint(
+            feat, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
+        )
+        if geom is None:
+            continue
+        clipped = _extract_polygonal(geom.intersection(clip_box))
+        if clipped is not None and not clipped.is_empty:
+            polys.append(clipped)
+    if not polys:
+        return None
+    merged = _extract_polygonal(unary_union(polys))
+    if merged is None:
+        return None
+    for mask in subtract:
+        merged = _extract_polygonal(merged.difference(mask))
+        if merged is None or merged.is_empty:
+            return None
+    return _clean_geometry(merged)
+
+
+def _normalize_road_layer(
+    features: list[RawFeature] | None,
+    *,
+    transformer: Transformer,
+    center_x: float,
+    center_y: float,
+    scale_mm_per_m: float,
+    half_width_mm: float,
+    clip_box: Polygon,
+    min_wall_mm: float,
+    subtract: list[Polygon | MultiPolygon],
+) -> Polygon | MultiPolygon | None:
+    if not features:
+        return None
+    min_half_mm = max(0.35, min_wall_mm * 0.5)
+    buffered: list[Polygon | MultiPolygon] = []
+    for feat in features:
+        road_width_m = ROAD_WIDTHS_M.get(feat.tags.get("highway", ""), 5.5)
+        half_road_mm = max(min_half_mm, (road_width_m * scale_mm_per_m) / 2.0)
+        for line_coords in feat.outer_rings:
+            projected = _project_ring(
+                line_coords, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
+            )
+            if len(projected) < 2:
+                continue
+            line = LineString(projected)
+            if line.is_empty or line.length <= 0.0:
+                continue
+            poly = _extract_polygonal(line.buffer(half_road_mm, cap_style="round"))
+            if poly is None:
+                continue
+            clipped = _extract_polygonal(poly.intersection(clip_box))
+            if clipped is not None and not clipped.is_empty:
+                buffered.append(clipped)
+    if not buffered:
+        return None
+    merged = _extract_polygonal(unary_union(buffered))
+    if merged is None:
+        return None
+    for mask in subtract:
+        merged = _extract_polygonal(merged.difference(mask))
+        if merged is None or merged.is_empty:
+            return None
+    return _clean_geometry(merged)
+
+
 def normalize_buildings(
     raw_buildings: list[RawBuilding],
     *,
@@ -215,6 +308,9 @@ def normalize_buildings(
     default_height_m: float = DEFAULT_HEIGHT_M,
     level_height_m: float = DEFAULT_LEVEL_HEIGHT_M,
     z_scale: float = 1.0,
+    water_features: list[RawFeature] | None = None,
+    park_features: list[RawFeature] | None = None,
+    road_features: list[RawFeature] | None = None,
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
@@ -324,6 +420,45 @@ def normalize_buildings(
 
     missing_height_count = sum(1 for b in resolved if b.height_source == "default")
 
+    building_masks = [occupied] if occupied is not None else []
+    roads_geom = _normalize_road_layer(
+        road_features,
+        transformer=transformer,
+        center_x=center_x,
+        center_y=center_y,
+        scale_mm_per_m=scale_mm_per_m,
+        half_width_mm=half_width_mm,
+        clip_box=clip_box,
+        min_wall_mm=min_wall_mm,
+        subtract=building_masks,
+    )
+    water_masks = list(building_masks)
+    if roads_geom is not None:
+        water_masks.append(roads_geom)
+    water_geom = _normalize_polygon_layer(
+        water_features,
+        transformer=transformer,
+        center_x=center_x,
+        center_y=center_y,
+        scale_mm_per_m=scale_mm_per_m,
+        half_width_mm=half_width_mm,
+        clip_box=clip_box,
+        subtract=water_masks,
+    )
+    park_masks = list(water_masks)
+    if water_geom is not None:
+        park_masks.append(water_geom)
+    parks_geom = _normalize_polygon_layer(
+        park_features,
+        transformer=transformer,
+        center_x=center_x,
+        center_y=center_y,
+        scale_mm_per_m=scale_mm_per_m,
+        half_width_mm=half_width_mm,
+        clip_box=clip_box,
+        subtract=park_masks,
+    )
+
     return NormalizationResult(
         buildings=resolved,
         scale_mm_per_m=scale_mm_per_m,
@@ -333,4 +468,7 @@ def normalize_buildings(
         total_input=len(raw_buildings),
         missing_height_count=missing_height_count,
         filtered_count=filtered_count,
+        water=water_geom,
+        parks=parks_geom,
+        roads=roads_geom,
     )
