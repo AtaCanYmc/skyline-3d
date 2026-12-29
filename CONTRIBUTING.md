@@ -1,10 +1,10 @@
-# Katkıda Bulunma Rehberi
+# Contributing Guide
 
-Bu belge `skyline-3d` geliştirme ortamı kurulumunu, kod standartlarını ve pull request sürecini tanımlar.
+This document defines the development setup, code standards and pull request process of `skyline-3d`.
 
-## Geliştirme Ortamı Kurulumu
+## Development Setup
 
-Python `3.11+` gereklidir.
+Python `3.11+` is required.
 
 ```bash
 git clone https://github.com/AtaCanYmc/skyline-3d.git
@@ -16,11 +16,11 @@ pip install pre-commit
 pre-commit install
 ```
 
-Windows ortamında sanal ortamı etkinleştirmek için `.venv\Scripts\activate` komutunu çalıştırın.
+On Windows, run `.venv\Scripts\activate` to activate the virtual environment.
 
-## Kod Kalitesi ve Testler
+## Code Quality and Tests
 
-PR açmadan önce aşağıdaki kontrollerin hatasız geçmesi gerekir:
+These checks must pass before you open a PR:
 
 ```bash
 ruff check .
@@ -28,46 +28,53 @@ ruff format --check .
 pytest
 ```
 
-`make ci` aynı kontrolleri en az `%80` coverage eşiğiyle çalıştırır.
+`make ci` runs the same checks with a coverage threshold of at least `80%`.
 
-## Web Sitesi
+## Website
 
-GitHub Pages sitesi `site/` altındaki statik dosyalardır ve derleme adımı yoktur. `main` dalına giren değişiklikler `pages.yml` ile yayımlanır. Yerelde açmak için:
+The GitHub Pages site is a set of static files under `site/` with no build step. Changes that reach `main` are published by `pages.yml`. To open it locally:
 
 ```bash
 python -m http.server 8000 --directory site
 ```
 
-Sayfadaki modeller gerçek çıktıdır. Geometri hattı değişirse yeniden üretin:
+The models on the page are real output. Regenerate them when the geometry pipeline changes:
 
 ```bash
 python scripts/build_site_models.py
 ```
 
-Türkçe (`site/index.html`) ve İngilizce (`site/en/index.html`) sayfaları birlikte güncelleyin. `README.md` ile `README.en.md` için de aynı kural geçerlidir.
+## Documentation Language
 
-## Geometri ve Çıktı Kuralları
+Documentation is written in English. Two items also have a Turkish version, and both versions must be updated together:
 
-- Yeni mesh üretim veya birleştirme değişikliklerinde çıktının `is_watertight` olduğunu ve pozitif hacme sahip olduğunu doğrulayan bir birim testi ekleyin.
-- Overpass API'ye gerçek ağ isteği atan testleri CI ortamında çalıştırmayın. `tests/fixtures/` altındaki örnek GeoJSON veya OSM yanıtlarını kullanın.
-- CLI bayrağı eklerken veya değiştirirken `README.md` ve ilgili `docs/` dosyalarını güncelleyin.
+| English | Turkish |
+| :--- | :--- |
+| `README.md` | `README.tr.md` |
+| `site/en/index.html` | `site/index.html` |
 
-## Branch ve Commit Standardı
+## Geometry and Output Rules
 
-Branch isimlendirme kuralları: `feat/...`, `fix/...`, `docs/...`, `refactor/...`.
+- For new mesh generation or union changes, add a unit test asserting that the output is `is_watertight` and has a positive volume.
+- Do not run tests that make real network requests to the Overpass API. Use the sample responses under `tests/fixtures/`.
+- When you add or change a CLI flag, update both READMEs and the relevant files in `docs/`.
 
-Commit mesajları [Conventional Commits](https://www.conventionalcommits.org/) biçimine uymalıdır:
+## Branch and Commit Standard
 
-| Tip | Amaç | Örnek |
+Branch names: `feat/...`, `fix/...`, `docs/...`, `refactor/...`.
+
+Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+| Type | Purpose | Example |
 | :--- | :--- | :--- |
-| `feat` | Yeni özellik veya mod | `feat(horizon): add bearing smoothing option` |
-| `fix` | Hata düzeltmesi | `fix(normalize): handle missing building:levels tag gracefully` |
-| `docs` | Dokümantasyon değişikliği | `docs: update printing layer height guidelines` |
-| `refactor` | Davranış değiştirmeyen kod düzenlemesi | `refactor(osm): extract cache key builder` |
-| `test` | Test ekleme veya güncelleme | `test(export): verify watertight stl output` |
+| `feat` | New feature or mode | `feat(horizon): add bearing smoothing option` |
+| `fix` | Bug fix | `fix(normalize): handle missing building:levels tag gracefully` |
+| `docs` | Documentation change | `docs: update printing layer height guidelines` |
+| `refactor` | Code change that keeps behavior | `refactor(osm): extract cache key builder` |
+| `test` | Adding or updating tests | `test(export): verify watertight stl output` |
 
-## Pull Request Süreci
+## Pull Request Process
 
-- Küçük ve tek bir amaca odaklanan PR'lar açın.
-- Mesh çıktısını etkileyen değişikliklerde PR açıklamasına slicer ekran görüntüsü ve `skyline-3d inspect` çıktısı ekleyin. Desteklenen örnek slicer araçları: Anycubic Slicer Next, PrusaSlicer, OrcaSlicer.
-- Tüm CI kontrolleri geçmeden merge yapılmaz.
+- Open small PRs that focus on a single purpose.
+- For changes that affect mesh output, add a slicer screenshot and `skyline-3d inspect` output to the PR description. Example slicers: Anycubic Slicer Next, PrusaSlicer, OrcaSlicer.
+- Do not merge before all CI checks pass.

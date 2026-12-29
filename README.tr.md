@@ -1,0 +1,222 @@
+# skyline-3d
+
+[![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-0f4a58.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-0f4a58.svg)](pyproject.toml)
+
+[English](README.md) | **Türkçe** | [Web sitesi](https://atacanymc.com.tr/skyline-3d/)
+
+`skyline-3d`, bir koordinatın çevresindeki OpenStreetMap binalarını 3D yazıcıya hazır, su geçirmez `STL` ve `3MF` modellerine dönüştüren bir Python CLI ve kütüphanesidir.
+
+![Galata Kulesi çevresinin beyaz binalar, gri yollar ve yeşil parklardan oluşan 3D modeli](docs/assets/galata.png)
+
+Görseldeki model şu komutla üretildi:
+
+```bash
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.3mf
+```
+
+## İçindekiler
+
+- [Hızlı Başlangıç](#hızlı-başlangıç)
+- [Neler Üretir](#neler-üretir)
+- [CLI Kullanımı](#cli-kullanımı)
+- [Python Kütüphanesi](#python-kütüphanesi)
+- [MCP Sunucusu](#mcp-sunucusu)
+- [Nasıl Çalışır](#nasıl-çalışır)
+- [Sınırlar](#sınırlar)
+- [Geliştirme](#geliştirme)
+- [Dokümantasyon](#dokümantasyon)
+- [Lisans ve Veri Atfı](#lisans-ve-veri-atfı)
+
+## Hızlı Başlangıç
+
+Python `3.11+` gereklidir. Paket henüz PyPI'da yayımlanmadı, depodan kurulur.
+
+```bash
+git clone https://github.com/AtaCanYmc/skyline-3d.git
+cd skyline-3d
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Kurulumu ağ isteği atmadan, depodaki örnek veriyle dene:
+
+```bash
+skyline-3d build \
+  --lat 38.4237 --lon 27.1428 --radius 200 \
+  --input-osm tests/fixtures/sample_overpass.json \
+  --out deneme.stl
+
+skyline-3d inspect deneme.stl
+```
+
+`inspect` komutu şu raporu yazar:
+
+```text
+Path:       deneme.stl
+Watertight: True
+Volume:     69131.53 mm^3
+Extents:    160.00 x 160.00 x 12.10 mm
+Triangles:  96
+Vertices:   50
+```
+
+## Neler Üretir
+
+| `3MF` ve `--layers` | `STL` ve `--layers` |
+| :---: | :---: |
+| ![Galata modelinin renkli katmanlı hali](docs/assets/galata-3mf.png) | ![Galata modelinin tek renkli hali](docs/assets/galata-stl.png) |
+| Kaide, su, yol, park ve bina ayrı nesnelerdir. Her birine ayrı filament atanabilir. | Tek parça katı model. Su ve yollar oyuk, parklar kabartmadır. |
+
+- `--layers` verilmezse model yalnızca kaide ve binalardan oluşur.
+- `--preview` kuşbakışı bir `SVG` yazar. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
+- Açık kenarı olan veya hacmi pozitif olmayan bir model varsayılan olarak yazılmaz.
+
+## CLI Kullanımı
+
+### `skyline-3d build`
+
+| Bayrak | Açıklama | Varsayılan |
+| :--- | :--- | :--- |
+| `--lat` | Merkez nokta enlemi, WGS84 derece. | Zorunlu |
+| `--lon` | Merkez nokta boylamı, WGS84 derece. | Zorunlu |
+| `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
+| `--radius` | Veri toplama yarıçapı, metre. | `500` |
+| `--width-mm` | Kaidenin kenar uzunluğu, milimetre. | `160` |
+| `--base-mm` | Kaide kalınlığı, milimetre. | `2.5` |
+| `--min-wall-mm` | Bundan ince bina kesitleri elenir, milimetre. | `0.8` |
+| `--z-scale` | Dikey ölçek çarpanı. | `1.0` |
+| `--default-height-m` | Yükseklik etiketi olmayan binalara verilen yükseklik, metre. | `9.0` |
+| `--layers` | Su, park ve yol katmanlarını ekler. | Kapalı |
+| `--preview` | Kuşbakışı `SVG` önizlemesinin yazılacağı yol. | Yok |
+| `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
+| `--cache-dir` | Overpass önbellek dizini. | `~/.cache/skyline-3d` |
+| `--no-cache` | Önbelleği atlar ve güncel veri ister. | Kapalı |
+| `--allow-non-manifold` | Doğrulamadan geçmeyen modeli de yazar. | Kapalı |
+| `--mode` | Geometri modu. Şu an yalnızca `blocks` çalışır. | `blocks` |
+
+Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür.
+
+### `skyline-3d inspect`
+
+| Bayrak | Açıklama |
+| :--- | :--- |
+| `--json` | Raporu JSON olarak yazar. |
+| `--allow-non-manifold` | Model su geçirmez olmasa da `0` koduyla çıkar. |
+
+Çıkış kodları: `0` başarı, `1` veri veya geometri hatası, `2` geçersiz kullanım.
+
+## Python Kütüphanesi
+
+CLI ile aynı hat `skyline_3d.core` üzerinden çağrılır:
+
+```python
+from pathlib import Path
+
+from skyline_3d.core import build_model
+
+result = build_model(
+    38.4237,
+    27.1428,
+    Path("deneme.3mf"),
+    radius_m=200,
+    layers=True,
+    input_osm=Path("tests/fixtures/sample_overpass.json"),
+)
+print(result.report.volume_mm3, result.default_height_percent)
+```
+
+`input_osm` verilmezse veri Overpass API'den alınır. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+
+## MCP Sunucusu
+
+Yapay zeka araçları modeli MCP üzerinden üretip denetleyebilir. Destek isteğe bağlı bir pakettir:
+
+```bash
+pip install -e ".[mcp]"
+```
+
+MCP istemcisine eklenecek yapılandırma:
+
+```json
+{
+  "mcpServers": {
+    "skyline-3d": { "command": "/tam/yol/.venv/bin/skyline-3d-mcp" }
+  }
+}
+```
+
+| Araç | Açıklama |
+| :--- | :--- |
+| `build_model` | Koordinattan `STL` veya `3MF` üretir. Var olan bir dosyanın üzerine yazmaz. |
+| `inspect_model` | Var olan bir dosyanın su geçirmezlik, hacim ve boyut bilgilerini döndürür. |
+
+## Nasıl Çalışır
+
+```mermaid
+flowchart LR
+    A["OpenStreetMap"] --> B["osm.py<br/>veri ve önbellek"]
+    B --> C["normalize.py<br/>2D temizlik, ölçek, yükseklik"]
+    C --> D["mesh_blocks.py<br/>katı model"]
+    D --> E["export.py<br/>doğrulama"]
+    E --> F["STL / 3MF"]
+```
+
+Bina yüksekliği sırayla şu kaynaklardan okunur:
+
+1. `height` etiketi, metre veya fit.
+2. `building:levels` etiketi, kat başına `3.2 m`.
+3. `--default-height-m` değeri.
+
+`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.6` olduğu için binaların çoğu aynı yüksekliktedir.
+
+## Sınırlar
+
+- **Deniz:** Kıyı çizgisi (`natural=coastline`) işlenmez. Açık deniz düz kaide olarak kalır.
+- **Arazi:** Zemin düzdür, topografya modele girmez.
+- **Köşeler:** Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir.
+- **`horizon` modu:** Planlandı, henüz uygulanmadı. `--mode horizon` `2` koduyla çıkar.
+- **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
+
+## Geliştirme
+
+| Komut | Yaptığı iş |
+| :--- | :--- |
+| `make setup` | `.venv` oluşturur, geliştirme bağımlılıklarını kurar. |
+| `make ci` | Lint, biçim kontrolü ve en az `%80` coverage ile testleri çalıştırır. |
+| `make demo-layers` | Örnek veriden katmanlı `3MF` üretir ve denetler. |
+| `make help` | Tüm hedefleri listeler. |
+
+```text
+.
+├── docs/                 mimari, baskı kılavuzu, yol haritası, ADR
+├── scripts/              web sitesi modellerini üreten betik
+├── site/                 GitHub Pages sitesi
+├── src/skyline_3d/
+│   ├── cli.py            komut satırı arayüzü
+│   ├── mcp.py            MCP sunucusu
+│   └── core/             arayüzden bağımsız veri ve geometri hattı
+└── tests/                çevrimdışı testler ve örnek veri
+```
+
+Katkı kuralları [CONTRIBUTING.md](CONTRIBUTING.md) dosyasındadır.
+
+## Dokümantasyon
+
+Ayrıntılı dokümanlar İngilizcedir.
+
+- [Mimari ve Veri Hattı](docs/ARCHITECTURE.md)
+- [3D Baskı Kılavuzu](docs/PRINTING.md)
+- [Yol Haritası](docs/ROADMAP.md)
+- [ADR-0001: Manifold Geometri ve Boolean Birleştirme](docs/adr/0001-geometry-engine.md)
+- [Güvenlik Politikası](SECURITY.md)
+
+## Lisans ve Veri Atfı
+
+Kod [MIT Lisansı](LICENSE) ile lisanslanmıştır.
+
+Harita verisi [© OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/) lisanslıdır. Ürettiğin modeli veya görselini paylaşırken bu atfı ekle. Bu depodaki örnek modeller ve görseller de aynı veriden üretildi.
+
+Web sitesindeki Archivo yazı tipi [SIL Open Font License](site/assets/fonts/LICENSE) ile dağıtılır.

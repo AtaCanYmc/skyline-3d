@@ -1,60 +1,60 @@
-# Yol Haritası
+# Roadmap
 
-Bu doküman `skyline-3d` projesinin `v0.1` ile `v0.4` arasındaki kilometre taşlarını ve her özelliğin arkasındaki teknik sebep-sonuç ilişkisini tanımlar.
+This document defines the milestones of `skyline-3d` from `v0.1` to `v0.4` and the technical cause and effect behind each feature.
 
-## v0.1: Çalışan CLI MVP (`blocks` Modu)
+## v0.1: Working CLI MVP (`blocks` Mode)
 
-Hedef: Tek komutla koordinattan baskıya hazır, su geçirmez manifold şehir bloğu `STL` dosyası üretmek.
+Goal: Produce a print-ready, watertight manifold city block `STL` file from a coordinate with a single command.
 
-- [x] Overpass API istemcisi ve `~/.cache/skyline-3d` yerel disk önbelleği.
-- [x] WGS84 koordinatlarından UTM metrik projeksiyon ve `shapely` tabanlı 2D poligon temizliği.
-- [x] Yükseklik fallback hiyerarşisi: `height`, `building:levels * 3.2`, varsayılan yükseklik.
-- [x] `manifold3d` ve `trimesh` ile kaide ve bina birleştirme, `STL` çıktısı.
-- [x] `skyline-3d build` ve temel `skyline-3d inspect` komutları: hacim, bounding box, watertight kontrolü.
-- [x] `pytest`, `ruff`, `%80+` coverage kapısı ve GitHub Actions CI hattı.
+- [x] Overpass API client and local disk cache in `~/.cache/skyline-3d`.
+- [x] UTM metric projection from WGS84 coordinates and 2D polygon cleanup based on `shapely`.
+- [x] Height fallback order: `height`, `building:levels * 3.2`, default height.
+- [x] Union of base and buildings with `manifold3d` and `trimesh`, `STL` output.
+- [x] `skyline-3d build` and basic `skyline-3d inspect` commands: volume, bounding box, watertight check.
+- [x] `pytest`, `ruff`, an `80%+` coverage gate and a GitHub Actions CI pipeline.
 
-## v0.2: Katmanlar, Çok Renkli 3MF, MCP ve `horizon` Modu
+## v0.2: Layers, Multi-Color 3MF, MCP and `horizon` Mode
 
-Hedef: Su/park/yol bağlamıyla okunabilir şehir modelleri, çok renkli baskı ve tek yönlü ufuk çizgisi siluetleri.
+Goal: City models that are readable through water, park and road context, multi-color printing, and single-direction skyline silhouettes.
 
-- [x] Çoklu nesneli `3MF` dışa aktarım desteği: `base`, `water`, `roads`, `parks` ve `buildings` ayrı watertight nesneler olarak üretilir.
-- [x] Su, park ve yol katmanları (`--layers`): tek renk `STL` çıktısında su ve yol oyukları ile park kabartması.
-- [x] Kuşbakışı 2D `SVG` doğrulama önizlemesi (`--preview`).
-- [x] `min_wall_mm` filtresi ve çakışma artığı temizliği.
-- [x] MCP sunucusu (`skyline-3d-mcp`): `build_model` ve `inspect_model` araçları.
-- [ ] `horizon` modu: Belirli bir `bearing` bakış açısı için maksimum yükseklik zarfından ekstrüde siluet.
-- [x] Release Please ile sürüm ve değişiklik günlüğü otomasyonu.
-- [ ] PyPI yayını.
+- [x] Multi-object `3MF` export: `base`, `water`, `roads`, `parks` and `buildings` are produced as separate watertight objects.
+- [x] Water, park and road layers (`--layers`): recessed water and roads and raised parks in single-color `STL` output.
+- [x] Top-down 2D `SVG` verification preview (`--preview`).
+- [x] `min_wall_mm` filter and cleanup of overlap leftovers.
+- [x] MCP server (`skyline-3d-mcp`): `build_model` and `inspect_model` tools.
+- [ ] `horizon` mode: a silhouette extruded from the maximum height envelope for a given `bearing` viewpoint.
+- [x] Version and changelog automation with Release Please.
+- [ ] PyPI release.
 
-## v0.3: Premium Baskı Kalitesi ve Mimari Maket Özellikleri
+## v0.3: Premium Print Quality and Architectural Model Features
 
-Hedef: Ham veri çıktısını doğrudan sergilenebilir mimari maket ve duvar tablosu seviyesine taşımak.
+Goal: Take raw data output to the level of an architectural model or wall piece that can be displayed as is.
 
-### Geometri ve Veri İyileştirmeleri (Sebep-Sonuç Matrisi)
+### Geometry and Data Improvements (Cause and Effect Matrix)
 
-| Özellik | Durum | Sebep (Gözlemlenen Sorun) | Müdahale (Teknik Çözüm) | Sonuç (Baskı ve Algı Etkisi) |
+| Feature | Status | Cause (Observed Problem) | Intervention (Technical Solution) | Effect (Print and Perception) |
 | :--- | :--- | :--- | :--- | :--- |
-| Çerçeveli kaide ve 45° pah (`--frame`) | [ ] | Düz dikdörtgen kaidenin keskin kenarları tablada köşe kalkmasına (warping) yatkındır ve ham kesim görünümü verir. | Kaide çevresine `3–5 mm` yükseltilmiş dış çerçeve ve üst/alt kenarlara `45°` pah eklenir; `3MF` çıktısında ayrı `frame` nesnesi olarak ayrılır. | Yapısal rijitlik artar, köşe kalkması azalır ve baskı çerçeveli mimari maket görünümü kazanır. |
-| Alt/ön tipografi ve koordinat etiketi (`--label`) | [ ] | Baskı tamamlandığında modelin hangi bölgeye ve koordinata ait olduğu fiziksel nesne üzerinden okunamaz. | Çerçeve alt şeridine gömme veya kabartma yer adı ve koordinat metni (ör. `IZMIR · 38.455N 27.189E`) ekstrüde edilir. | Koleksiyon ve hediye amaçlı baskılarda coğrafi bağlam kalıcı hale gelir. |
-| Dairesel kaide ve duvar askı yuvası (`--shape circle --wall-mount`) | [ ] | Kare kaide yalnızca masaüstü sergilemeye uygundur; duvar montajı için yapıştırıcı veya harici aparat gerekir. | Kırpma maskesi ve kaide geometrisi dairesel veya sekizgen seçilebilir; kaide arkasına gömme anahtar deliği (keyhole) askı boşluğu açılır. | Model doğrudan tek çivi/vida ile duvara asılabilir; madalyon formu görsel odak oluşturur. |
-| Kıyı şeridi işleme (`natural=coastline`) | [ ] | Mevcut su katmanı yalnızca kapalı `natural=water` ve `riverbank` poligonlarını çeker; açık deniz/körfez kıyıları boş zemin gibi görünür. | OSM `natural=coastline` açık çizgileri yön kuralına göre (sol kara, sağ deniz) kaide sınır kutusuyla kapatılarak deniz poligonuna dönüştürülür. | İzmir, İstanbul gibi sahil şehirlerinde körfez ve kıyı çizgisi fiziksel olarak derinlik kazanır. |
-| Kontrollü yükseklik çeşitlendirme (`--vary-default-height`) | [ ] | Türkiye gibi OSM kat verisinin seyrek olduğu bölgelerde (`default height > %90`) tüm binalar aynı `9 m` düzleminde tekdüze görünür. | Yalnızca gerçek `height` ve `building:levels` etiketi eksik binalarda, ayak izi alanı ve deterministik hash tabanlı dar bantta (`±%20`) yükseklik varyasyonu uygulanır; gerçek etiketlere dokunulmaz. | Işık altında gölge kırılması ve gerçekçi doku derinliği oluşur; veri dürüstlüğü `inspect` raporunda açıkça belirtilir. |
-| İnce kule güçlendirme (`--min-tower-mm`) | [ ] | Saat kulesi veya minare gibi dar ama yüksek yapılar `min_wall_mm` filtresinde elenebilir veya baskıda kırılabilir. | Belirli yükseklik eşiğinin üzerindeki dar yapılar silinmek yerine minimum yazdırılabilir çapa genişletilir. | Şehir siluetindeki simge yapılar korunur ve baskı sonrası kırılma riski düşer. |
+| Framed base with 45° chamfer (`--frame`) | [ ] | The sharp edges of a flat rectangular base are prone to lifting corners (warping) on the plate and look like a raw cut. | A `3–5 mm` raised outer frame is added around the base with `45°` chamfers on the top and bottom edges. In `3MF` output it is a separate `frame` object. | Structural stiffness increases, warping decreases, and the print looks like a framed architectural model. |
+| Bottom/front typography and coordinate label (`--label`) | [ ] | Once printed, the physical object does not show which area and coordinate the model belongs to. | A place name and coordinate text (e.g. `IZMIR · 38.455N 27.189E`) is extruded into the lower frame strip, engraved or embossed. | Geographic context becomes permanent for collectible and gift prints. |
+| Circular base and wall hanging slot (`--shape circle --wall-mount`) | [ ] | A square base only suits desktop display. Wall mounting needs adhesive or external hardware. | The clip mask and base geometry can be circular or octagonal. A recessed keyhole slot is cut into the back of the base. | The model can hang on a single nail or screw, and the medallion form creates a visual focus. |
+| Coastline processing (`natural=coastline`) | [ ] | The current water layer only fetches closed `natural=water` and `riverbank` polygons. Open sea and bay shores look like empty ground. | Open OSM `natural=coastline` lines are closed against the base bounding box by the direction rule (land on the left, sea on the right) and turned into a sea polygon. | In coastal cities such as Izmir and Istanbul, the bay and shoreline gain physical depth. |
+| Controlled height variation (`--vary-default-height`) | [ ] | In regions with sparse OSM level data, such as Turkey (`default height > 90%`), all buildings look uniform on the same `9 m` plane. | Only buildings without real `height` and `building:levels` tags get a height variation in a narrow band (`±20%`), based on footprint area and a deterministic hash. Real tags are not touched. | Light breaks into shadows and the texture gains depth. The `inspect` report states the data honestly. |
+| Slim tower reinforcement (`--min-tower-mm`) | [ ] | Narrow but tall structures such as clock towers or minarets can be dropped by the `min_wall_mm` filter or break in print. | Narrow structures above a certain height threshold are widened to the minimum printable diameter instead of being removed. | Landmarks in the city silhouette are kept and the risk of breakage after printing decreases. |
 
-### Slicer ve Filament Bitiş Profilleri (`docs/PRINTING.md` Genişletmesi)
+### Slicer and Filament Finish Profiles (`docs/PRINTING.md` Extension)
 
-| Ayar | Sebep (Gözlemlenen Sorun) | Müdahale | Sonuç |
+| Setting | Cause (Observed Problem) | Intervention | Effect |
 | :--- | :--- | :--- | :--- |
-| Mat PLA (`Matte White` / `Stone` / `Marble`) | Parlak PLA ışığı yansıtarak katman çizgilerini ve plastik görünümü belirginleştirir. | Mimari alçı maket tonlarında mat filament paleti dokümante edilir. | Katman izleri gizlenir, keskin gölge kontrastı elde edilir. |
-| Çok renkli katman paleti (`3MF --layers`) | Tek renk baskıda yol, park ve su dokusu yalnızca yakın mesafeden seçilir. | `3MF` içindeki ayrı nesnelere mat beyaz bina, koyu gri yol, mat adaçayı yeşili park, koyu petrol mavisi su ve siyah/ahşap çerçeve atanır. | Uzaktan bakıldığında harita katmanları anında ayrışır. |
-| Ütüleme (Ironing) | Düz kaide, park ve geniş teras çatı yüzeylerinde nozul izleri belirgin kalır. | Yalnızca üst düz yüzeyler için ütüleme profili önerilir. | Yüzey pürüzsüzleşir, maket bitiş kalitesi artar. |
-| `Arachne` duvar üreteci + `0.12–0.16 mm` katman | Klasik sabit genişlikli duvar üreteci ince duvar ve sokak aralıklarında boşluk bırakır. | `Arachne` ve küçük detaylarda `0.2 mm` nozzle profili tanımlanır. | Dar sokaklar, döner kavşaklar ve keskin bina köşeleri bozulmadan basılır. |
-| Çerçeve dış kenarında `Fuzzy Skin` | Geniş dikey çerçeve duvarlarında dikey bantlaşma (VFA) veya Z-dikişi görünür. | Yalnızca `frame` dış yan duvarına düşük genlikli `Fuzzy Skin` uygulanır. | Taş/beton dokulu çerçeve elde edilir, Z-dikişi gizlenir. |
+| Matte PLA (`Matte White` / `Stone` / `Marble`) | Glossy PLA reflects light and emphasizes layer lines and the plastic look. | A matte filament palette in architectural plaster tones is documented. | Layer lines are hidden and shadow contrast is sharp. |
+| Multi-color layer palette (`3MF --layers`) | In single-color prints, road, park and water texture is visible only up close. | The separate objects in the `3MF` are assigned matte white buildings, dark grey roads, matte sage green parks, dark petrol blue water and a black or wood frame. | Map layers can be told apart at once from a distance. |
+| Ironing | Nozzle marks stay visible on flat bases, parks and wide terrace roofs. | An ironing profile is recommended for top flat surfaces only. | Surfaces become smoother and the finish of the model improves. |
+| `Arachne` wall generator + `0.12–0.16 mm` layers | The classic fixed-width wall generator leaves gaps in thin walls and street spacing. | `Arachne` and a `0.2 mm` nozzle profile for small details are defined. | Narrow streets, roundabouts and sharp building corners print intact. |
+| `Fuzzy Skin` on the outer frame edge | Wide vertical frame walls show vertical banding (VFA) or the Z seam. | Low-amplitude `Fuzzy Skin` is applied only to the outer side wall of the `frame`. | The frame gets a stone or concrete texture and the Z seam is hidden. |
 
-## v0.4: Konfigürasyon Profilleri ve Toplu Üretim
+## v0.4: Configuration Profiles and Batch Production
 
-Hedef: Tekrarlanabilir şehir profilleri ve otomasyon akışları.
+Goal: Repeatable city profiles and automation workflows.
 
-- [ ] TOML tabanlı konfigürasyon dosyası desteği: `skyline-3d build --config izmir.toml`.
-- [ ] Hafif 3B önizleme çıktısı: tarayıcıda açılabilen bağımsız HTML veya PNG izometrik render.
-- [ ] Çoklu karo (tiled grid) çıktısı: büyük şehir bölgelerini mıknatıs yuvalı modüler parçalara bölme.
+- [ ] TOML configuration file support: `skyline-3d build --config izmir.toml`.
+- [ ] Lightweight 3D preview output: standalone HTML that opens in a browser, or an isometric PNG render.
+- [ ] Tiled grid output: splitting large city areas into modular parts with magnet slots.

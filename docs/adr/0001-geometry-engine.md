@@ -1,23 +1,23 @@
-# ADR-0001: Manifold Geometri ve Boolean Birleştirme
+# ADR-0001: Manifold Geometry and Boolean Union
 
-| Alan | Değer |
+| Field | Value |
 | :--- | :--- |
-| **Durum** | Kabul edildi, `v0.1` ile uygulandı |
-| **Tarih** | 2026-12-29 |
-| **Karar Sahibi** | AtaCanYmc |
+| **Status** | Accepted, implemented in `v0.1` |
+| **Date** | 2026-12-29 |
+| **Decision owner** | AtaCanYmc |
 
-## Bağlam
+## Context
 
-Çok sayıda bitişik veya çakışan bina poligonunu tek bir kaideyle birleştirirken klasik mesh boolean işlemleri açık kenar, kendi kendini kesen yüzey veya ters normaller üretebilir. Bu hatalar 3D baskı dilimleyicilerinde manuel onarım gerektirir veya baskı hatasına yol açar.
+When many adjacent or overlapping building polygons are joined with a single base, classic mesh boolean operations can produce open edges, self-intersecting surfaces or inverted normals. These defects require manual repair in 3D printing slicers or cause failed prints.
 
-## Karar
+## Decision
 
-1. 2D ayak izi temizliği ve çakışma çözümü `shapely` ile yapılır.
-2. 3D katı birleştirme ve dışa aktarım hattında `manifold3d` tabanlı akışa öncelik verilir. Alternatif katı çekirdek olarak `cadquery` değerlendirilir.
-3. Çıktı öncesi `trimesh` ile `is_watertight` ve pozitif hacim doğrulaması zorunlu tutulur.
+1. 2D footprint cleanup and overlap resolution are done with `shapely`.
+2. The 3D solid union and export path prefers a workflow based on `manifold3d`. `cadquery` is considered as an alternative solid kernel.
+3. An `is_watertight` and positive volume check with `trimesh` is mandatory before output.
 
-## Sonuçlar
+## Consequences
 
-- Slicer yazılımlarında onarım gerektirmeyen su geçirmez çıktı oranı artar.
-- `manifold3d` ikili paket kurulumu ve işletim sistemi uyumluluğu CI matrisinde test edilmelidir.
-- 2D ve 3D sorumlulukları ayrıldığı için poligon hataları ekstrüzyon öncesinde yakalanır.
+- The share of watertight output that needs no repair in slicer software increases.
+- `manifold3d` binary package installation and operating system compatibility must be tested in the CI matrix.
+- Because 2D and 3D responsibilities are separate, polygon errors are caught before extrusion.
