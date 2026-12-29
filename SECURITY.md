@@ -5,7 +5,7 @@
 | Sürüm | Güvenlik Desteği |
 | :--- | :--- |
 | `main` | Destekleniyor |
-| `0.1.x` | Planlanan ilk sürüm |
+| `0.1.x` | Destekleniyor |
 
 ## Güvenlik Açığı Bildirimi
 

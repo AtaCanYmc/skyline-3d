@@ -2,7 +2,7 @@
 
 | Alan | Değer |
 | :--- | :--- |
-| **Durum** | Önerilen |
+| **Durum** | Kabul edildi, `v0.1` ile uygulandı |
 | **Tarih** | 2026-12-29 |
 | **Karar Sahibi** | AtaCanYmc |
 

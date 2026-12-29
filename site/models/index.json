@@ -1,0 +1,88 @@
+{
+  "galata": {
+    "lat": 41.0256,
+    "lon": 28.9742,
+    "radius": 250.0,
+    "step": 0.0024414435034714275,
+    "height": 22.528799057006836,
+    "buildings": 493,
+    "defaultHeightPercent": 98.6,
+    "volume": 94743.46337724694,
+    "triangles": 25348,
+    "vertices": 12672,
+    "watertight": true,
+    "layers": [
+      {
+        "name": "base",
+        "vertices": 5592,
+        "indices": 33540,
+        "positionOffset": 0,
+        "indexOffset": 33552
+      },
+      {
+        "name": "roads",
+        "vertices": 5580,
+        "indices": 33744,
+        "positionOffset": 167712,
+        "indexOffset": 201192
+      },
+      {
+        "name": "parks",
+        "vertices": 108,
+        "indices": 624,
+        "positionOffset": 336168,
+        "indexOffset": 336816
+      },
+      {
+        "name": "buildings",
+        "vertices": 6420,
+        "indices": 35592,
+        "positionOffset": 339312,
+        "indexOffset": 377832
+      }
+    ]
+  },
+  "konak": {
+    "lat": 38.4189,
+    "lon": 27.1286,
+    "radius": 300.0,
+    "step": 0.0024414435034714275,
+    "height": 9.326666831970215,
+    "buildings": 263,
+    "defaultHeightPercent": 96.2,
+    "volume": 79063.85465200548,
+    "triangles": 11736,
+    "vertices": 5870,
+    "watertight": true,
+    "layers": [
+      {
+        "name": "base",
+        "vertices": 1888,
+        "indices": 11316,
+        "positionOffset": 0,
+        "indexOffset": 11328
+      },
+      {
+        "name": "roads",
+        "vertices": 1880,
+        "indices": 11172,
+        "positionOffset": 56592,
+        "indexOffset": 67872
+      },
+      {
+        "name": "parks",
+        "vertices": 568,
+        "indices": 3264,
+        "positionOffset": 112560,
+        "indexOffset": 115968
+      },
+      {
+        "name": "buildings",
+        "vertices": 3699,
+        "indices": 21114,
+        "positionOffset": 129024,
+        "indexOffset": 151220
+      }
+    ]
+  }
+}
