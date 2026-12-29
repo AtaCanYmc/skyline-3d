@@ -160,6 +160,7 @@ Aşağıdaki kalemler `v0.1` kapsamı dışındadır:
 │   └── test_robustness.py
 ├── CONTRIBUTING.md
 ├── LICENSE
+├── Makefile
 ├── README.md
 ├── SECURITY.md
 └── pyproject.toml
