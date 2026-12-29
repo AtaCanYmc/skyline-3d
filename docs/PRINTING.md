@@ -84,6 +84,14 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 - `--vary-default-height` gives untagged buildings heights within 20% of the default. These are estimates, and the `build` output says so.
 - `--min-tower-mm 1.6` keeps minarets and clock towers that would be thinner than four extrusion widths. It applies only to buildings with a height tag of `15 m` or more.
 
+## Terrain
+
+- Terrain adds height and filament. Galata at `--radius 400` grows from a `2.5 mm` base to `17.1 mm` at its highest ground. Low infill is enough below the surface.
+- Gentle smooth slopes show layer lines like a contour map. A layer height of `0.12 mm`, or variable layer height in the slicer, makes them finer.
+- For `--terrain-style steps`, choose a `--terrain-step-mm` that is a multiple of the layer height.
+- With a layered `3MF`, slopes mix several colors in one layer, so the number of filament changes rises. A single-color `STL` avoids this.
+- The frame keeps its height, so hills rise above it.
+
 ## Skyline Mode
 
 `--mode horizon` stands upright on a foot that is three times as deep as the silhouette. City outlines are low at this scale, so `--z-scale 2` or more usually reads better. `--bearing 90` looks east, with north on the left.

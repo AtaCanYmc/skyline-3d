@@ -22,6 +22,8 @@ flowchart LR
     Norm -->|"Print mm polygons and heights"| Mesh["3. Geometry: mesh_blocks.py"]
     Norm -->|"--mode horizon"| Horizon["3. Geometry: mesh_horizon.py"]
     Horizon -->|"Solid model"| Export
+    Ground["terrain.py: ground surface"] -.->|"--terrain"| Mesh
+    Ground -.-> Horizon
     Plate["plate.py: outline, frame, label, keyhole"] --> Mesh
     Norm -.->|"--preview"| Preview["preview.py: SVG"]
     Mesh -->|"Solid model"| Export["4. Validation and output: export.py"]
@@ -70,6 +72,17 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
 
+#### Terrain (`terrain.py`)
+
+- Reads single blocks of the Copernicus GLO-30 GeoTIFF files with HTTP range requests, and decodes them with `zlib` and `numpy`. No GDAL is needed.
+- The sampled grid is cached next to the map data. A tile that is not published counts as sea when the land around it is low. Otherwise the base stays flat.
+- GLO-30 measures roofs and trees. A morphological opening cuts off bumps narrower than about `150 m`, and a smoothing pass follows.
+- `Ground` holds heights on an 80 x 80 grid. `Ground.at()` interpolates on the same triangles as the mesh, so positions computed in 2D match the solid.
+- Roads and parks are the space between two copies of the ground, shifted up and down. They follow every slope with a constant thickness.
+- Water is level. Pieces of water less than `3 mm` apart share the lowest level among them, so bridges do not split a river into steps.
+- A building stands on the lowest ground below it, and all its parts share that level. On steep slopes it is raised until up to `1 mm` of wall shows on the high side.
+- `--terrain-style steps` stacks horizontal slices of the smooth ground.
+
 ### 4. Validation and Output (`export.py`)
 
 - Checks that the model is watertight and has a positive volume, then writes it to disk.
@@ -87,7 +100,8 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 | Plate edge | On circles and octagons the city is clipped `0.02 mm` inside the outline. The frame reaches `0.05 mm` into the base in single-solid output. | Equal distances would let walls and frame touch at single points. |
 | Embedding | Buildings are sunk up to `0.2 mm` into the base. Total height does not change. | The union has no coplanar faces. |
 | Vertex merging | Validation runs after coincident vertices are merged. | A mesh that looks closed in memory can open up when read from a file. |
-| Seam width | If a pinched edge remains, the build is retried with the next value in `SEAMS_MM`. | Parts that touch at a corner are separated. |
+| Seam width | If a pinched edge remains, the build is retried with the next values in `SEAMS_MM` and `MIN_EDGES_MM`. | Parts that touch at a corner are separated, and very short edges are removed. |
+| Seam growth | In a single solid, water, roads, parks and buildings each grow by a different number of seams. | Equal growth can end two corners in the same vertical line. |
 | Layered `3MF` | Each object is validated separately. | Neighbouring objects share walls. |
 
 ## Error Behavior

@@ -107,6 +107,25 @@ Görsellerde ayrıca `--vary-default-height` kullanıldı ve web sitesi görünt
 
 Bunun için bayrak gerekmez, ama sonuç haritaya bağlıdır. Örneğin Galata'da hiç bina parçası yoktur. Çıkıntılı parçalar zemine kadar doldurulur, böylece model desteksiz basılır. Köprü ve iskeleler için `--layers` gerekir.
 
+### Arazi
+
+| `--terrain` | `--terrain --terrain-style steps` |
+| :---: | :---: |
+| ![Sokakları yokuşu izleyen, tepesi üzerindeki Galata](docs/assets/galata-terrain.png) | ![Basamaklı model olarak İzmir Kadifekale](docs/assets/kadifekale-steps.png) |
+| Sokaklar ve parklar yokuşu izler, su düz kalır. | Katmanlı karton maket gibi düz basamaklar. |
+
+```bash
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers \
+  --terrain --out galata-terrain.3mf
+
+skyline-3d build --lat 38.4137 --lon 27.1445 --radius 500 --layers \
+  --terrain --terrain-style steps --terrain-step-mm 2 --out kadifekale.3mf
+```
+
+Zemin, Copernicus GLO-30 yükseklik modelinden gelir. Galata'da yükseklik farkı `73 m`, bu modelde `14.6 mm` eder. Düz bir şehrin zeminini belirginleştirmek için `--terrain-scale 2` kullan. `--terrain`, `--mode horizon` ile de çalışır ve tepe silüetin parçası olur.
+
+Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
+
 ## CLI Kullanımı
 
 ### `skyline-3d build`
@@ -130,9 +149,13 @@ Bunun için bayrak gerekmez, ama sonuç haritaya bağlıdır. Örneğin Galata'd
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
 | `--wall-mount` | Arkaya askı deliği açar. `--base-mm 5` veya üzeri gerektirir. | Kapalı |
+| `--terrain` | Düz kaide yerine zemini yükseklik verisinden biçimlendirir. | Kapalı |
+| `--terrain-scale` | Yalnızca zemin için ek dikey ölçek. `--z-scale` ile çarpılır. | `1.0` |
+| `--terrain-style` | `smooth` eğimler veya düz `steps` basamakları. | `smooth` |
+| `--terrain-step-mm` | Bir basamağın yüksekliği, milimetre, en az `0.2`. | `1.0` |
 | `--preview` | Kuşbakışı `SVG` önizlemesinin yazılacağı yol. | Yok |
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
-| `--cache-dir` | Overpass önbellek dizini. | `~/.cache/skyline-3d` |
+| `--cache-dir` | Harita ve yükseklik verisi için önbellek dizini. | `~/.cache/skyline-3d` |
 | `--no-cache` | Önbelleği atlar ve güncel veri ister. | Kapalı |
 | `--allow-non-manifold` | Doğrulamadan geçmeyen modeli de yazar. | Kapalı |
 | `--mode` | Şehir kaidesi için `blocks`, ufuk çizgisi silüeti için `horizon`. | `blocks` |
@@ -172,7 +195,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
 ## MCP Sunucusu
 
@@ -221,7 +244,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 ## Sınırlar
 
 - **Deniz:** Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı açık denizde kalan kaide veya eksik kıyı çizgisi kuru kalır.
-- **Arazi:** Zemin düzdür, topografya modele girmez.
+- **Arazi:** Yükseklik verisi `30 m` aralıklıdır, çatıları ve ağaçları da içerir. Yumuşatma bunların çoğunu, küçük yarma ve dolgularla birlikte siler. Ermenistan gibi verinin yayımlanmadığı yerlerde kaide düz kalır ve `build` bunu yazar.
 - **Köprüler:** Köprü yüzeyi zemin hizasındadır, altı doludur.
 - **Yazı:** Latin harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
@@ -264,6 +287,6 @@ Ayrıntılı dokümanlar İngilizcedir.
 
 Kod [MIT Lisansı](LICENSE) ile lisanslanmıştır.
 
-Harita verisi [© OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/) lisanslıdır. Ürettiğin modeli veya görselini paylaşırken bu atfı ekle. Bu depodaki örnek modeller ve görseller de aynı veriden üretildi.
+Harita verisi [© OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/) lisanslıdır. Ürettiğin modeli veya görselini paylaşırken bu atfı ekle. Bu depodaki örnek modeller ve görseller de aynı veriden üretildi. Arazili görseller ayrıca Copernicus yükseklik verisini kullanır, atfı [Arazi](#arazi) bölümündedir.
 
 Web sitesindeki Archivo yazı tipi [SIL Open Font License](site/assets/fonts/LICENSE) ile dağıtılır.
