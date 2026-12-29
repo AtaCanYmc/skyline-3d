@@ -23,7 +23,8 @@ Hedef: Su/park/yol bağlamıyla okunabilir şehir modelleri, çok renkli baskı 
 - [x] `min_wall_mm` filtresi ve çakışma artığı temizliği.
 - [x] MCP sunucusu (`skyline-3d-mcp`): `build_model` ve `inspect_model` araçları.
 - [ ] `horizon` modu: Belirli bir `bearing` bakış açısı için maksimum yükseklik zarfından ekstrüde siluet.
-- [ ] PyPI yayını ve Release Please otomasyonu.
+- [x] Release Please ile sürüm ve değişiklik günlüğü otomasyonu.
+- [ ] PyPI yayını.
 
 ## v0.3: Premium Baskı Kalitesi ve Mimari Maket Özellikleri
 

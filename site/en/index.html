@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>skyline-3d: city models from map to 3D print</title>
+  <meta name="description" content="Open source Python tool that turns OpenStreetMap buildings into watertight STL and 3MF city models.">
+  <link rel="canonical" href="http://atacanymc.com.tr/skyline-3d/en/">
+  <link rel="alternate" hreflang="tr" href="http://atacanymc.com.tr/skyline-3d/">
+  <link rel="alternate" hreflang="en" href="http://atacanymc.com.tr/skyline-3d/en/">
+  <link rel="alternate" hreflang="x-default" href="http://atacanymc.com.tr/skyline-3d/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="skyline-3d: city models from map to 3D print">
+  <meta property="og:description" content="Open source Python tool that turns OpenStreetMap buildings into watertight STL and 3MF city models.">
+  <meta property="og:url" content="http://atacanymc.com.tr/skyline-3d/en/">
+  <meta property="og:image" content="http://atacanymc.com.tr/skyline-3d/assets/social.png">
+  <meta property="og:image:alt" content="3D print model of the area around Galata Tower, with white buildings, grey roads and green parks">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0f4a58">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="module" src="../assets/viewer.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="hero" data-viewer data-models="../models" data-layer-template="Layer {layer} of {total}, {mm} mm">
+    <header class="bar">
+      <a class="name" href="./">skyline-3d</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.en.md#documentation">Documentation</a>
+      <a href="https://github.com/AtaCanYmc/skyline-3d">GitHub</a>
+      <a href="../" lang="tr" hreflang="tr">Türkçe</a>
+    </header>
+    <div class="stage">
+      <div class="pitch">
+        <h1>From a point on the map to a city on your desk</h1>
+        <p>Give it a coordinate. skyline-3d takes the surrounding buildings from OpenStreetMap and makes a watertight model, ready for a 3D printer.</p>
+        <div class="actions">
+          <a class="button" href="#install">Install steps</a>
+          <a href="https://github.com/AtaCanYmc/skyline-3d">Source code</a>
+        </div>
+      </div>
+      <div class="model">
+        <img src="../assets/galata.png" width="1600" height="1100" alt="3D print model of the area around Galata Tower, with white buildings, grey roads and green parks">
+        <canvas tabindex="0" role="img" aria-label="Rotating 3D model. Turn it with the left and right arrow keys."></canvas>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="layer">
+        <label class="title" for="layer">Print layer</label>
+        <input id="layer" type="range" min="1" max="100" value="100" data-layer disabled>
+        <output for="layer" data-layer-text></output>
+      </div>
+      <fieldset>
+        <legend>File</legend>
+        <div class="choice">
+          <label><input type="radio" name="format" value="3mf" checked>3MF</label>
+          <label><input type="radio" name="format" value="stl">STL</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>City</legend>
+        <div class="choice">
+          <label><input type="radio" name="city" value="galata" checked>Galata</label>
+          <label><input type="radio" name="city" value="konak">Konak</label>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="recipe">
+      <p>This command produced the model above from OpenStreetMap data.</p>
+      <div data-city="galata"><div class="code"><button type="button" data-copy="cmd-galata" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="cmd-galata">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.3mf</code></pre></div></div>
+      <div data-city="konak" hidden><div class="code"><button type="button" data-copy="cmd-konak" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="cmd-konak">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --out konak.3mf</code></pre></div></div>
+    </section>
+
+    <section class="section split">
+      <div class="intro">
+        <h2>One colour or five separate objects</h2>
+        <p>The <code>--layers</code> flag adds water, parks and roads. An STL is a single part: water and roads are recessed, parks are raised. A 3MF keeps every layer as its own object, so you can assign a filament to each in your slicer.</p>
+        <p>Use the STL and 3MF buttons above to see the difference.</p>
+      </div>
+      <ul class="filaments">
+        <li><span class="swatch-buildings"></span><b>Buildings</b><p>Raised to the height given in the tags.</p></li>
+        <li><span class="swatch-parks"></span><b>Parks</b><p>Sit 0.3 mm above the base.</p></li>
+        <li><span class="swatch-roads"></span><b>Roads</b><p>Widened by road class, 0.3 mm deep.</p></li>
+        <li><span class="swatch-water"></span><b>Water</b><p>Lakes and rivers are 0.6 mm deep.</p></li>
+        <li><span class="swatch-base"></span><b>Base</b><p>2.5 mm thick by default.</p></li>
+      </ul>
+    </section>
+
+    <section class="section split white">
+      <div class="intro">
+        <h2>Where heights come from</h2>
+        <p>Each building height is read from OpenStreetMap tags. A source is used only when the one before it is missing.</p>
+        <p class="note">Tags are sparse in Turkey. In the Galata model here 98.6% of buildings use the default height, and in Konak 96.2%. The command prints this share for every build.</p>
+      </div>
+      <ol class="sources">
+        <li><div><h3><code>height</code></h3><p>The tagged value is used directly. Metres and feet are read.</p></div></li>
+        <li><div><h3><code>building:levels</code></h3><p>The number of floors is multiplied by 3.2 metres.</p></div></li>
+        <li><div><h3><code>--default-height-m</code></h3><p>Without either tag, the default of 9 metres applies.</p></div></li>
+      </ol>
+    </section>
+
+    <section class="section split" id="install">
+      <div class="intro">
+        <h2>Install it and build your first model</h2>
+        <p>You need Python 3.11 or newer. The package is not on PyPI yet, so install it from the repository.</p>
+      </div>
+      <div class="steps">
+        <div><h3>Install from the repository</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">git clone https://github.com/AtaCanYmc/skyline-3d.git
+cd skyline-3d
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .</code></pre></div></div>
+        <div><h3>Try it offline</h3><div class="code"><button type="button" data-copy="step-2" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4237 --lon 27.1428 --radius 200 \
+  --input-osm tests/fixtures/sample_overpass.json \
+  --out sample.stl</code></pre></div></div>
+        <div><h3>Build your own city</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
+  --layers --preview preview.svg --out galata.3mf</code></pre></div></div>
+      </div>
+    </section>
+
+    <section class="section split white">
+      <div class="intro">
+        <h2>Check it before you print</h2>
+        <p>Two conditions are checked before any model is written: no open edges, and a positive volume. <code>inspect</code> runs the same check on an existing STL or 3MF file.</p>
+      </div>
+      <div>
+        <div data-city="galata"><div class="code"><pre tabindex="0"><code id="report-galata">$ skyline-3d inspect galata.stl
+Path:       galata.stl
+Watertight: True
+Volume:     94743.46 mm^3
+Extents:    160.00 x 160.00 x 22.53 mm
+Triangles:  25348
+Vertices:   12672</code></pre></div></div>
+        <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
+Path:       konak.stl
+Watertight: True
+Volume:     79063.85 mm^3
+Extents:    160.00 x 160.00 x 9.33 mm
+Triangles:  11736
+Vertices:   5870</code></pre></div></div>
+      </div>
+    </section>
+
+    <section class="section split">
+      <div class="intro">
+        <h2>Build from an AI assistant</h2>
+        <p>The MCP server offers <code>build_model</code> and <code>inspect_model</code>. Install it with <code>pip install -e ".[mcp]"</code> and add it to your client. It never overwrites an existing file.</p>
+      </div>
+      <div><div class="code"><button type="button" data-copy="mcp-config" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="mcp-config">{
+  &quot;mcpServers&quot;: {
+    &quot;skyline-3d&quot;: {
+      &quot;command&quot;: &quot;/full/path/.venv/bin/skyline-3d-mcp&quot;
+    }
+  }
+}</code></pre></div></div>
+    </section>
+
+    <section class="section split limits">
+      <div class="intro">
+        <h2>What it cannot do today</h2>
+        <p><a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">See the roadmap</a></p>
+      </div>
+      <ul>
+        <li><h3>Sea and bays</h3><p>Coastlines are not processed yet. Open sea stays a flat base.</p></li>
+        <li><h3>Terrain</h3><p>The ground is flat. Slopes and hills are not modelled.</p></li>
+        <li><h3>Corners</h3><p>Buildings come from a circular area, but the base is square. Corners can stay empty.</p></li>
+        <li><h3>Horizon mode</h3><p><code>--mode horizon</code> is planned and does not work yet.</p></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <nav aria-label="Documentation">
+      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ARCHITECTURE.md">Architecture (Turkish)</a>
+      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/PRINTING.md">Printing guide (Turkish)</a>
+      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">Roadmap (Turkish)</a>
+      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/CONTRIBUTING.md">Contributing (Turkish)</a>
+    </nav>
+    <p>Map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, licensed under ODbL. Keep this credit when you share a model.</p>
+    <p>The code is MIT licensed.</p>
+  </footer>
+</body>
+</html>

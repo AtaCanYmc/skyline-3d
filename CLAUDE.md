@@ -24,7 +24,7 @@ skyline-3d build --lat 38.4237 --lon 27.1428 --radius 200 \
 skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
 ```
 
-`CONTRIBUTING.md` mentions `pre-commit install`, but the repo has no pre-commit config.
+`site/` is the GitHub Pages site: static files, no build step, deployed by `pages.yml` from `main`. Its models are real pipeline output; rerun `python scripts/build_site_models.py` after geometry changes, then update the `inspect` figures quoted in both HTML pages. That script calls Overpass on a cold cache.
 
 ## Architecture
 
@@ -49,13 +49,14 @@ Details that span modules:
 - **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
-`--mode horizon` is a stub that exits with code 2. The `mesh_horizon.py` described in `docs/ARCHITECTURE.md` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).
+`--mode horizon` is a stub that exits with code 2. `mesh_horizon.py` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).
 
 ## Project rules
 
 - Changes to mesh generation or fusion need a test asserting `is_watertight` and positive volume.
 - Tests must not call the live Overpass API. Use `tests/fixtures/`, or monkeypatch `osm._post_overpass`.
-- When adding or changing a CLI flag, update `README.md` and the relevant file in `docs/`.
-- Docs are written in Turkish; code, comments, CLI output and commit messages are in English.
+- When adding or changing a CLI flag, update both READMEs and the relevant file in `docs/`.
+- `README.md` and `README.en.md`, and `site/index.html` and `site/en/index.html`, are translations of each other. Change both.
+- Docs are written in Turkish, except the English README and site pages; code, comments, CLI output and commit messages are in English.
 - Commits follow Conventional Commits with a scope, e.g. `fix(normalize): ...`. Branches are `feat/...`, `fix/...`, `docs/...`, `refactor/...`.
 - PRs that affect mesh output include a slicer screenshot and `skyline-3d inspect` output.

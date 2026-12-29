@@ -3,6 +3,3 @@ contact_links:
   - name: Güvenlik Açığı Bildirimi
     url: https://github.com/AtaCanYmc/skyline-3d/security/policy
     about: Güvenlik açıklarını herkese açık issue yerine özel bildirim kanalından iletin.
-  - name: Tartışmalar ve Sorular
-    url: https://github.com/AtaCanYmc/skyline-3d/discussions
-    about: Kullanım soruları ve fikir paylaşımları için tartışma alanını kullanın.

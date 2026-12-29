@@ -4,7 +4,7 @@ Bu belge `skyline-3d` geliştirme ortamı kurulumunu, kod standartlarını ve pu
 
 ## Geliştirme Ortamı Kurulumu
 
-Python `3.11+` gereklidir. Paket kodu `v0.1` ile eklendiğinde aşağıdaki kurulum adımları kullanılır:
+Python `3.11+` gereklidir.
 
 ```bash
 git clone https://github.com/AtaCanYmc/skyline-3d.git
@@ -12,6 +12,7 @@ cd skyline-3d
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+pip install pre-commit
 pre-commit install
 ```
 
@@ -26,6 +27,24 @@ ruff check .
 ruff format --check .
 pytest
 ```
+
+`make ci` aynı kontrolleri en az `%80` coverage eşiğiyle çalıştırır.
+
+## Web Sitesi
+
+GitHub Pages sitesi `site/` altındaki statik dosyalardır ve derleme adımı yoktur. `main` dalına giren değişiklikler `pages.yml` ile yayımlanır. Yerelde açmak için:
+
+```bash
+python -m http.server 8000 --directory site
+```
+
+Sayfadaki modeller gerçek çıktıdır. Geometri hattı değişirse yeniden üretin:
+
+```bash
+python scripts/build_site_models.py
+```
+
+Türkçe (`site/index.html`) ve İngilizce (`site/en/index.html`) sayfaları birlikte güncelleyin. `README.md` ile `README.en.md` için de aynı kural geçerlidir.
 
 ## Geometri ve Çıktı Kuralları
 
