@@ -10,7 +10,7 @@ This guide gives starting settings for printing `skyline-3d` models on an FDM pr
 | Nozzle | `0.4 mm` | The default `--min-wall-mm 0.8` equals two extrusion widths. |
 | Layer height | `0.16 mm` to `0.20 mm` | Keeps small differences between roofs. |
 | Wall generator | `Arachne` | Leaves no gaps in narrow building sections. |
-| Supports | Off | Buildings have no overhangs, frame chamfers are `45°`, and the keyhole ceiling is a short bridge of `8.5 mm`. |
+| Supports | Off | Buildings have no overhangs, because parts that hang over are filled down to the ground, frame chamfers are `45°`, and the keyhole ceiling is a short bridge of `8.5 mm`. |
 | Placement | Base on the plate, as exported | The model is produced on the `Z = 0` plane. |
 
 ## Choosing a Scale

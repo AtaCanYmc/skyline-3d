@@ -98,6 +98,15 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
 
 The images also use `--vary-default-height` and are drawn with the colors of the website viewer. The file itself uses `--palette`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
 
+### Building Parts, Roofs and Bridges
+
+| Manhattan | Île de la Cité, Paris |
+| :---: | :---: |
+| ![Midtown Manhattan with stepped towers](docs/assets/manhattan-setbacks.png) | ![Notre-Dame with its roof, and the bridges over the Seine](docs/assets/paris-bridges.png) |
+| Towers with mapped `building:part` elements get their setbacks. | Mapped roofs get their shape. Bridges and piers cross the water. |
+
+This needs no flag, but it depends on the map. Galata has no building parts, for example. Overhanging parts are filled down to the ground, so the model prints without supports. Bridges and piers need `--layers`.
+
 ## CLI Usage
 
 ### `skyline-3d build`
@@ -163,7 +172,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-Without `input_osm` the data comes from the Overpass API. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
+Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
 ## MCP Server
 
@@ -205,12 +214,15 @@ Building height is read from these sources, in order:
 2. The `building:levels` tag, at `3.2 m` per level.
 3. The `--default-height-m` value.
 
+The `height` tag includes the roof. With `building:levels`, the roof is added on top. `gabled`, `hipped`, `pyramidal`, `dome` and `skillion` roofs are supported, and every other shape stays flat.
+
 Every `build` prints the share of buildings that use the default height. It is `98.7%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. The share still counts them as default.
 
 ## Limits
 
 - **Sea:** Sea needs a coastline that crosses the base. A base entirely in open water, or an incomplete coastline, stays dry.
 - **Terrain:** The ground is flat. Topography is not modelled.
+- **Bridges:** Decks lie at ground level. The space below them is solid.
 - **Labels:** Latin letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
 

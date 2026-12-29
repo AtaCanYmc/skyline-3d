@@ -94,7 +94,7 @@
     <section class="section split white">
       <div class="intro">
         <h2>Yükseklik nereden geliyor</h2>
-        <p>Her binanın yüksekliği OpenStreetMap etiketlerinden okunur. Sıradaki kaynak yalnızca bir önceki yoksa kullanılır.</p>
+        <p>Her binanın yüksekliği OpenStreetMap etiketlerinden okunur. Sıradaki kaynak yalnızca bir önceki yoksa kullanılır. Haritalanmış bina parçaları ve çatı şekilleri de modele girer.</p>
         <p class="note">Türkiye’de etiketler seyrek. Buradaki Galata modelinde binaların %98,7 kadarı, Konak modelinde %96,2 kadarı varsayılan yükseklikte. Komut her üretimde bu oranı yazar.</p>
       </div>
       <ol class="sources">
@@ -130,17 +130,17 @@ pip install skyline-3d</code></pre></div></div>
         <div data-city="galata"><div class="code"><pre tabindex="0"><code id="report-galata">$ skyline-3d inspect galata.stl
 Path:       galata.stl
 Watertight: True
-Volume:     100007.08 mm^3
+Volume:     99952.32 mm^3
 Extents:    160.00 x 160.00 x 22.53 mm
-Triangles:  28388
-Vertices:   14192</code></pre></div></div>
+Triangles:  28420
+Vertices:   14208</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     78348.16 mm^3
+Volume:     78132.00 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  14092
-Vertices:   7048</code></pre></div></div>
+Triangles:  14412
+Vertices:   7208</code></pre></div></div>
       </div>
     </section>
 
@@ -166,7 +166,7 @@ Vertices:   7048</code></pre></div></div>
       <ul>
         <li><h3>Açık deniz</h3><p>Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı denizde kalan kaide kuru kalır.</p></li>
         <li><h3>Arazi</h3><p>Zemin düzdür. Yokuşlar ve tepeler modele girmez.</p></li>
-        <li><h3>Çatılar</h3><p>Bütün çatılar düzdür. Çatı şekilleri ve kademeli kuleler yol haritasında.</p></li>
+        <li><h3>Köprüler</h3><p>Köprü yüzeyi zemin hizasındadır, altı doludur.</p></li>
         <li><h3>Geniş alanlar</h3><p>Model tek parçadır. Şehri karolara bölmek yol haritasında.</p></li>
       </ul>
     </section>

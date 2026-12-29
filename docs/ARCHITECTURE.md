@@ -32,12 +32,13 @@ flowchart LR
 
 ### 1. Data Collection (`osm.py`)
 
-- Fetches `way` and `relation` records tagged `building` from the Overpass API. With `--layers` it also requests water, parks, roads and coastlines.
+- Fetches `way` and `relation` records tagged `building` or `building:part` from the Overpass API. With `--layers` it also requests water, parks, roads, coastlines, piers and bridges.
 - Requests the bounding box of the square base from `projection.py`, so the corners are filled as well.
 - Skips `way` records that belong to a building relation, so the same building is not produced twice.
 - Caches responses under a hash of the query text. When the query changes, the old entry is not used.
-- Responses with a `remark` are incomplete and are not cached.
-- Cache entries never expire. Use `--no-cache` for fresh data.
+- Repeats a failed request once after a pause, then asks a second public server. A custom endpoint is only repeated. Rejected queries are not repeated.
+- Responses with a `remark` are incomplete. They count as a failed attempt, are used only when no attempt was complete, and are not cached.
+- Cache entries never expire. `build` prints the age of the map data. Use `--no-cache` for fresh data.
 
 ### 2. Normalization (`normalize.py`)
 
@@ -53,15 +54,20 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 
 - `--vary-default-height` changes only the third source, by up to 20%. The offset combines the footprint area with a hash of the OSM id, so it repeats on every run. `height_source` stays `default`.
 - `--min-tower-mm` replaces the footprint of a tagged building of `15 m` or more with a circle when its longest side is below the limit. Long thin walls and untagged buildings are left to the thin section filter.
+- A `building:part` belongs to the building outline that holds at least half of it. The parts replace that area of the outline. When they cover half of the building or more, the rest drops to the lowest part, because the outline height is that of the tallest part.
+- `min_height` is not needed. Every part stands on the ground, and the taller one wins where parts overlap, so there are no overhangs.
+- `roofs.py` describes a roof as a convex envelope over the whole footprint, before clipping. The roof height comes from `roof:height`, `roof:levels` or `roof:angle`, or is estimated from the width of the building.
+- Piers, `man_made=bridge` areas and roads tagged `bridge` are cut out of the water layer, so the base shows through as a deck.
 - `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
 
 ### 3. Geometry (`mesh_blocks.py`)
 
 - Turns building polygons into solids with `manifold3d` and unions them with the base.
+- Cuts a building that has a roof with the convex hull of its envelope.
 - In `STL` output, water and roads are carved into the base and parks are raised.
 - When `3MF` and `--layers` are used together, `base`, `water`, `roads`, `parks` and `buildings` are produced as separate solids.
 - `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed.
-- `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting rectangles.
+- `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
 
 ### 4. Validation and Output (`export.py`)

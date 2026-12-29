@@ -98,6 +98,15 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
 
 Görsellerde ayrıca `--vary-default-height` kullanıldı ve web sitesi görüntüleyicisinin renkleri var. Dosyanın kendisi `--palette` renklerini taşır. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
 
+### Bina Parçaları, Çatılar ve Köprüler
+
+| Manhattan | Île de la Cité, Paris |
+| :---: | :---: |
+| ![Kademeli kuleleriyle Midtown Manhattan](docs/assets/manhattan-setbacks.png) | ![Çatısıyla Notre-Dame ve Seine üzerindeki köprüler](docs/assets/paris-bridges.png) |
+| `building:part` öğeleri haritalanmış kuleler kademeli çıkar. | Haritalanmış çatılar şeklini alır. Köprüler ve iskeleler suyun üzerinden geçer. |
+
+Bunun için bayrak gerekmez, ama sonuç haritaya bağlıdır. Örneğin Galata'da hiç bina parçası yoktur. Çıkıntılı parçalar zemine kadar doldurulur, böylece model desteksiz basılır. Köprü ve iskeleler için `--layers` gerekir.
+
 ## CLI Kullanımı
 
 ### `skyline-3d build`
@@ -163,7 +172,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-`input_osm` verilmezse veri Overpass API'den alınır. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
 ## MCP Sunucusu
 
@@ -205,12 +214,15 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 2. `building:levels` etiketi, kat başına `3.2 m`.
 3. `--default-height-m` değeri.
 
+`height` etiketi çatıyı içerir. `building:levels` kullanıldığında çatı üstüne eklenir. `gabled`, `hipped`, `pyramidal`, `dome` ve `skillion` çatılar desteklenir, diğer şekiller düz kalır.
+
 `build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.7` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Oran bu binaları yine varsayılan sayar.
 
 ## Sınırlar
 
 - **Deniz:** Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı açık denizde kalan kaide veya eksik kıyı çizgisi kuru kalır.
 - **Arazi:** Zemin düzdür, topografya modele girmez.
+- **Köprüler:** Köprü yüzeyi zemin hizasındadır, altı doludur.
 - **Yazı:** Latin harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
 

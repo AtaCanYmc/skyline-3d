@@ -47,10 +47,10 @@ Three conclusions follow:
 Fixes what is wrong or missing in the models of today.
 
 - [x] **Full corners.** Query the square that the base covers instead of a circle.
-- [ ] **Building parts.** Read `building:part` with `min_height` and `building:min_level`, so towers get setbacks and podiums. *Done when* a building with parts is not also extruded as one block, and overhanging parts stay printable.
-- [ ] **Roof shapes.** Build `gabled`, `hipped`, `pyramidal`, `dome` and `skillion` roofs from `roof:shape` and `roof:height`. Unknown shapes stay flat. *Done when* each shape has a watertight test on an irregular footprint.
-- [ ] **Bridges and piers.** Draw piers and bridge decks above water instead of cutting roads off at the shore.
-- [ ] **Dependable downloads.** Retry with a delay and fall back to a second Overpass endpoint. State the age of cached data in the output.
+- [x] **Building parts.** Read `building:part`, so towers get setbacks and podiums. Overhanging parts are filled down to the ground to stay printable.
+- [x] **Roof shapes.** Build `gabled`, `hipped`, `pyramidal`, `dome` and `skillion` roofs from `roof:shape` and `roof:height`. Unknown shapes stay flat.
+- [x] **Bridges and piers.** Draw piers and bridge decks across the water at ground level.
+- [x] **Dependable downloads.** Retry with a delay and fall back to a second Overpass endpoint. State the age of cached data in the output.
 - [ ] **Better heights where tags are missing.** Evaluate Overture Maps and GHS-OBAT as an opt-in source, and record the decision in an ADR. *Done when* accuracy is checked against tagged buildings in Ankara, and license and credit are settled. The output must keep tagged, external and default heights apart.
 
 ## 2. Real Ground

@@ -94,7 +94,7 @@
     <section class="section split white">
       <div class="intro">
         <h2>Where heights come from</h2>
-        <p>Each building height is read from OpenStreetMap tags. A source is used only when the one before it is missing.</p>
+        <p>Each building height is read from OpenStreetMap tags. A source is used only when the one before it is missing. Mapped building parts and roof shapes are built as well.</p>
         <p class="note">Tags are sparse in Turkey. In the Galata model here 98.7% of buildings use the default height, and in Konak 96.2%. The command prints this share for every build.</p>
       </div>
       <ol class="sources">
@@ -130,17 +130,17 @@ pip install skyline-3d</code></pre></div></div>
         <div data-city="galata"><div class="code"><pre tabindex="0"><code id="report-galata">$ skyline-3d inspect galata.stl
 Path:       galata.stl
 Watertight: True
-Volume:     100007.08 mm^3
+Volume:     99952.32 mm^3
 Extents:    160.00 x 160.00 x 22.53 mm
-Triangles:  28388
-Vertices:   14192</code></pre></div></div>
+Triangles:  28420
+Vertices:   14208</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     78348.16 mm^3
+Volume:     78132.00 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  14092
-Vertices:   7048</code></pre></div></div>
+Triangles:  14412
+Vertices:   7208</code></pre></div></div>
       </div>
     </section>
 
@@ -166,7 +166,7 @@ Vertices:   7048</code></pre></div></div>
       <ul>
         <li><h3>Open water</h3><p>Sea needs a coastline that crosses the base. A base entirely at sea stays dry.</p></li>
         <li><h3>Terrain</h3><p>The ground is flat. Slopes and hills are not modelled.</p></li>
-        <li><h3>Roofs</h3><p>Every roof is flat. Roof shapes and stepped towers are on the roadmap.</p></li>
+        <li><h3>Bridges</h3><p>Decks lie at ground level and are solid below.</p></li>
         <li><h3>Large areas</h3><p>A model is one piece. Splitting a city into tiles is on the roadmap.</p></li>
       </ul>
     </section>
