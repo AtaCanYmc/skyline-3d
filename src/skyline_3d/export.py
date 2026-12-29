@@ -43,11 +43,16 @@ def validate_mesh(
     *,
     path: Path | None = None,
     allow_non_manifold: bool = False,
+    merge_vertices: bool = True,
 ) -> MeshReport:
     """Compute mesh diagnostics and enforce watertight + positive-volume invariants."""
     if not isinstance(mesh, trimesh.Trimesh) or len(mesh.faces) == 0:
         raise MeshValidationError("Mesh is empty or not a valid triangle mesh.")
 
+    if merge_vertices:
+        # Files are read back with coincident vertices merged, which exposes pinched edges.
+        mesh = mesh.copy()
+        mesh.merge_vertices()
     is_watertight = bool(mesh.is_watertight)
     volume = float(mesh.volume)
     bounds = mesh.bounds
@@ -77,6 +82,29 @@ def validate_mesh(
             )
 
     return report
+
+
+def _validate_parts(
+    parts: list[trimesh.Trimesh],
+    *,
+    path: Path,
+    allow_non_manifold: bool,
+) -> MeshReport:
+    """Validate each object on its own, then report on all of them together.
+
+    Neighbouring objects share wall positions by design, so vertices are never merged
+    across objects.
+    """
+    merged_parts: list[trimesh.Trimesh] = []
+    for part in parts:
+        validate_mesh(part, path=path, allow_non_manifold=allow_non_manifold)
+        merged = part.copy()
+        merged.merge_vertices()
+        merged_parts.append(merged)
+    combined = trimesh.util.concatenate(merged_parts)
+    return validate_mesh(
+        combined, path=path, allow_non_manifold=allow_non_manifold, merge_vertices=False
+    )
 
 
 def validate_output_path(out_path: Path) -> str:
@@ -123,11 +151,11 @@ def export_scene_3mf(
 
     scene = trimesh.Scene()
     for name, layer_mesh in layers.items():
-        validate_mesh(layer_mesh, path=out_path, allow_non_manifold=allow_non_manifold)
         scene.add_geometry(layer_mesh, node_name=name, geom_name=name)
 
-    combined = trimesh.util.concatenate(list(layers.values()))
-    report = validate_mesh(combined, path=out_path, allow_non_manifold=allow_non_manifold)
+    report = _validate_parts(
+        list(layers.values()), path=out_path, allow_non_manifold=allow_non_manifold
+    )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -218,17 +246,17 @@ def inspect_mesh(path: Path, *, allow_non_manifold: bool = False) -> MeshReport:
     if not path.exists():
         raise FileNotFoundError(f"Mesh file not found: {path}")
 
-    loaded = trimesh.load(str(path), force="mesh")
-    if isinstance(loaded, trimesh.Scene):
-        meshes = [g for g in loaded.geometry.values() if isinstance(g, trimesh.Trimesh)]
-        if not meshes:
-            raise MeshValidationError(f"No triangle mesh found in {path}.")
-        mesh = trimesh.util.concatenate(meshes)
-    elif isinstance(loaded, trimesh.Trimesh):
-        mesh = loaded
-    else:
+    try:
+        loaded = trimesh.load(str(path))
+        parts = loaded.dump() if isinstance(loaded, trimesh.Scene) else [loaded]
+    except Exception as exc:
+        raise MeshValidationError(f"Could not read mesh file {path}: {exc}") from exc
+
+    if not isinstance(loaded, (trimesh.Scene, trimesh.Trimesh)):
         raise MeshValidationError(
             f"Unsupported geometry loaded from {path}: {type(loaded).__name__}"
         )
-
-    return validate_mesh(mesh, path=path, allow_non_manifold=allow_non_manifold)
+    meshes = [part for part in parts if isinstance(part, trimesh.Trimesh)]
+    if not meshes:
+        raise MeshValidationError(f"No triangle mesh found in {path}.")
+    return _validate_parts(meshes, path=path, allow_non_manifold=allow_non_manifold)

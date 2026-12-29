@@ -9,6 +9,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from shapely.errors import ShapelyError
+
 from skyline_3d import __version__
 from skyline_3d.export import (
     MeshReport,
@@ -254,7 +256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_build(args)
         if args.command == "inspect":
             return _cmd_inspect(args)
-    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+    except (RuntimeError, ValueError, OSError, ShapelyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

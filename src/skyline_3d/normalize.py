@@ -7,13 +7,15 @@ import re
 from dataclasses import dataclass
 
 from pyproj import Transformer
-from shapely import make_valid
+from shapely import STRtree, difference, intersection, make_valid, set_precision, union_all
 from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Polygon, box
-from shapely.ops import unary_union
 
 from skyline_3d.osm import RawBuilding, RawFeature, validate_coordinates
 
 DEFAULT_HEIGHT_M = 9.0
+# Overlays on a 1-micron grid stay correct where footprints share almost identical edges;
+# full floating-point precision can return a wrong difference there.
+GRID_MM = 0.001
 DEFAULT_LEVEL_HEIGHT_M = 3.2
 FEET_TO_METERS = 0.3048
 ROAD_WIDTHS_M: dict[str, float] = {
@@ -118,14 +120,14 @@ def _extract_polygonal(geom: object) -> Polygon | MultiPolygon | None:
                 polys.extend(p for p in item.geoms if not p.is_empty)
         if not polys:
             return None
-        merged = unary_union(polys)
+        merged = union_all(polys, grid_size=GRID_MM)
         if isinstance(merged, (Polygon, MultiPolygon)) and not merged.is_empty:
             return merged
     return None
 
 
 def _clean_geometry(geom: Polygon | MultiPolygon) -> Polygon | MultiPolygon | None:
-    """Repair self-intersections and degenerate rings."""
+    """Repair self-intersections and degenerate rings, then snap to the overlay grid."""
     if geom.is_empty:
         return None
     if not geom.is_valid:
@@ -135,7 +137,9 @@ def _clean_geometry(geom: Polygon | MultiPolygon) -> Polygon | MultiPolygon | No
         return None
     if not cleaned.is_valid:
         cleaned = _extract_polygonal(cleaned.buffer(0))
-    return cleaned
+        if cleaned is None:
+            return None
+    return _extract_polygonal(set_precision(cleaned, GRID_MM))
 
 
 def _project_ring(
@@ -180,7 +184,7 @@ def _build_footprint(
     if not outer_polys:
         return None
 
-    footprint = _extract_polygonal(unary_union(outer_polys))
+    footprint = _extract_polygonal(union_all(outer_polys, grid_size=GRID_MM))
     if footprint is None:
         return None
 
@@ -196,7 +200,9 @@ def _build_footprint(
             if hole is not None:
                 hole_polys.append(hole)
         if hole_polys:
-            footprint = _extract_polygonal(footprint.difference(unary_union(hole_polys)))
+            footprint = _extract_polygonal(
+                difference(footprint, union_all(hole_polys), grid_size=GRID_MM)
+            )
 
     return _clean_geometry(footprint) if footprint is not None else None
 
@@ -210,7 +216,13 @@ def _apply_min_wall_filter(
         return geom
     half = min_wall_mm / 2.0
     opened = geom.buffer(-half, join_style="mitre").buffer(half, join_style="mitre")
-    cleaned = _clean_geometry(_extract_polygonal(opened)) if not opened.is_empty else None
+    # Mitred buffers are occasionally self-intersecting, which GEOS overlays reject.
+    opened = _clean_geometry(opened)
+    if opened is None:
+        return None
+    # Mitred corners can also overshoot the source footprint and re-enter a neighbour.
+    kept = _extract_polygonal(intersection(opened, geom, grid_size=GRID_MM))
+    cleaned = _clean_geometry(kept) if kept is not None else None
     if cleaned is None or cleaned.area < (min_wall_mm * min_wall_mm * 0.5):
         return None
     return cleaned
@@ -241,11 +253,11 @@ def _normalize_polygon_layer(
             polys.append(clipped)
     if not polys:
         return None
-    merged = _extract_polygonal(unary_union(polys))
+    merged = _extract_polygonal(union_all(polys, grid_size=GRID_MM))
     if merged is None:
         return None
     for mask in subtract:
-        merged = _extract_polygonal(merged.difference(mask))
+        merged = _extract_polygonal(difference(merged, mask, grid_size=GRID_MM))
         if merged is None or merged.is_empty:
             return None
     return _clean_geometry(merged)
@@ -287,11 +299,11 @@ def _normalize_road_layer(
                 buffered.append(clipped)
     if not buffered:
         return None
-    merged = _extract_polygonal(unary_union(buffered))
+    merged = _extract_polygonal(union_all(buffered, grid_size=GRID_MM))
     if merged is None:
         return None
     for mask in subtract:
-        merged = _extract_polygonal(merged.difference(mask))
+        merged = _extract_polygonal(difference(merged, mask, grid_size=GRID_MM))
         if merged is None or merged.is_empty:
             return None
     return _clean_geometry(merged)
@@ -349,7 +361,7 @@ def normalize_buildings(
             filtered_count += 1
             continue
 
-        clipped = _extract_polygonal(geom.intersection(clip_box))
+        clipped = _extract_polygonal(intersection(geom, clip_box, grid_size=GRID_MM))
         if clipped is None or clipped.is_empty:
             filtered_count += 1
             continue
@@ -384,13 +396,17 @@ def normalize_buildings(
 
     # Resolve overlapping footprints deterministically: taller buildings take precedence.
     candidates.sort(key=lambda b: (-b.height_mm, b.osm_id))
-    occupied: Polygon | MultiPolygon | None = None
+    # Only neighbours can overlap, so subtract those instead of everything placed so far.
+    neighbours = STRtree([b.geometry for b in candidates])
+    placed: dict[int, Polygon | MultiPolygon] = {}
     resolved: list[NormalizedBuilding] = []
 
-    for bldg in candidates:
+    for idx, bldg in enumerate(candidates):
         geom = bldg.geometry
-        if occupied is not None:
-            diff = _extract_polygonal(geom.difference(occupied))
+        taller = [placed[int(i)] for i in sorted(neighbours.query(geom)) if int(i) in placed]
+        if taller:
+            occupied = union_all(taller, grid_size=GRID_MM)
+            diff = _extract_polygonal(difference(geom, occupied, grid_size=GRID_MM))
             if diff is None or diff.is_empty:
                 filtered_count += 1
                 continue
@@ -413,14 +429,15 @@ def normalize_buildings(
                 height_source=bldg.height_source,
             )
         )
-        occupied = geom if occupied is None else _extract_polygonal(unary_union([occupied, geom]))
+        placed[idx] = geom
 
     if not resolved:
         raise NormalizationError("No valid building geometry remained after overlap resolution.")
 
     missing_height_count = sum(1 for b in resolved if b.height_source == "default")
 
-    building_masks = [occupied] if occupied is not None else []
+    building_union = _extract_polygonal(union_all(list(placed.values()), grid_size=GRID_MM))
+    building_masks = [building_union] if building_union is not None else []
     roads_geom = _normalize_road_layer(
         road_features,
         transformer=transformer,
