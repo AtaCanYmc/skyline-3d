@@ -48,6 +48,7 @@ Details that span modules:
 - **Bridges and piers**: "decks" are only subtracted from the water layer. Parks still avoid the water below them.
 - **Plate options**: `plate.py` owns the outline, frame, label and keyhole. City geometry is clipped to `city_area()`, slightly inside a curved outline, and `FRAME_OVERLAP_MM` must stay larger than that inset. With a frame, the final mesh is shifted so its corner is the origin.
 - **Terrain**: `terrain.py` returns a `Ground` or `None`. With `None` the flat code path must stay as it is. Heights computed in 2D must use `Ground.at()`, which interpolates on the mesh triangles. Tests monkeypatch `terrain._request` or `pipeline.fetch_elevation`.
+- **Overlaps on terrain**: `uneven_ground=True` keeps overlapping footprints of different buildings, because their heights cannot be compared before the ground is known.
 - **Search area**: `projection.plate_bounds()` turns the square plate into the Overpass bounding box.
 - **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.
 - **Coastline**: OSM direction (land left, sea right) decides which side is sea. Lines must keep their direction, so do not pass them through `_stitch_rings`.

@@ -381,6 +381,7 @@ def normalize_buildings(
     shape: str = "square",
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
+    uneven_ground: bool = False,
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
@@ -561,10 +562,18 @@ def normalize_buildings(
     for idx, bldg in enumerate(candidates):
         geom = bldg.geometry
         # A building can show below the slope of a taller roof. The solids are fused there.
+        # On uneven ground only parts of one building share a level, so heights of different
+        # buildings cannot be compared yet. Their solids are fused as well.
         taller = [
             placed[int(i)]
             for i in sorted(neighbours.query(geom))
-            if int(i) in placed and candidates[int(i)].walls_mm >= bldg.height_mm
+            if int(i) in placed
+            and candidates[int(i)].walls_mm >= bldg.height_mm
+            and (
+                not uneven_ground
+                or (candidates[int(i)].owner_id or candidates[int(i)].osm_id)
+                == (bldg.owner_id or bldg.osm_id)
+            )
         ]
         if taller:
             occupied = union_all(taller, grid_size=GRID_MM)

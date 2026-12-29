@@ -113,6 +113,9 @@ def build_model(
         fixture_path=input_osm,
         include_layers=layers,
     )
+    elevation = None
+    if terrain:
+        elevation = fetch_elevation(lat, lon, radius_m, cache_dir=cache_dir, use_cache=use_cache)
     # A local input file can contain context features even when layers are off.
     city = normalize_buildings(
         map_data.buildings,
@@ -132,21 +135,20 @@ def build_model(
         shape=shape,
         vary_default_height=vary_default_height,
         min_tower_mm=min_tower_mm,
+        uneven_ground=elevation is not None,
     )
 
     ground = None
-    if terrain:
-        elevation = fetch_elevation(lat, lon, radius_m, cache_dir=cache_dir, use_cache=use_cache)
-        if elevation is not None:
-            ground = build_ground(
-                elevation,
-                radius_m=radius_m,
-                width_mm=width_mm,
-                vertical_scale=z_scale * terrain_scale,
-                style=terrain_style,
-                step_mm=terrain_step_mm,
-                water=city.water,
-            )
+    if elevation is not None:
+        ground = build_ground(
+            elevation,
+            radius_m=radius_m,
+            width_mm=width_mm,
+            vertical_scale=z_scale * terrain_scale,
+            style=terrain_style,
+            step_mm=terrain_step_mm,
+            water=city.water,
+        )
 
     if preview is not None:
         render_preview_svg(city, preview)

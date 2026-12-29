@@ -95,7 +95,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 | :--- | :--- | :--- |
 | Units and origin | After `normalize.py` everything is in print millimeters. The origin is the corner of the base, or of the frame when there is one. | The scale is applied in one place. |
 | Scale | `width_mm / (2 * radius_m)` | The base is always square. |
-| Overlaps | The taller building stays and is subtracted from the shorter one. Ties are broken by `osm_id`. | Output is the same on every run. |
+| Overlaps | The taller building stays and is subtracted from the shorter one. Ties are broken by `osm_id`. With terrain, only parts of one building are subtracted from each other. Different buildings stand at different levels, so their solids are fused instead. | Output is the same on every run. |
 | Overlay grid | Shapely operations run on a 1 micron grid (`GRID_MM`). | `difference` can return wrong results for nearly identical edges. |
 | Plate edge | On circles and octagons the city is clipped `0.02 mm` inside the outline. The frame reaches `0.05 mm` into the base in single-solid output. | Equal distances would let walls and frame touch at single points. |
 | Embedding | Buildings are sunk up to `0.2 mm` into the base. Total height does not change. | The union has no coplanar faces. |

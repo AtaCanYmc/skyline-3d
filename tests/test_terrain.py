@@ -262,6 +262,22 @@ def test_buildings_stand_on_their_lowest_ground() -> None:
     assert mesh.bounds[1][2] == pytest.approx(2.5 + 15.0, abs=0.05)
 
 
+def test_uphill_building_shows_above_a_taller_neighbour_that_overlaps_it() -> None:
+    downhill = house("1", -100, -20, -20, 20, height="24")
+    uphill = house("2", -40, -20, 100, 20, height="20")
+    result = city([downhill, uphill], uneven_ground=True)
+    ground = ground_for(result, slope())
+    assert build_blocks_mesh(result, ground=ground).is_watertight
+    mesh = build_blocks_layers(result, ground=ground)["buildings"]
+    assert mesh.is_watertight
+    # The uphill roof is higher, and it covers the overlap at 40 mm to 45 mm.
+    top = mesh.bounds[1][2]
+    roof = mesh.vertices[mesh.vertices[:, 2] > top - 0.01]
+    assert roof[:, 0].min() == pytest.approx(40.0, abs=0.1)
+    profile = horizon_profile(result, bearing_deg=0.0, base_mm=2.5, ground=ground)
+    assert profile.contains(box(41, 1, 44, top - 0.1))
+
+
 def test_parts_of_a_building_share_a_level() -> None:
     outline = house("1", -80, -40, 80, 40, height="60")
     parts = [house("2", -80, -40, 0, 40, height="30"), house("3", 0, -40, 80, 40, height="60")]
