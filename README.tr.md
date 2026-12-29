@@ -31,7 +31,14 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.
 
 ## Hızlı Başlangıç
 
-Python `3.11+` gereklidir. Paket henüz PyPI'da yayımlanmadı, depodan kurulur.
+Python `3.11+` gereklidir.
+
+```bash
+pip install skyline-3d
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --out galata.stl
+```
+
+Kaynak koddan çalışmak için:
 
 ```bash
 git clone https://github.com/AtaCanYmc/skyline-3d.git
@@ -41,7 +48,7 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-Kurulumu ağ isteği atmadan, depodaki örnek veriyle dene:
+Depo klasöründe, ağ isteği atmadan örnek veriyle dene:
 
 ```bash
 skyline-3d build \
@@ -135,7 +142,7 @@ print(result.report.volume_mm3, result.default_height_percent)
 Yapay zeka araçları modeli MCP üzerinden üretip denetleyebilir. Destek isteğe bağlı bir pakettir:
 
 ```bash
-pip install -e ".[mcp]"
+pip install "skyline-3d[mcp]"
 ```
 
 MCP istemcisine eklenecek yapılandırma:
@@ -143,7 +150,7 @@ MCP istemcisine eklenecek yapılandırma:
 ```json
 {
   "mcpServers": {
-    "skyline-3d": { "command": "/tam/yol/.venv/bin/skyline-3d-mcp" }
+    "skyline-3d": { "command": "/tam/yol/skyline-3d-mcp" }
   }
 }
 ```
@@ -187,6 +194,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 | `make setup` | `.venv` oluşturur, geliştirme bağımlılıklarını kurar. |
 | `make ci` | Lint, biçim kontrolü ve en az `%80` coverage ile testleri çalıştırır. |
 | `make demo-layers` | Örnek veriden katmanlı `3MF` üretir ve denetler. |
+| `make dist-check` | Paketi derler ve kurulan wheel'i dener. |
 | `make help` | Tüm hedefleri listeler. |
 
 ```text

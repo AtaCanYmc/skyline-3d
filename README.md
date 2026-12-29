@@ -31,7 +31,14 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.
 
 ## Quick Start
 
-Python `3.11+` is required. The package is not on PyPI yet, so install it from the repository.
+Python `3.11+` is required.
+
+```bash
+pip install skyline-3d
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --out galata.stl
+```
+
+To work from the source instead:
 
 ```bash
 git clone https://github.com/AtaCanYmc/skyline-3d.git
@@ -41,7 +48,7 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-Try it without a network request, using the sample data in the repository:
+From the repository folder, try it without a network request using the sample data:
 
 ```bash
 skyline-3d build \
@@ -135,7 +142,7 @@ Without `input_osm` the data comes from the Overpass API. Expected failures are 
 AI assistants can build and check models over MCP. Support is an optional extra:
 
 ```bash
-pip install -e ".[mcp]"
+pip install "skyline-3d[mcp]"
 ```
 
 Add this to your MCP client configuration:
@@ -143,7 +150,7 @@ Add this to your MCP client configuration:
 ```json
 {
   "mcpServers": {
-    "skyline-3d": { "command": "/full/path/.venv/bin/skyline-3d-mcp" }
+    "skyline-3d": { "command": "/full/path/to/skyline-3d-mcp" }
   }
 }
 ```
@@ -187,6 +194,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 | `make setup` | Creates `.venv` and installs development dependencies. |
 | `make ci` | Runs lint, format check, and tests with at least `80%` coverage. |
 | `make demo-layers` | Builds and checks a layered `3MF` from the sample data. |
+| `make dist-check` | Builds the package and tests the installed wheel. |
 | `make help` | Lists every target. |
 
 ```text

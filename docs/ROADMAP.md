@@ -24,7 +24,8 @@ Goal: City models that are readable through water, park and road context, multi-
 - [x] MCP server (`skyline-3d-mcp`): `build_model` and `inspect_model` tools.
 - [ ] `horizon` mode: a silhouette extruded from the maximum height envelope for a given `bearing` viewpoint.
 - [x] Version and changelog automation with Release Please.
-- [ ] PyPI release.
+- [x] Automated PyPI publishing with Trusted Publishing.
+- [ ] First PyPI release.
 
 ## v0.3: Premium Print Quality and Architectural Model Features
 

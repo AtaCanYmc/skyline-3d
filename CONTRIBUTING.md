@@ -12,9 +12,10 @@ cd skyline-3d
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pip install pre-commit
 pre-commit install
 ```
+
+`make setup` followed by `make hooks` does the same. `make help` lists every target.
 
 On Windows, run `.venv\Scripts\activate` to activate the virtual environment.
 
@@ -28,7 +29,7 @@ ruff format --check .
 pytest
 ```
 
-`make ci` runs the same checks with a coverage threshold of at least `80%`.
+`make ci` runs the same checks with a coverage threshold of at least `80%`. CI also runs `make dist-check`, which builds the package, installs the wheel in a clean environment and builds a sample model with it.
 
 ## Website
 
@@ -78,3 +79,23 @@ Commit messages must follow [Conventional Commits](https://www.conventionalcommi
 - Open small PRs that focus on a single purpose.
 - For changes that affect mesh output, add a slicer screenshot and `skyline-3d inspect` output to the PR description. Example slicers: Anycubic Slicer Next, PrusaSlicer, OrcaSlicer.
 - Do not merge before all CI checks pass.
+
+## Releases
+
+Releases are automated in `.github/workflows/release-please.yml`:
+
+1. Release Please keeps a release PR open with the next version and changelog, based on the commit messages.
+2. Merging that PR creates the tag and the GitHub release.
+3. The same run builds the tagged commit, runs `make dist-check` and publishes to PyPI.
+
+Publishing uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored. It needs this publisher on PyPI, set up once by the project owner:
+
+| Field | Value |
+| :--- | :--- |
+| PyPI project name | `skyline-3d` |
+| Owner | `AtaCanYmc` |
+| Repository name | `skyline-3d` |
+| Workflow name | `release-please.yml` |
+| Environment name | `pypi` |
+
+If publishing fails, fix the cause and use "Re-run failed jobs" on that workflow run. A version that is already on PyPI cannot be uploaded again.
