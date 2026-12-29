@@ -1,60 +1,60 @@
-# 3D Baskı Kılavuzu
+# 3D Printing Guide
 
-Bu kılavuz, `skyline-3d` modellerini FDM yazıcıda basmak için başlangıç ayarlarını verir. Değerler genel FDM pratiğine dayanır ve bu depoda baskı testiyle ölçülmemiştir. Kendi yazıcında önce küçük bir model dene.
+This guide gives starting settings for printing `skyline-3d` models on an FDM printer. The values follow general FDM practice and have not been measured with test prints in this repository. Try a small model on your own printer first.
 
-## Başlangıç Ayarları
+## Starting Settings
 
-| Ayar | Öneri | Gerekçe |
+| Setting | Recommendation | Reason |
 | :--- | :--- | :--- |
-| Malzeme | PLA | Geniş ve düz kaidede köşe kalkması riski düşüktür. |
-| Nozul | `0.4 mm` | Varsayılan `--min-wall-mm 0.8` iki ekstrüzyon genişliğine denk gelir. |
-| Katman yüksekliği | `0.16 mm` ile `0.20 mm` arası | Küçük çatı farklarını korur. |
-| Duvar üreteci | `Arachne` | Dar bina kesitlerinde boşluk bırakmaz. |
-| Destek | Kapalı | Model 2.5D'dir, çıkıntı içermez. |
-| Yerleşim | Kaide tablada, olduğu gibi | Model `Z = 0` düzleminde üretilir. |
+| Material | PLA | Low risk of lifting corners on a wide, flat base. |
+| Nozzle | `0.4 mm` | The default `--min-wall-mm 0.8` equals two extrusion widths. |
+| Layer height | `0.16 mm` to `0.20 mm` | Keeps small differences between roofs. |
+| Wall generator | `Arachne` | Leaves no gaps in narrow building sections. |
+| Supports | Off | The model is 2.5D and has no overhangs. |
+| Placement | Base on the plate, as exported | The model is produced on the `Z = 0` plane. |
 
-## Ölçek Seçimi
+## Choosing a Scale
 
-Kaide `160 mm` iken yarıçapın etkisi:
+Effect of the radius with a `160 mm` base:
 
-| `--radius` | Ölçek | `9 m` bina | `0.8 mm` duvarın gerçek karşılığı |
+| `--radius` | Scale | `9 m` building | Real size of a `0.8 mm` wall |
 | :--- | :--- | :--- | :--- |
 | `250` | 1:3125 | `2.88 mm` | `2.5 m` |
 | `500` | 1:6250 | `1.44 mm` | `5 m` |
 | `1000` | 1:12500 | `0.72 mm` | `10 m` |
 
-- Sıkışık dokularda `250` ile `350` arası bir yarıçapla başla.
-- Binalar alçak kalıyorsa `--z-scale 1.5` gibi bir çarpan dene. Bu değer gerçek oranı bozar.
-- `build` çıktısındaki `filtered` sayısı yüksekse yarıçapı küçült veya `--width-mm` değerini büyüt.
+- In dense areas, start with a radius between `250` and `350`.
+- If buildings look too low, try a multiplier such as `--z-scale 1.5`. This distorts the real proportions.
+- If the `filtered` count in the `build` output is high, reduce the radius or increase `--width-mm`.
 
-## Çok Renkli Baskı
+## Multi-Color Printing
 
-`--layers` ile üretilen `3MF` beş ayrı nesne içerir. Nesnelere dilimleyicide filament ata. Renk bilgisi dosyaya yazılmaz.
+A `3MF` built with `--layers` contains up to five separate objects. Assign filaments to them in your slicer. No color information is written to the file.
 
-| Nesne | Örnek filament | Varsayılan kaidede konumu |
+| Object | Example filament | Position on the default base |
 | :--- | :--- | :--- |
-| `buildings` | Mat beyaz | Kaidenin üstünde |
-| `parks` | Mat yeşil | Kaideden `0.3 mm` yüksek |
-| `roads` | Koyu gri | Kaide yüzeyinde, `0.3 mm` kalın |
-| `water` | Koyu mavi | Kaide yüzeyinde, `0.6 mm` kalın |
-| `base` | Açık gri | Tablada |
+| `buildings` | Matte white | On top of the base |
+| `parks` | Matte green | `0.3 mm` above the base |
+| `roads` | Dark grey | Flush with the base surface, `0.3 mm` thick |
+| `water` | Dark blue | Flush with the base surface, `0.6 mm` thick |
+| `base` | Light grey | On the plate |
 
-Dilimleyici dosyayı tek modelin parçaları olarak açmayı önerirse kabul et. Aksi halde parçalar birbirinden kayabilir.
+If the slicer offers to open the file as parts of a single model, accept. Otherwise the parts can shift relative to each other.
 
-Tek nozullu yazıcıda `STL` kullan ve kaidenin üst kotunda filament değiştir. Varsayılan kaidede bu kot `2.5 mm` değerindedir.
+On a printer without multi-material support, use `STL` and change the filament at the top of the base. That is `2.5 mm` with the default base.
 
-## Baskı Öncesi Kontrol
+## Checks Before Printing
 
 ```bash
 skyline-3d inspect galata.3mf
 ```
 
-- `Watertight: True` olmalıdır. Aksi halde komut `1` koduyla çıkar.
-- `Extents` değerini yazıcının tabla ölçüsüyle karşılaştır.
-- Yükseklik verisinin ne kadarının eksik olduğunu `build` çıktısındaki `default height` oranı gösterir. `inspect` bu bilgiyi vermez.
+- `Watertight: True` is required. Otherwise the command exits with code `1`.
+- Compare `Extents` with the plate size of your printer.
+- The `default height` share in the `build` output shows how much height data is missing. `inspect` does not report it.
 
-Kuşbakışı denetim için üretim sırasında `--preview onizleme.svg` ekle. Yüksekliği etiketten gelen binalar mavi, varsayılan yükseklikteki binalar koyu gridir.
+For a top-down check, add `--preview preview.svg` when building. Buildings with a tagged height are blue, and buildings at the default height are dark grey.
 
-## Paylaşım
+## Sharing
 
-Harita verisi ODbL lisanslıdır. Modeli veya fotoğrafını yayımlarken `© OpenStreetMap katkıcıları` atfını ekle.
+Map data is licensed under ODbL. Add the credit `© OpenStreetMap contributors` when you publish a model or a photo of it.

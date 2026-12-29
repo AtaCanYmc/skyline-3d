@@ -1,23 +1,23 @@
-# Güvenlik Politikası
+# Security Policy
 
-## Desteklenen Sürümler
+## Supported Versions
 
-| Sürüm | Güvenlik Desteği |
+| Version | Security support |
 | :--- | :--- |
-| `main` | Destekleniyor |
-| `0.1.x` | Destekleniyor |
+| `main` | Supported |
+| `0.1.x` | Supported |
 
-## Güvenlik Açığı Bildirimi
+## Reporting a Vulnerability
 
-Güvenlik açıklarını herkese açık GitHub issue kaydı olarak paylaşmayın. Aşağıdaki özel kanallardan birini kullanın:
+Do not report vulnerabilities as public GitHub issues. Use one of these private channels:
 
-1. [GitHub Security Advisories](https://github.com/AtaCanYmc/skyline-3d/security/advisories/new) üzerinden özel bildirim açın.
-2. Doğrudan e-posta ile bildirin: `atacanymc@gmail.com`.
+1. Open a private report through [GitHub Security Advisories](https://github.com/AtaCanYmc/skyline-3d/security/advisories/new).
+2. Report by email: `atacanymc@gmail.com`.
 
-Bildirime etkilenen sürümü, yeniden üretme adımlarını ve varsa ilgili girdi dosyalarını ekleyin.
+Include the affected version, reproduction steps and any related input files.
 
-## Yanıt Süresi
+## Response Time
 
-- İlk geri bildirim: en geç 48 saat içinde.
-- Değerlendirme ve yama takvimi: doğrulamayı izleyen 7 gün içinde paylaşılır.
-- Düzeltme yayımlanana kadar açık ayrıntıları gizli tutulur.
+- First response: within 48 hours at the latest.
+- Assessment and patch schedule: shared within 7 days after confirmation.
+- Vulnerability details stay private until a fix is released.
