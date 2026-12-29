@@ -6,7 +6,6 @@ import hashlib
 import http.client
 import json
 import logging
-import math
 import tempfile
 import urllib.error
 import urllib.parse
@@ -16,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from skyline_3d import __version__
+from skyline_3d.core.projection import plate_bounds, validate_coordinates
 
 logger = logging.getLogger(__name__)
 
@@ -60,16 +60,6 @@ class RawMapData:
     coastlines: list[RawFeature] = field(default_factory=list)
 
 
-def validate_coordinates(lat: float, lon: float, radius_m: float) -> None:
-    """Validate geographic coordinates and search radius."""
-    if not math.isfinite(lat) or not (-90.0 <= lat <= 90.0):
-        raise ValueError(f"Invalid latitude {lat!r}: expected finite value in [-90, 90].")
-    if not math.isfinite(lon) or not (-180.0 <= lon <= 180.0):
-        raise ValueError(f"Invalid longitude {lon!r}: expected finite value in [-180, 180].")
-    if not math.isfinite(radius_m) or radius_m <= 0:
-        raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
-
-
 def build_overpass_query(
     lat: float,
     lon: float,
@@ -80,31 +70,28 @@ def build_overpass_query(
 ) -> str:
     """Build an Overpass QL query for buildings and optional context layers."""
     validate_coordinates(lat, lon, radius_m)
-    r = round(radius_m, 2)
-    around = f"(around:{r},{lat:.6f},{lon:.6f})"
+    # The plate is square, so a search circle would leave its corners empty.
+    south, west, north, east = plate_bounds(lat, lon, radius_m)
     lines = [
-        f"[out:json][timeout:{timeout_s}];",
+        f"[out:json][timeout:{timeout_s}][bbox:{south:.6f},{west:.6f},{north:.6f},{east:.6f}];",
         "(",
-        f'  way["building"]{around};',
-        f'  relation["building"]{around};',
+        '  way["building"];',
+        '  relation["building"];',
     ]
     if include_layers:
-        # The plate is square, so its corners reach past the search circle. A coastline that
-        # only crosses a corner still decides whether that corner is sea.
-        coast_radius = round(radius_m * 1.5, 2)
         lines.extend(
             [
-                f'  way["natural"="coastline"](around:{coast_radius},{lat:.6f},{lon:.6f});',
-                f'  way["natural"="water"]{around};',
-                f'  relation["natural"="water"]{around};',
-                f'  way["waterway"="riverbank"]{around};',
-                f'  relation["waterway"="riverbank"]{around};',
-                f'  way["leisure"="park"]{around};',
-                f'  relation["leisure"="park"]{around};',
-                f'  way["landuse"~"^(grass|forest|recreation_ground|meadow)$"]{around};',
-                f'  relation["landuse"~"^(grass|forest|recreation_ground|meadow)$"]{around};',
+                '  way["natural"="coastline"];',
+                '  way["natural"="water"];',
+                '  relation["natural"="water"];',
+                '  way["waterway"="riverbank"];',
+                '  relation["waterway"="riverbank"];',
+                '  way["leisure"="park"];',
+                '  relation["leisure"="park"];',
+                '  way["landuse"~"^(grass|forest|recreation_ground|meadow)$"];',
+                '  relation["landuse"~"^(grass|forest|recreation_ground|meadow)$"];',
                 '  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|'
-                f'residential|unclassified)$"]{around};',
+                'residential|unclassified)$"];',
             ]
         )
     lines.extend([");", "out body;", ">;", "out skel qt;", ""])

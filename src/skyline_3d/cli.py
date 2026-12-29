@@ -12,6 +12,7 @@ from pathlib import Path
 from skyline_3d import __version__
 from skyline_3d.core import EXPECTED_ERRORS, MeshReport, build_model, inspect_mesh
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
+from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.plate import SHAPES
 
 DEFAULT_FRAME_MM = 5.0
@@ -46,6 +47,12 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=("blocks", "horizon"),
         default="blocks",
         help="Geometry mode: blocks (city plate) or horizon (skyline silhouette).",
+    )
+    build_p.add_argument(
+        "--palette",
+        default=None,
+        help=f"Layer colors of a layered 3MF: {', '.join(PALETTES)}, or pairs such as "
+        f"water=#0F5C78 (default: {DEFAULT_PALETTE}).",
     )
     build_p.add_argument(
         "--bearing",
@@ -210,6 +217,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         vary_default_height=args.vary_default_height,
         min_tower_mm=args.min_tower_mm,
         layers=args.layers,
+        palette=args.palette,
         shape=args.shape,
         frame_mm=args.frame,
         label=args.label,

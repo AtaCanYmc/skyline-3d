@@ -44,6 +44,8 @@ Details that span modules:
 - **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
 - **Plate options**: `plate.py` owns the outline, frame, label and keyhole. City geometry is clipped to `city_area()`, slightly inside a curved outline, and `FRAME_OVERLAP_MM` must stay larger than that inset. With a frame, the final mesh is shifted so its corner is the origin.
+- **Search area**: `projection.plate_bounds()` turns the square plate into the Overpass bounding box.
+- **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.
 - **Coastline**: OSM direction (land left, sea right) decides which side is sea. Lines must keep their direction, so do not pass them through `_stitch_rings`.
 - **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.
 - **Overlay grid**: Shapely overlays in `normalize.py` run on a 1-micron grid (`GRID_MM`). Without it, `difference` can return wrong results for footprints with nearly identical edges.

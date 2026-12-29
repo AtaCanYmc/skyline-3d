@@ -13,8 +13,9 @@ from shapely.geometry import LineString, MultiPolygon, Polygon
 
 from skyline_3d.core.coastline import sea_from_coastlines
 from skyline_3d.core.geometry import GRID_MM, clean_geometry, extract_polygonal
-from skyline_3d.core.osm import RawBuilding, RawFeature, validate_coordinates
+from skyline_3d.core.osm import RawBuilding, RawFeature
 from skyline_3d.core.plate import city_area
+from skyline_3d.core.projection import utm_epsg_for_wgs84, validate_coordinates
 
 DEFAULT_HEIGHT_M = 9.0
 DEFAULT_LEVEL_HEIGHT_M = 3.2
@@ -70,14 +71,6 @@ class NormalizationResult:
     parks: Polygon | MultiPolygon | None = None
     roads: Polygon | MultiPolygon | None = None
     shape: str = "square"
-
-
-def utm_epsg_for_wgs84(lat: float, lon: float) -> int:
-    """Return the EPSG code for the local WGS84 UTM zone."""
-    validate_coordinates(lat, lon, 1.0)
-    zone = int(math.floor((lon + 180.0) / 6.0)) + 1
-    zone = max(1, min(60, zone))
-    return (32600 if lat >= 0.0 else 32700) + zone
 
 
 def parse_height_meters(
