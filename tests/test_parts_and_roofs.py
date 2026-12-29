@@ -325,3 +325,57 @@ def test_map_data_age(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     command = ["build", "--lat", "38.4237", "--lon", "27.1428", "--radius", "200"]
     assert main([*command, "--input-osm", str(old), "--out", str(tmp_path / "a.stl")]) == 0
     assert "days old. Use --no-cache" in capsys.readouterr().out
+
+
+# --- Overlaps, clipping and inheritance ---
+
+
+def test_part_does_not_add_its_roof_to_an_inherited_height() -> None:
+    roof = {"roof__shape": "gabled", "roof__height": "5"}
+    outline = building("1", rect(-40, -40, 40, 40), building__levels="5", **roof)
+    part = building("2", rect(-40, -40, 40, 40), **roof)
+    (only,) = city([outline], part_features=[part]).buildings
+    assert (only.osm_id, only.height_m) == ("way/2", 21.0)
+
+
+def test_building_below_a_taller_roof_slope_stays_visible() -> None:
+    gabled = building(
+        "1", rect(-40, -20, 40, 20), height="30", roof__shape="gabled", roof__height="20"
+    )
+    flat = building("2", rect(-40, -20, 40, 20), height="20")
+    mesh = build_blocks_mesh(city([gabled, flat]))
+    assert mesh.is_watertight
+    # Flat up to 10 mm, then the upper half of the gable: a 10 x 5 mm triangle.
+    expected = 40 * 20 * 10 + 40 * 10 * 5 / 2
+    assert mesh.volume - 100 * 100 * 2.5 == pytest.approx(expected, rel=0.01)
+
+
+def test_horizon_ignores_the_roof_outside_the_plate() -> None:
+    # The ridge runs along y = 120 m, which is 20 m past the northern edge.
+    gabled = building(
+        "1", rect(-60, 80, 60, 160), height="60", roof__shape="gabled", roof__height="40"
+    )
+    result = city([gabled])
+    top = horizon_profile(result, bearing_deg=0.0, base_mm=2.5).bounds[3]
+    assert top == pytest.approx(build_blocks_mesh(result).bounds[1][2], abs=0.01)
+    assert top == pytest.approx(2.5 + 10 + 10, abs=0.1)
+    for bearing in (0.0, 37.0, 90.0, 215.0):
+        assert build_horizon_mesh(result, bearing_deg=bearing).is_watertight
+
+
+def test_parts_survive_an_outline_that_is_too_narrow() -> None:
+    outline = building("1", rect(-0.7, -20, 0.7, 20), height="20")
+    part = building("2", rect(-1.0, -20, 1.0, 20))
+    result = city([outline], part_features=[part])
+    assert [(b.osm_id, b.height_m) for b in result.buildings] == [("way/2", 20.0)]
+    assert (result.building_count, result.filtered_count) == (1, 0)
+
+
+def test_crossing_ridges_of_equal_height_are_watertight(tmp_path: Path) -> None:
+    roof = {"height": "30", "roof__shape": "gabled", "roof__height": "10"}
+    nave = building("1", ring([(-40, -12), (38, -9), (37, 13), (-41, 10), (-40, -12)]), **roof)
+    transept = building("2", ring([(-9, -40), (11, -38), (9, 41), (-11, 39), (-9, -40)]), **roof)
+    result = city([nave, transept])
+    export_mesh(build_blocks_mesh(result), tmp_path / "church.stl")
+    assert inspect_mesh(tmp_path / "church.stl").is_watertight
+    assert all(mesh.is_watertight for mesh in build_blocks_layers(result).values())

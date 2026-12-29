@@ -23,6 +23,7 @@ from skyline_3d.core.roofs import (
     resolve_roof_height_m,
     roof_shape,
     roof_span,
+    stagger_roof,
 )
 
 DEFAULT_HEIGHT_M = 9.0
@@ -70,6 +71,11 @@ class NormalizedBuilding:
     roof: Roof | None = None
     # The building a part belongs to. Empty for a building of its own.
     owner_id: str = ""
+
+    @property
+    def walls_mm(self) -> float:
+        """Height up to the eaves."""
+        return self.height_mm - (self.roof.height_mm if self.roof is not None else 0.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -411,17 +417,21 @@ def normalize_buildings(
     def project(raw: RawBuilding) -> Polygon | MultiPolygon | None:
         return _build_footprint(raw, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
 
-    def prepare(
-        raw: RawBuilding, geom: Polygon | MultiPolygon, owner: NormalizedBuilding | None = None
-    ) -> NormalizedBuilding | None:
-        """Resolve height and roof, then clip and clean one footprint."""
+    def measure(
+        raw: RawBuilding,
+        geom: Polygon | MultiPolygon,
+        inherited: tuple[float, str] | None = None,
+    ) -> tuple[Polygon | MultiPolygon, float, float, str]:
+        """Return the footprint, total height, roof height and height source of a building."""
         height_m, source = parse_height_meters(
             raw.tags,
             default_height_m=default_height_m,
             level_height_m=level_height_m,
         )
-        if source == "default" and owner is not None:
-            height_m, source = owner.height_m, owner.height_source
+        # An inherited height is already a total, with the roof included.
+        excludes_roof = source == "building:levels"
+        if source == "default" and inherited is not None:
+            height_m, source = inherited
         elif source == "default" and vary_default_height:
             area_m2 = geom.area / scale_mm_per_m**2
             height_m = vary_height(height_m, osm_id=raw.osm_id, area_m2=area_m2)
@@ -439,10 +449,17 @@ def normalize_buildings(
                 level_height_m=level_height_m,
                 parse_length=_parse_length_m,
             )
-            # The height tag includes the roof, while building:levels does not.
-            if source == "building:levels":
+            if excludes_roof:
                 height_m += roof_m
+        return geom, height_m, roof_m, source
 
+    def fit(
+        raw: RawBuilding,
+        measured: tuple[Polygon | MultiPolygon, float, float, str],
+        owner_id: str = "",
+    ) -> NormalizedBuilding | None:
+        """Clip and clean a measured footprint, or return None if nothing printable remains."""
+        geom, height_m, roof_m, source = measured
         clipped = extract_polygonal(intersection(geom, clip_box, grid_size=GRID_MM))
         if clipped is None or clipped.is_empty:
             return None
@@ -453,6 +470,7 @@ def normalize_buildings(
         mm_per_m = scale_mm_per_m * z_scale
         height_mm = max(MIN_BUILDING_MM, height_m * mm_per_m)
         roof_mm = min(roof_m * mm_per_m, height_mm - MIN_BUILDING_MM)
+        shape = roof_shape(raw.tags)
         roof = None
         if shape is not None and roof_mm >= MIN_ROOF_MM:
             roof = build_roof(raw.tags, shape, geom, roof_mm)
@@ -463,7 +481,7 @@ def normalize_buildings(
             height_m=height_m,
             height_source=source,
             roof=roof,
-            owner_id="" if owner is None else owner.osm_id,
+            owner_id=owner_id,
         )
 
     footprints = [(raw, project(raw)) for raw in raw_buildings]
@@ -490,20 +508,24 @@ def normalize_buildings(
 
     candidates: list[NormalizedBuilding] = []
     for raw, geom in parts_by_outline.get(None, []):
-        part = prepare(raw, geom)
+        part = fit(raw, measure(raw, geom))
         if part is not None:
             candidates.append(part)
     for index, (raw, geom) in enumerate(outlines):
-        outline = prepare(raw, geom)
-        if outline is None:
-            filtered_count += 1
-            continue
+        measured = measure(raw, geom)
+        outline = fit(raw, measured)
+        inherited = (measured[1], measured[3])
         parts = [
             part
             for part_raw, part_geom in parts_by_outline.get(index, [])
-            if (part := prepare(part_raw, part_geom, outline)) is not None
+            if (part := fit(part_raw, measure(part_raw, part_geom, inherited), raw.osm_id))
+            is not None
         ]
         candidates.extend(parts)
+        if outline is None:
+            # A narrow outline can still have parts wide enough to print.
+            filtered_count += not parts
+            continue
         if parts:
             covered = union_all([part.geometry for part in parts], grid_size=GRID_MM)
             rest = extract_polygonal(difference(outline.geometry, covered, grid_size=GRID_MM))
@@ -538,7 +560,12 @@ def normalize_buildings(
 
     for idx, bldg in enumerate(candidates):
         geom = bldg.geometry
-        taller = [placed[int(i)] for i in sorted(neighbours.query(geom)) if int(i) in placed]
+        # A building can show below the slope of a taller roof. The solids are fused there.
+        taller = [
+            placed[int(i)]
+            for i in sorted(neighbours.query(geom))
+            if int(i) in placed and candidates[int(i)].walls_mm >= bldg.height_mm
+        ]
         if taller:
             occupied = union_all(taller, grid_size=GRID_MM)
             diff = extract_polygonal(difference(geom, occupied, grid_size=GRID_MM))
@@ -555,7 +582,8 @@ def normalize_buildings(
                     filtered_count += 1
                     continue
 
-        resolved.append(replace(bldg, geometry=geom))
+        roof = None if bldg.roof is None else stagger_roof(bldg.roof, idx)
+        resolved.append(replace(bldg, geometry=geom, roof=roof))
         placed[idx] = geom
 
     if not resolved:

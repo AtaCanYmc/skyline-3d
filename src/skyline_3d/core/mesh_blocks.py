@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 # Seam widths tried in order. A seam can, rarely, line up two unrelated corners into a
 # pinched edge; a different width moves them apart.
 SEAMS_MM = (0.005, 0.008, 0.013)
+# Shorter edges come from almost equal surfaces and can close up when a file is read.
+MIN_EDGE_MM = 0.0005
 
 
 def _iter_polygons(geom: Polygon | MultiPolygon | None) -> Iterable[Polygon]:
@@ -124,13 +126,13 @@ def _extrude_layer(
     return None if fused.is_empty() else fused
 
 
-def _building_solids(
+def building_solids(
     building: NormalizedBuilding,
     *,
     z_bottom: float,
     base_mm: float,
-    clip_box: Polygon,
-    seam_overlap_mm: float,
+    clip_box: Polygon | None = None,
+    seam_overlap_mm: float = 0.0,
 ) -> list[Manifold]:
     """Extrude a footprint to its full height and cut it with the envelope of its roof."""
     top = base_mm + building.height_mm
@@ -141,7 +143,10 @@ def _building_solids(
         corners += [(x, y, z_bottom - 1.0) for x, y, _ in building.roof.points]
         envelope = Manifold.hull_points(np.asarray(corners, dtype=np.float64))
     solids: list[Manifold] = []
-    for poly in _iter_polygons(_offset_seam(building.geometry, seam_overlap_mm, clip_box)):
+    footprint = building.geometry
+    if clip_box is not None:
+        footprint = _offset_seam(footprint, seam_overlap_mm, clip_box)
+    for poly in _iter_polygons(footprint):
         solid = extrude_polygon(poly, z_bottom=z_bottom, height=top - z_bottom)
         if solid is None:
             logger.debug("Skipped empty extrusion for %s", building.osm_id)
@@ -151,7 +156,8 @@ def _building_solids(
 
 
 def to_trimesh(solid: Manifold) -> trimesh.Trimesh:
-    mesh = _manifold_to_trimesh(solid)
+    """Convert a solid, without the edges that would collapse in a 32-bit mesh file."""
+    mesh = _manifold_to_trimesh(solid.simplify(MIN_EDGE_MM))
     if mesh.volume < 0.0:
         mesh.invert()
     return mesh
@@ -303,7 +309,7 @@ def _build_mesh(
 
     for bldg in normalized.buildings:
         solids.extend(
-            _building_solids(
+            building_solids(
                 bldg,
                 z_bottom=z_bottom,
                 base_mm=base_mm,
@@ -370,10 +376,10 @@ def _build_layers(
     if parks_solid is not None:
         solids["parks"] = parks_solid
 
-    building_solids: list[Manifold] = []
+    blocks: list[Manifold] = []
     for bldg in normalized.buildings:
-        building_solids.extend(
-            _building_solids(
+        blocks.extend(
+            building_solids(
                 bldg,
                 z_bottom=base_mm,
                 base_mm=base_mm,
@@ -382,14 +388,10 @@ def _build_layers(
             )
         )
 
-    if not building_solids:
+    if not blocks:
         raise RuntimeError("No building solids produced for 3MF export.")
 
-    buildings_fused = (
-        building_solids[0]
-        if len(building_solids) == 1
-        else Manifold.batch_boolean(building_solids, OpType.Add)
-    )
+    buildings_fused = blocks[0] if len(blocks) == 1 else Manifold.batch_boolean(blocks, OpType.Add)
     solids["base"] = base_plate
     solids["buildings"] = buildings_fused
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))

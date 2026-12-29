@@ -6,13 +6,30 @@ import math
 
 import trimesh
 from shapely import union_all
-from shapely.geometry import MultiPoint, Polygon, box
+from shapely.geometry import Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM
-from skyline_3d.core.mesh_blocks import extrude_polygon, to_trimesh
-from skyline_3d.core.normalize import NormalizationResult
+from skyline_3d.core.mesh_blocks import building_solids, extrude_polygon, to_trimesh
+from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
 
 FOOT_DEPTH_FACTOR = 3.0
+
+
+def _roof_outline(
+    building: NormalizedBuilding, city: NormalizationResult, *, bearing_deg: float, base_mm: float
+) -> list[Polygon]:
+    """Project the part of a roofed building that is on the plate."""
+    half = city.width_mm / 2.0
+    outlines: list[Polygon] = []
+    for solid in building_solids(building, z_bottom=0.0, base_mm=base_mm):
+        # Turn the view direction towards +y, then lay the model on its back.
+        turned = solid.translate((-half, -half, 0.0)).rotate((0.0, 0.0, bearing_deg))
+        silhouette = turned.translate((half, 0.0, 0.0)).rotate((-90.0, 0.0, 0.0)).project()
+        for contour in silhouette.to_polygons():
+            if len(contour) >= 3:
+                outlines.append(Polygon(contour).buffer(0))
+    visible = box(0.0, 0.0, city.width_mm, base_mm + building.height_mm)
+    return [outline.intersection(visible) for outline in outlines]
 
 
 def horizon_profile(city: NormalizationResult, *, bearing_deg: float, base_mm: float) -> Polygon:
@@ -21,27 +38,19 @@ def horizon_profile(city: NormalizationResult, *, bearing_deg: float, base_mm: f
     # Bearings run clockwise from north, so this is the viewer's right-hand direction.
     right_x, right_y = math.cos(angle), -math.sin(angle)
     half = city.width_mm / 2.0
-
-    def across_view(x: float, y: float) -> float:
-        return (x - half) * right_x + (y - half) * right_y + half
-
     boxes = [box(0.0, 0.0, city.width_mm, base_mm)]
     for building in city.buildings:
         geometry = building.geometry
         for polygon in getattr(geometry, "geoms", [geometry]):
-            across = [across_view(x, y) for x, y in polygon.exterior.coords]
+            across = [
+                (x - half) * right_x + (y - half) * right_y + half
+                for x, y in polygon.exterior.coords
+            ]
             left, right = max(min(across), 0.0), min(max(across), city.width_mm)
             if right - left > GRID_MM:
-                outline = box(left, 0.0, right, base_mm + building.height_mm)
-                if building.roof is not None:
-                    walls = base_mm + building.height_mm - building.roof.height_mm
-                    corners = [
-                        (across_view(x, y), z)
-                        for x, y, rise in building.roof.points
-                        for z in (0.0, walls + rise)
-                    ]
-                    outline = outline.intersection(MultiPoint(corners).convex_hull)
-                boxes.append(outline)
+                boxes.append(box(left, 0.0, right, base_mm + building.walls_mm))
+        if building.roof is not None:
+            boxes.extend(_roof_outline(building, city, bearing_deg=bearing_deg, base_mm=base_mm))
     return union_all(boxes, grid_size=GRID_MM)
 
 
