@@ -112,6 +112,10 @@ def _thinnest_wall(
             continue
         along = np.einsum("ij,ij->i", segments[other, 0] - starts[ray], normals[other])
         width = along / np.einsum("ij,ij->i", -normals[ray], normals[other])
+        valid = np.isfinite(width) & (width > 0.0)
+        if not valid.any():
+            continue
+        ray, width = ray[valid], width[valid]
         index = int(np.argmin(width))
         if width[index] < best:
             best = float(width[index])
@@ -124,6 +128,8 @@ def print_report(
     parts: dict[str, trimesh.Trimesh], *, bed: tuple[float, float, float] | None = None
 ) -> PrintReport:
     """Measure the parts of a model. All parts must share one coordinate system."""
+    if not parts:
+        raise ValueError("Cannot generate print report for an empty model.")
     bounds = np.array([mesh.bounds for mesh in parts.values()])
     extents = bounds[:, 1].max(axis=0) - bounds[:, 0].min(axis=0)
     # In our own files, only buildings count: lettering is thin on purpose. Files without

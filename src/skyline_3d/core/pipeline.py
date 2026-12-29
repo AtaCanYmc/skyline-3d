@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,6 +46,8 @@ class BuildResult:
     @property
     def default_height_percent(self) -> float:
         """Share of buildings without a usable height tag."""
+        if self.city.building_count == 0:
+            return 0.0
         return 100.0 * self.city.missing_height_count / self.city.building_count
 
     def map_age_days(self, now: datetime | None = None) -> int | None:
@@ -100,6 +103,10 @@ def build_model(
     file_type = validate_output_path(out)
     if mode not in MODES:
         raise ValueError(f"Invalid mode {mode!r}: expected one of {', '.join(MODES)}.")
+    if not math.isfinite(radius_m) or radius_m <= 0.0:
+        raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
+    if not math.isfinite(width_mm) or width_mm <= 0.0:
+        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
     preview_type = None if preview is None else validate_preview_path(preview)
     back_text: tuple[str, ...] = ()
     if engrave_credit:

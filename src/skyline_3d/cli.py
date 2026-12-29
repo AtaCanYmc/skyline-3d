@@ -332,7 +332,9 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         print(json.dumps({**report.to_dict(), "print": checks.to_dict()}, indent=2))
     else:
         print(_format_report(report))
-        print(_format_checks(checks, args.bed))
+        checks_text = _format_checks(checks, args.bed)
+        if checks_text:
+            print(checks_text)
     return 0
 
 

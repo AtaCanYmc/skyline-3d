@@ -42,14 +42,23 @@ def sea_from_coastlines(
             length = math.hypot(bx - ax, by - ay)
             if clipped.length <= 0.0 or length <= 0.0:
                 continue
-            middle = clipped.interpolate(0.5, normalized=True)
+            pieces = (
+                [clipped]
+                if isinstance(clipped, LineString)
+                else [g for g in getattr(clipped, "geoms", ()) if isinstance(g, LineString)]
+            )
             right_x, right_y = (by - ay) / length, -(bx - ax) / length
-            for side in (1.0, -1.0):
-                probe = Point(
-                    middle.x + side * right_x * _PROBE_MM, middle.y + side * right_y * _PROBE_MM
-                )
-                for index in tree.query(probe, predicate="within"):
-                    votes[int(index)] += side * clipped.length
+            for piece in pieces:
+                if piece.length <= 0.0:
+                    continue
+                middle = piece.interpolate(0.5, normalized=True)
+                for side in (1.0, -1.0):
+                    probe = Point(
+                        middle.x + side * right_x * _PROBE_MM,
+                        middle.y + side * right_y * _PROBE_MM,
+                    )
+                    for index in tree.query(probe, predicate="within"):
+                        votes[int(index)] += side * piece.length
 
     sea = [face for face, vote in zip(faces, votes, strict=True) if vote > GRID_MM]
     return extract_polygonal(union_all(sea, grid_size=GRID_MM)) if sea else None

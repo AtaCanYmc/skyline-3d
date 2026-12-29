@@ -116,11 +116,16 @@ def render_preview_html(
     credit: str,
 ) -> Path:
     """Write one self-contained page that shows the model in 3D without a network."""
+    if not layers:
+        raise ValueError("Cannot render HTML preview for an empty model.")
     bounds = np.array([mesh.bounds for mesh in layers.values()])
     low, high = bounds[:, 0].min(axis=0), bounds[:, 1].max(axis=0)
     size = high - low
+    max_extent = float(size.max())
+    if max_extent <= 0.0:
+        raise ValueError("Cannot render HTML preview for a zero-size model.")
     # 16-bit coordinates keep the page small and are finer than any printer.
-    step = float(size.max()) / 65535.0
+    step = max_extent / 65535.0
     blob = bytearray()
     entries = []
     for name, mesh in layers.items():
@@ -146,7 +151,7 @@ def render_preview_html(
         title=html.escape(title),
         details=f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm",
         credit=html.escape(credit),
-        model=json.dumps(model),
+        model=json.dumps(model).replace("</", "<\\/"),
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(page, encoding="utf-8")
