@@ -13,22 +13,22 @@ import trimesh
 from shapely.errors import GEOSException
 from shapely.geometry import MultiPolygon, Polygon, box
 
-from skyline_3d import cli, mesh_blocks, normalize, osm
 from skyline_3d.cli import main
-from skyline_3d.export import (
+from skyline_3d.core import geometry, mesh_blocks, normalize, osm, pipeline
+from skyline_3d.core.export import (
     MeshValidationError,
     export_mesh,
     export_scene_3mf,
     inspect_mesh,
 )
-from skyline_3d.mesh_blocks import build_blocks_layers, build_blocks_mesh
-from skyline_3d.normalize import (
+from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
+from skyline_3d.core.normalize import (
     NormalizationError,
     NormalizationResult,
     NormalizedBuilding,
     normalize_buildings,
 )
-from skyline_3d.osm import OverpassError, RawBuilding, RawFeature
+from skyline_3d.core.osm import OverpassError, RawBuilding, RawFeature
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 LAT, LON = 38.4237, 27.1428
@@ -208,7 +208,7 @@ def test_cli_reports_geometry_engine_errors(
     def fail(*args: object, **kwargs: object) -> None:
         raise GEOSException("TopologyException")
 
-    monkeypatch.setattr(cli, "normalize_buildings", fail)
+    monkeypatch.setattr(pipeline, "normalize_buildings", fail)
     assert main([*BUILD_ARGS, str(tmp_path / "out.stl")]) == 1
     assert "TopologyException" in capsys.readouterr().err
 
@@ -273,7 +273,7 @@ def test_min_wall_filter_never_grows_a_footprint() -> None:
     checked = 0
     for _ in range(200):
         points = [(rng.uniform(0, 20), rng.uniform(0, 20)) for _ in range(5)]
-        source = normalize._clean_geometry(normalize.Polygon(points))
+        source = geometry.clean_geometry(Polygon(points))
         opened = normalize._apply_min_wall_filter(source, 0.8) if source is not None else None
         if source is None or opened is None:
             continue

@@ -34,7 +34,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mcp = [
+  "mcp>=2.0",
+]
 dev = [
+  "mcp>=2.0",
   "pytest>=8.0",
   "pytest-cov>=5.0",
   "ruff>=0.8",
@@ -42,6 +46,7 @@ dev = [
 
 [project.scripts]
 skyline-3d = "skyline_3d.cli:main"
+skyline-3d-mcp = "skyline_3d.mcp:main"
 
 [project.urls]
 Homepage = "https://github.com/AtaCanYmc/skyline-3d"

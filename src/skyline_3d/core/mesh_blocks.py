@@ -13,7 +13,8 @@ from shapely import set_precision
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
-from skyline_3d.normalize import GRID_MM, NormalizationResult, _extract_polygonal
+from skyline_3d.core.geometry import GRID_MM, extract_polygonal
+from skyline_3d.core.normalize import NormalizationResult
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ def _offset_seam(
     else:
         offset = geom.buffer(seam_mm, join_style="mitre", mitre_limit=2.0)
     # Clipping at the plate edge can add stray lines next to the polygon; keep the polygon.
-    return _extract_polygonal(set_precision(offset.intersection(clip_box), GRID_MM))
+    return extract_polygonal(set_precision(offset.intersection(clip_box), GRID_MM))
 
 
 def _extrude_layer(

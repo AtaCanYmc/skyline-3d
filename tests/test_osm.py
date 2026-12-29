@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from skyline_3d import osm
+from skyline_3d.core import osm
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 

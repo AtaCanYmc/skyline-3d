@@ -9,20 +9,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from shapely.errors import ShapelyError
-
 from skyline_3d import __version__
-from skyline_3d.export import (
-    MeshReport,
-    export_mesh,
-    export_scene_3mf,
-    inspect_mesh,
-    render_preview_svg,
-    validate_output_path,
-)
-from skyline_3d.mesh_blocks import build_blocks_layers, build_blocks_mesh
-from skyline_3d.normalize import DEFAULT_HEIGHT_M, normalize_buildings
-from skyline_3d.osm import fetch_buildings, fetch_map_data
+from skyline_3d.core import EXPECTED_ERRORS, MeshReport, build_model, inspect_mesh
+from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -164,70 +153,28 @@ def _cmd_build(args: argparse.Namespace) -> int:
         )
         return 2
 
-    file_type = validate_output_path(args.out)
-
-    if args.layers:
-        map_data = fetch_map_data(
-            args.lat,
-            args.lon,
-            args.radius,
-            cache_dir=args.cache_dir,
-            use_cache=not args.no_cache,
-            fixture_path=args.input_osm,
-            include_layers=True,
-        )
-        normalized = normalize_buildings(
-            map_data.buildings,
-            lat=args.lat,
-            lon=args.lon,
-            radius_m=args.radius,
-            width_mm=args.width_mm,
-            min_wall_mm=args.min_wall_mm,
-            default_height_m=args.default_height_m,
-            z_scale=args.z_scale,
-            water_features=map_data.water,
-            park_features=map_data.parks,
-            road_features=map_data.roads,
-        )
-    else:
-        raw_buildings = fetch_buildings(
-            args.lat,
-            args.lon,
-            args.radius,
-            cache_dir=args.cache_dir,
-            use_cache=not args.no_cache,
-            fixture_path=args.input_osm,
-        )
-        normalized = normalize_buildings(
-            raw_buildings,
-            lat=args.lat,
-            lon=args.lon,
-            radius_m=args.radius,
-            width_mm=args.width_mm,
-            min_wall_mm=args.min_wall_mm,
-            default_height_m=args.default_height_m,
-            z_scale=args.z_scale,
-        )
-
-    if args.preview is not None:
-        render_preview_svg(normalized, args.preview)
-
-    if args.layers and file_type == "3mf":
-        layers = build_blocks_layers(normalized, base_mm=args.base_mm)
-        report = export_scene_3mf(layers, args.out, allow_non_manifold=args.allow_non_manifold)
-    else:
-        mesh = build_blocks_mesh(normalized, base_mm=args.base_mm)
-        report = export_mesh(mesh, args.out, allow_non_manifold=args.allow_non_manifold)
-
-    missing_pct = (
-        100.0 * normalized.missing_height_count / len(normalized.buildings)
-        if normalized.buildings
-        else 0.0
+    result = build_model(
+        args.lat,
+        args.lon,
+        args.out,
+        radius_m=args.radius,
+        width_mm=args.width_mm,
+        base_mm=args.base_mm,
+        min_wall_mm=args.min_wall_mm,
+        z_scale=args.z_scale,
+        default_height_m=args.default_height_m,
+        layers=args.layers,
+        preview=args.preview,
+        input_osm=args.input_osm,
+        cache_dir=args.cache_dir,
+        use_cache=not args.no_cache,
+        allow_non_manifold=args.allow_non_manifold,
     )
-    print(_format_report(report))
+    print(_format_report(result.report))
     print(
-        f"Buildings:  {len(normalized.buildings)} "
-        f"(filtered: {normalized.filtered_count}, default height: {missing_pct:.1f}%)"
+        f"Buildings:  {len(result.city.buildings)} "
+        f"(filtered: {result.city.filtered_count}, "
+        f"default height: {result.default_height_percent:.1f}%)"
     )
     return 0
 
@@ -256,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_build(args)
         if args.command == "inspect":
             return _cmd_inspect(args)
-    except (RuntimeError, ValueError, OSError, ShapelyError) as exc:
+    except EXPECTED_ERRORS as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

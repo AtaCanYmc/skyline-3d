@@ -10,12 +10,12 @@ import pytest
 import trimesh
 from shapely.geometry import MultiPolygon, Polygon
 
-from skyline_3d import osm
 from skyline_3d.cli import main
-from skyline_3d.export import MeshValidationError, export_mesh, inspect_mesh, validate_mesh
-from skyline_3d.mesh_blocks import build_blocks_mesh
-from skyline_3d.normalize import NormalizationResult, NormalizedBuilding, normalize_buildings
-from skyline_3d.osm import fetch_buildings
+from skyline_3d.core import pipeline
+from skyline_3d.core.export import MeshValidationError, export_mesh, inspect_mesh, validate_mesh
+from skyline_3d.core.mesh_blocks import build_blocks_mesh
+from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding, normalize_buildings
+from skyline_3d.core.osm import fetch_buildings
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 
@@ -228,7 +228,7 @@ def test_cli_validates_output_extension_before_fetching(
     def must_not_fetch(*args: object, **kwargs: object) -> object:
         raise AssertionError("fetch_buildings should not be called for unsupported --out format")
 
-    monkeypatch.setattr(osm, "fetch_buildings", must_not_fetch)
+    monkeypatch.setattr(pipeline, "fetch_map_data", must_not_fetch)
     code = main(
         [
             "build",
