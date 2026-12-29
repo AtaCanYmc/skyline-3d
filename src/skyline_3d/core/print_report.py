@@ -126,9 +126,15 @@ def print_report(
     """Measure the parts of a model. All parts must share one coordinate system."""
     bounds = np.array([mesh.bounds for mesh in parts.values()])
     extents = bounds[:, 1].max(axis=0) - bounds[:, 0].min(axis=0)
-    # Buildings carry the thin walls. A single solid has only one part.
-    walls = parts["buildings"] if "buildings" in parts else next(iter(parts.values()))
-    wall, place = _thinnest_wall(walls)
+    # In our own files, only buildings count: lettering is thin on purpose. Files without
+    # that part name are measured completely.
+    buildings = [
+        mesh
+        for name, mesh in parts.items()
+        if name == "buildings" or name.startswith("buildings (")
+    ]
+    measured = [_thinnest_wall(mesh) for mesh in buildings or parts.values()]
+    wall, place = min(measured, key=lambda result: math.inf if result[0] is None else result[0])
     return PrintReport(
         part_volumes_mm3={name: float(mesh.volume) for name, mesh in parts.items()},
         flat_levels=_flat_levels(parts),

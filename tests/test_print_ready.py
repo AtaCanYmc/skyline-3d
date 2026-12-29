@@ -177,6 +177,19 @@ def test_thinnest_wall_and_levels(tmp_path: Path) -> None:
     assert alone.fits_bed is None
 
 
+def test_thin_walls_are_found_in_every_part() -> None:
+    wide = block((60, 60, 2), (0, 0, 0))
+    thin = block((0.3, 20, 10), (40, 20, 2))
+    # A file from another program can use any names.
+    assert print_report({"plate": wide, "wall": thin}).thinnest_wall_mm == pytest.approx(0.3)
+    # The same object can be placed several times, which read_parts numbers by node.
+    tower = block((20, 20, 8), (5, 5, 2))
+    placed = print_report({"base": wide, "buildings": tower, "buildings (n2)": thin})
+    assert placed.thinnest_wall_mm == pytest.approx(0.3)
+    # Thin lettering next to buildings is intended and does not count.
+    assert print_report({"buildings": tower, "label": thin}).thinnest_wall_mm is None
+
+
 def test_low_steps_and_pointed_corners_are_not_walls() -> None:
     from shapely.geometry import Polygon
 
