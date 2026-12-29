@@ -107,6 +107,25 @@ The images also use `--vary-default-height` and are drawn with the colors of the
 
 This needs no flag, but it depends on the map. Galata has no building parts, for example. Overhanging parts are filled down to the ground, so the model prints without supports. Bridges and piers need `--layers`.
 
+### Terrain
+
+| `--terrain` | `--terrain --terrain-style steps` |
+| :---: | :---: |
+| ![Galata on its hill, with streets that follow the slope](docs/assets/galata-terrain.png) | ![Kadifekale in Izmir as a stepped model](docs/assets/kadifekale-steps.png) |
+| Streets and parks follow the slope, and water stays level. | Level steps, like a layered cardboard model. |
+
+```bash
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers \
+  --terrain --out galata-terrain.3mf
+
+skyline-3d build --lat 38.4137 --lon 27.1445 --radius 500 --layers \
+  --terrain --terrain-style steps --terrain-step-mm 2 --out kadifekale.3mf
+```
+
+The ground comes from the Copernicus GLO-30 elevation model. Galata rises by `73 m`, which is `14.6 mm` on this model. Use `--terrain-scale 2` to bring out the ground of a flat city. `--terrain` also works with `--mode horizon`, where the hill becomes part of the silhouette.
+
+When you share a terrain model, add this credit: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
+
 ## CLI Usage
 
 ### `skyline-3d build`
@@ -130,9 +149,13 @@ This needs no flag, but it depends on the map. Galata has no building parts, for
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
 | `--wall-mount` | Cuts a keyhole into the back. Requires `--base-mm 5` or more. | Off |
+| `--terrain` | Shapes the ground from elevation data instead of a flat base. | Off |
+| `--terrain-scale` | Extra vertical scale for the ground only. Multiplies with `--z-scale`. | `1.0` |
+| `--terrain-style` | `smooth` slopes or level `steps`. | `smooth` |
+| `--terrain-step-mm` | Height of one step in millimeters, `0.2` or more. | `1.0` |
 | `--preview` | Path for a top-down `SVG` preview. | None |
 | `--input-osm` | Reads a local Overpass JSON file instead of the network. | None |
-| `--cache-dir` | Overpass cache directory. | `~/.cache/skyline-3d` |
+| `--cache-dir` | Cache directory for map and elevation data. | `~/.cache/skyline-3d` |
 | `--no-cache` | Skips the cache and requests fresh data. | Off |
 | `--allow-non-manifold` | Also writes a model that fails validation. | Off |
 | `--mode` | `blocks` for a city plate, `horizon` for a skyline silhouette. | `blocks` |
@@ -172,7 +195,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
+Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
 ## MCP Server
 
@@ -221,7 +244,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 ## Limits
 
 - **Sea:** Sea needs a coastline that crosses the base. A base entirely in open water, or an incomplete coastline, stays dry.
-- **Terrain:** The ground is flat. Topography is not modelled.
+- **Terrain:** The elevation data has a `30 m` grid and includes roofs and trees. Smoothing removes most of them, and also small cuttings and embankments. Where no data is published, such as Armenia, the base stays flat and `build` says so.
 - **Bridges:** Decks lie at ground level. The space below them is solid.
 - **Labels:** Latin letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
@@ -262,6 +285,6 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The code is licensed under the [MIT License](LICENSE).
 
-Map data is [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL](https://opendatacommons.org/licenses/odbl/). Include this credit when you share a model or an image of it. The sample models and images in this repository come from the same data.
+Map data is [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL](https://opendatacommons.org/licenses/odbl/). Include this credit when you share a model or an image of it. The sample models and images in this repository come from the same data. Images with terrain also use Copernicus elevation data, credited under [Terrain](#terrain).
 
 The Archivo typeface on the website is distributed under the [SIL Open Font License](site/assets/fonts/LICENSE).

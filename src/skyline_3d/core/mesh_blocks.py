@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 import numpy as np
 import trimesh
-from manifold3d import CrossSection, Manifold, OpType
+from manifold3d import CrossSection, Manifold, Mesh, OpType
 from shapely import set_precision
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.polygon import orient
@@ -27,12 +28,18 @@ from skyline_3d.core.plate import (
     plate_outline,
     validate_plate_style,
 )
+from skyline_3d.core.terrain import Ground, building_feet, water_groups
 
 logger = logging.getLogger(__name__)
 
 # Seam widths tried in order. A seam can, rarely, line up two unrelated corners into a
 # pinched edge; a different width moves them apart.
 SEAMS_MM = (0.005, 0.008, 0.013)
+# Shorter edges come from almost equal surfaces and can close up when a file is read.
+# Later attempts remove longer ones, up to the seam width.
+MIN_EDGES_MM = (0.0005, 0.002, 0.005)
+_STEP_OVERLAP_MM = 0.1
+PARK_HEIGHT_MM = 0.3
 
 
 def _iter_polygons(geom: Polygon | MultiPolygon | None) -> Iterable[Polygon]:
@@ -124,13 +131,13 @@ def _extrude_layer(
     return None if fused.is_empty() else fused
 
 
-def _building_solids(
+def building_solids(
     building: NormalizedBuilding,
     *,
     z_bottom: float,
     base_mm: float,
-    clip_box: Polygon,
-    seam_overlap_mm: float,
+    clip_box: Polygon | None = None,
+    seam_overlap_mm: float = 0.0,
 ) -> list[Manifold]:
     """Extrude a footprint to its full height and cut it with the envelope of its roof."""
     top = base_mm + building.height_mm
@@ -141,7 +148,10 @@ def _building_solids(
         corners += [(x, y, z_bottom - 1.0) for x, y, _ in building.roof.points]
         envelope = Manifold.hull_points(np.asarray(corners, dtype=np.float64))
     solids: list[Manifold] = []
-    for poly in _iter_polygons(_offset_seam(building.geometry, seam_overlap_mm, clip_box)):
+    footprint = building.geometry
+    if clip_box is not None:
+        footprint = _offset_seam(footprint, seam_overlap_mm, clip_box)
+    for poly in _iter_polygons(footprint):
         solid = extrude_polygon(poly, z_bottom=z_bottom, height=top - z_bottom)
         if solid is None:
             logger.debug("Skipped empty extrusion for %s", building.osm_id)
@@ -150,11 +160,112 @@ def _building_solids(
     return solids
 
 
-def to_trimesh(solid: Manifold) -> trimesh.Trimesh:
-    mesh = _manifold_to_trimesh(solid)
+def to_trimesh(solid: Manifold, min_edge_mm: float = MIN_EDGES_MM[0]) -> trimesh.Trimesh:
+    """Convert a solid, without the edges that would collapse in a 32-bit mesh file."""
+    mesh = _manifold_to_trimesh(solid.simplify(min_edge_mm))
     if mesh.volume < 0.0:
         mesh.invert()
     return mesh
+
+
+def _ground_solid(ground: Ground, *, base_mm: float) -> Manifold:
+    """Build the square block below the ground surface."""
+    size = ground.heights.shape[0]
+    axis = np.linspace(0.0, ground.width_mm, size)
+    grid_x, grid_y = np.meshgrid(axis, axis)
+    count = size * size
+    top = np.column_stack([grid_x.ravel(), grid_y.ravel(), base_mm + ground.heights.ravel()])
+    bottom = np.column_stack([grid_x.ravel(), grid_y.ravel(), np.zeros(count)])
+    nodes = np.arange(count).reshape(size, size)
+    a, b = nodes[:-1, :-1].ravel(), nodes[:-1, 1:].ravel()
+    c, d = nodes[1:, 1:].ravel(), nodes[1:, :-1].ravel()
+    surface = np.concatenate([np.column_stack([a, b, c]), np.column_stack([a, c, d])])
+    rim = np.concatenate([nodes[0], nodes[1:, -1], nodes[-1, -2::-1], nodes[-2:0:-1, 0]])
+    ahead = np.roll(rim, -1)
+    walls = np.concatenate(
+        [
+            np.column_stack([rim, rim + count, ahead]),
+            np.column_stack([ahead, rim + count, ahead + count]),
+        ]
+    )
+    faces = np.concatenate([surface, surface[:, ::-1] + count, walls])
+    solid = Manifold(
+        Mesh(
+            vert_properties=np.concatenate([top, bottom]).astype(np.float32),
+            tri_verts=faces.astype(np.uint32),
+        )
+    )
+    if solid.is_empty():
+        raise RuntimeError("The ground surface produced an empty mesh.")
+    if ground.step_mm == 0.0:
+        return solid
+    # Each step is the outline of the smooth ground at that height, one step thick.
+    steps = [solid ^ Manifold.cube((ground.width_mm, ground.width_mm, base_mm))]
+    for index in range(1, math.floor(ground.relief_mm / ground.step_mm + 1e-6) + 1):
+        level = base_mm + index * ground.step_mm
+        outline = solid.slice(level - 1e-4)
+        if not outline.is_empty():
+            step = Manifold.extrude(outline, level - base_mm + _STEP_OVERLAP_MM)
+            steps.append(step.translate((0.0, 0.0, base_mm - _STEP_OVERLAP_MM)))
+    return Manifold.batch_boolean(steps, OpType.Add)
+
+
+@dataclass(frozen=True, slots=True)
+class _Site:
+    """The surface that layers follow: a flat plate, or the ground above it."""
+
+    base_mm: float
+    clip_box: Polygon
+    seam_mm: float
+    ground: Ground | None = None
+    solid: Manifold | None = None
+
+    def slab(
+        self, geom: Polygon | MultiPolygon | None, *, low: float, high: float, grow: float
+    ) -> Manifold | None:
+        """Return the layer between two offsets from the surface, grown by a number of seams."""
+        flat = self.solid is None
+        prism = _extrude_layer(
+            geom,
+            z_bottom=self.base_mm + low if flat else 0.0,
+            height=high - low if flat else self.ceiling_mm,
+            clip_box=self.clip_box,
+            seam_overlap_mm=self.seam_mm * grow,
+        )
+        if self.solid is None or prism is None:
+            return prism
+        layer = (prism ^ self.solid.translate((0.0, 0.0, high))) - self.solid.translate(
+            (0.0, 0.0, low)
+        )
+        return None if layer.is_empty() else layer
+
+    @property
+    def ceiling_mm(self) -> float:
+        return self.base_mm + 1.0 + (0.0 if self.ground is None else self.ground.relief_mm)
+
+    def water(
+        self, geom: Polygon | MultiPolygon | None, *, depth: float, above: float | None, grow: float
+    ) -> Manifold | None:
+        """Return level water, or with above=None everything from its bed upwards."""
+        if geom is None or geom.is_empty:
+            return None
+        if self.ground is None:
+            return self.slab(geom, low=-depth, high=0.5 if above is None else above, grow=grow)
+        solids = []
+        for group in water_groups(geom):
+            level = self.base_mm + self.ground.range_below(group)[0]
+            top = self.ceiling_mm if above is None else level + above
+            solids.append(
+                _extrude_layer(
+                    group,
+                    z_bottom=level - depth,
+                    height=top - level + depth,
+                    clip_box=self.clip_box,
+                    seam_overlap_mm=self.seam_mm * grow,
+                )
+            )
+        solids = [solid for solid in solids if solid is not None]
+        return Manifold.batch_boolean(solids, OpType.Add) if solids else None
 
 
 def _survives_file_roundtrip(mesh: trimesh.Trimesh) -> bool:
@@ -176,13 +287,24 @@ def _checked_style(
     return style
 
 
-def _build_plate(normalized: NormalizationResult, *, base_mm: float, style: PlateStyle) -> Manifold:
-    """Extrude the plate, with the keyhole cut into its back."""
+def _build_plate(
+    normalized: NormalizationResult, *, base_mm: float, style: PlateStyle, ground: Ground | None
+) -> tuple[Manifold, Manifold | None]:
+    """Build the plate with its keyhole, and the bare ground solid if there is terrain."""
     outline = plate_outline(normalized.shape, normalized.width_mm)
     plate = extrude_polygon(outline, z_bottom=0.0, height=base_mm)
     if plate is None:
         raise RuntimeError("The plate outline produced an empty mesh.")
-    return plate - build_keyhole(normalized.width_mm) if style.wall_mount else plate
+    surface = None
+    if ground is not None:
+        surface = _ground_solid(ground, base_mm=base_mm)
+        plate = surface
+        if normalized.shape != "square":
+            column = extrude_polygon(
+                outline, z_bottom=-1.0, height=base_mm + ground.relief_mm + 2.0
+            )
+            plate = surface ^ column
+    return plate - build_keyhole(normalized.width_mm) if style.wall_mount else plate, surface
 
 
 def _build_trim(
@@ -222,11 +344,19 @@ def build_blocks_mesh(
     *,
     base_mm: float = 2.5,
     style: PlateStyle | None = None,
+    ground: Ground | None = None,
 ) -> trimesh.Trimesh:
     """Extrude normalized footprints and context layers into one watertight solid."""
     style = _checked_style(normalized, base_mm=base_mm, style=style)
-    for seam_mm in SEAMS_MM:
-        mesh = _build_mesh(normalized, base_mm=base_mm, style=style, seam_overlap_mm=seam_mm)
+    for seam_mm, min_edge_mm in zip(SEAMS_MM, MIN_EDGES_MM, strict=True):
+        mesh = _build_mesh(
+            normalized,
+            base_mm=base_mm,
+            style=style,
+            seam_overlap_mm=seam_mm,
+            min_edge_mm=min_edge_mm,
+            ground=ground,
+        )
         if _survives_file_roundtrip(mesh):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
@@ -238,11 +368,19 @@ def build_blocks_layers(
     *,
     base_mm: float = 2.5,
     style: PlateStyle | None = None,
+    ground: Ground | None = None,
 ) -> dict[str, trimesh.Trimesh]:
     """Build separate watertight meshes per layer for multi-color 3MF printing."""
     style = _checked_style(normalized, base_mm=base_mm, style=style)
-    for seam_mm in SEAMS_MM:
-        layers = _build_layers(normalized, base_mm=base_mm, style=style, seam_overlap_mm=seam_mm)
+    for seam_mm, min_edge_mm in zip(SEAMS_MM, MIN_EDGES_MM, strict=True):
+        layers = _build_layers(
+            normalized,
+            base_mm=base_mm,
+            style=style,
+            seam_overlap_mm=seam_mm,
+            min_edge_mm=min_edge_mm,
+            ground=ground,
+        )
         if all(_survives_file_roundtrip(mesh) for mesh in layers.values()):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
@@ -255,58 +393,42 @@ def _build_mesh(
     base_mm: float,
     style: PlateStyle,
     seam_overlap_mm: float,
+    min_edge_mm: float = MIN_EDGES_MM[0],
+    ground: Ground | None = None,
 ) -> trimesh.Trimesh:
-    base_plate = _build_plate(normalized, base_mm=base_mm, style=style)
+    base_plate, surface = _build_plate(normalized, base_mm=base_mm, style=style, ground=ground)
     clip_box = city_area(normalized.shape, normalized.width_mm)
+    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface)
 
+    # Each layer grows by its own number of seams. With equal growth, the corner of a building
+    # and the corner of a recess could end in the same vertical line and pinch it.
     # Carve water and road recesses into the base plate for single-color relief readability.
-    water_depth_mm = min(0.6, base_mm * 0.4)
-    road_depth_mm = min(0.3, base_mm * 0.25)
-    park_height_mm = 0.3
-
-    water_cut = _extrude_layer(
-        normalized.water,
-        z_bottom=base_mm - water_depth_mm,
-        height=water_depth_mm + 0.5,
-        clip_box=clip_box,
-        seam_overlap_mm=seam_overlap_mm,
-    )
+    water_cut = site.water(normalized.water, depth=min(0.6, base_mm * 0.4), above=None, grow=2.0)
     if water_cut is not None:
         base_plate = base_plate - water_cut
 
-    road_cut = _extrude_layer(
-        normalized.roads,
-        z_bottom=base_mm - road_depth_mm,
-        height=road_depth_mm + 0.5,
-        clip_box=clip_box,
-        seam_overlap_mm=seam_overlap_mm,
-    )
+    road_cut = site.slab(normalized.roads, low=-min(0.3, base_mm * 0.25), high=0.5, grow=3.0)
     if road_cut is not None:
         base_plate = base_plate - road_cut
 
     # Embed buildings and parks into the base plate with a micron-scale seam overlap so
     # corner-touching footprints fuse cleanly without 4-face pinch edges in STL.
     embed_mm = min(0.2, base_mm * 0.5)
-    z_bottom = base_mm - embed_mm
-
     solids: list[Manifold] = [base_plate]
 
-    parks_solid = _extrude_layer(
-        normalized.parks,
-        z_bottom=z_bottom,
-        height=park_height_mm + embed_mm,
-        clip_box=clip_box,
-        seam_overlap_mm=seam_overlap_mm,
-    )
+    parks_solid = site.slab(normalized.parks, low=-embed_mm, high=PARK_HEIGHT_MM, grow=1.5)
     if parks_solid is not None:
         solids.append(parks_solid)
 
-    for bldg in normalized.buildings:
+    feet = building_feet(normalized.buildings, ground)
+    for bldg, foot in zip(normalized.buildings, feet, strict=True):
+        # A raised building still has to reach the lowest ground below it.
+        low = foot if ground is None else ground.range_below(bldg.geometry)[0]
         solids.extend(
-            _building_solids(
+            building_solids(
                 bldg,
-                z_bottom=z_bottom,
-                base_mm=base_mm,
+                z_bottom=base_mm + low - embed_mm,
+                base_mm=base_mm + foot,
                 clip_box=clip_box,
                 seam_overlap_mm=seam_overlap_mm,
             )
@@ -318,7 +440,7 @@ def _build_mesh(
     if fused.is_empty():
         raise RuntimeError("Manifold boolean union produced an empty mesh.")
 
-    return to_trimesh(_to_plate_origin(fused, style))
+    return to_trimesh(_to_plate_origin(fused, style), min_edge_mm)
 
 
 def _build_layers(
@@ -327,70 +449,59 @@ def _build_layers(
     base_mm: float,
     style: PlateStyle,
     seam_overlap_mm: float,
+    min_edge_mm: float = MIN_EDGES_MM[0],
+    ground: Ground | None = None,
 ) -> dict[str, trimesh.Trimesh]:
-    base_plate = _build_plate(normalized, base_mm=base_mm, style=style)
+    base_plate, surface = _build_plate(normalized, base_mm=base_mm, style=style, ground=ground)
     clip_box = city_area(normalized.shape, normalized.width_mm)
+    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface)
 
-    water_depth_mm = min(0.6, base_mm * 0.4)
-    road_depth_mm = min(0.3, base_mm * 0.25)
-    park_height_mm = 0.3
     # Inlays shrink by the seam width so parts touching at one point separate instead of
     # sharing a non-manifold edge.
     solids: dict[str, Manifold] = {}
 
-    water_inlay = _extrude_layer(
-        normalized.water,
-        z_bottom=base_mm - water_depth_mm,
-        height=water_depth_mm,
-        clip_box=clip_box,
-        seam_overlap_mm=-seam_overlap_mm,
-    )
+    water_depth_mm = min(0.6, base_mm * 0.4)
+    water_inlay = site.water(normalized.water, depth=water_depth_mm, above=0.0, grow=-1.0)
     if water_inlay is not None:
-        base_plate = base_plate - water_inlay
+        if ground is None:
+            base_plate = base_plate - water_inlay
+        else:
+            base_plate = base_plate - site.water(
+                normalized.water, depth=water_depth_mm, above=None, grow=-1.0
+            )
         solids["water"] = water_inlay
 
-    road_inlay = _extrude_layer(
-        normalized.roads,
-        z_bottom=base_mm - road_depth_mm,
-        height=road_depth_mm,
-        clip_box=clip_box,
-        seam_overlap_mm=-seam_overlap_mm,
-    )
+    road_inlay = site.slab(normalized.roads, low=-min(0.3, base_mm * 0.25), high=0.0, grow=-1.0)
     if road_inlay is not None:
         base_plate = base_plate - road_inlay
         solids["roads"] = road_inlay
 
-    parks_solid = _extrude_layer(
-        normalized.parks,
-        z_bottom=base_mm,
-        height=park_height_mm,
-        clip_box=clip_box,
-        seam_overlap_mm=-seam_overlap_mm,
-    )
+    parks_solid = site.slab(normalized.parks, low=0.0, high=PARK_HEIGHT_MM, grow=-1.0)
     if parks_solid is not None:
         solids["parks"] = parks_solid
 
-    building_solids: list[Manifold] = []
-    for bldg in normalized.buildings:
-        building_solids.extend(
-            _building_solids(
+    blocks: list[Manifold] = []
+    feet = building_feet(normalized.buildings, ground)
+    for bldg, foot in zip(normalized.buildings, feet, strict=True):
+        below = 0.0 if ground is None else foot - ground.range_below(bldg.geometry)[0] + 0.2
+        blocks.extend(
+            building_solids(
                 bldg,
-                z_bottom=base_mm,
-                base_mm=base_mm,
+                z_bottom=base_mm + foot - below,
+                base_mm=base_mm + foot,
                 clip_box=clip_box,
                 seam_overlap_mm=seam_overlap_mm,
             )
         )
 
-    if not building_solids:
+    if not blocks:
         raise RuntimeError("No building solids produced for 3MF export.")
 
-    buildings_fused = (
-        building_solids[0]
-        if len(building_solids) == 1
-        else Manifold.batch_boolean(building_solids, OpType.Add)
-    )
+    buildings_fused = blocks[0] if len(blocks) == 1 else Manifold.batch_boolean(blocks, OpType.Add)
     solids["base"] = base_plate
-    solids["buildings"] = buildings_fused
+    solids["buildings"] = buildings_fused if surface is None else buildings_fused - surface
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))
-    return {name: to_trimesh(_to_plate_origin(solid, style)) for name, solid in solids.items()}
+    return {
+        name: to_trimesh(_to_plate_origin(solid, style), min_edge_mm)
+        for name, solid in solids.items()
+    }

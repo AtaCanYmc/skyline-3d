@@ -7,7 +7,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | Milestone | Result for the user | Status |
 | :--- | :--- | :--- |
 | [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | In progress |
-| [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Planned |
+| [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | Planned |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Planned |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Planned |
@@ -55,12 +55,12 @@ Fixes what is wrong or missing in the models of today.
 
 ## 2. Real Ground
 
-- [ ] **Terrain base (`--terrain`).** Replace the flat plate with a ground surface from Copernicus GLO-30, with `--terrain-scale` for flat cities. Buildings stand on the lowest ground under their footprint, and roads and parks follow the slope. *Done when* fuzzed cities stay watertight as `STL` and as layered `3MF`.
-- [ ] **Level water.** Sea, lakes and rivers stay flat, and the ground meets them at the shore.
-- [ ] **Terrain in `horizon` mode.** The silhouette includes the hill below the buildings.
-- [ ] **Contour style.** Optional stepped ground, as in a cardboard architectural model.
+- [x] **Terrain base (`--terrain`).** The ground comes from Copernicus GLO-30, with `--terrain-scale` for flat cities. Buildings stand on the lowest ground under their footprint, and roads and parks follow the slope.
+- [x] **Level water.** Sea, lakes and rivers stay flat, and the ground meets them at the shore.
+- [x] **Terrain in `horizon` mode.** The silhouette includes the hill below the buildings.
+- [x] **Contour style (`--terrain-style steps`).** Stepped ground, as in a cardboard architectural model.
 
-Known risk: GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. It needs smoothing before use. Some tiles are not public, and those areas must fall back to a flat base with a clear message.
+GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoothing lowers the measured relief of Galata from `81 m` to `73 m`. A finer open terrain model would be the next step where one exists.
 
 ## 3. Ready to Print
 

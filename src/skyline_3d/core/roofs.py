@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon
@@ -15,6 +15,8 @@ MIN_ROOF_MM = 0.2
 # The envelope reaches past the walls, so that it never shares a face with them.
 ENVELOPE_MARGIN_MM = 0.05
 _DOME_STEPS = 6
+_STAGGER_MM = 0.002
+_STAGGER_COUNT = 25
 _COMPASS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE")
 _COMPASS += ("S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
@@ -26,6 +28,15 @@ class Roof:
     shape: str
     height_mm: float
     points: tuple[tuple[float, float, float], ...]
+
+
+def stagger_roof(roof: Roof, index: int) -> Roof:
+    """Lower a roof by a few microns, so that crossing ridges never meet at the same height.
+
+    Ridges that touch in a single point leave a non-manifold edge there.
+    """
+    factor = 1.0 - (index % _STAGGER_COUNT) * _STAGGER_MM / roof.height_mm
+    return replace(roof, points=tuple((x, y, rise * factor) for x, y, rise in roof.points))
 
 
 def roof_shape(tags: dict[str, str]) -> str | None:

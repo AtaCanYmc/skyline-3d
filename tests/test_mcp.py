@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -79,3 +80,16 @@ def test_core_and_cli_do_not_need_the_mcp_package() -> None:
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert "skyline-3d[mcp]" in done.stdout
+
+
+def test_terrain_reports_its_relief_and_credit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slope = np.tile(np.arange(31.0) * 4.0, (31, 1))
+    monkeypatch.setattr("skyline_3d.core.pipeline.fetch_elevation", lambda *args, **kwargs: slope)
+    built = mcp_module.build_model(**PLACE, out=str(tmp_path / "hill.stl"), terrain=True)
+    assert built["terrain_relief_mm"] > 10.0
+    assert "Copernicus" in built["terrain_credit"]
+    flat = mcp_module.build_model(**PLACE, out=str(tmp_path / "flat.stl"))
+    assert flat["terrain_relief_mm"] == 0.0
+    assert flat["terrain_credit"] is None

@@ -21,6 +21,7 @@ from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import PlateStyle
 from skyline_3d.core.preview import render_preview_svg
+from skyline_3d.core.terrain import Ground, build_ground, fetch_elevation
 
 MODES = ("blocks", "horizon")
 
@@ -36,6 +37,7 @@ class BuildResult:
     report: MeshReport
     city: NormalizationResult
     map_timestamp: str | None = None
+    ground: Ground | None = None
 
     @property
     def default_height_percent(self) -> float:
@@ -71,6 +73,10 @@ def build_model(
     shape: str = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
+    terrain: bool = False,
+    terrain_scale: float = 1.0,
+    terrain_style: str = "smooth",
+    terrain_step_mm: float = 1.0,
     wall_mount: bool = False,
     mode: str = "blocks",
     bearing_deg: float = 0.0,
@@ -92,6 +98,8 @@ def build_model(
             "--layers, --shape, --frame, --label or --wall-mount."
         )
 
+    if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
+        raise ValueError("Terrain options have no effect on a flat base. Add --terrain.")
     if palette is not None and not (layers and file_type == "3mf"):
         raise ValueError("Colors need separate objects. Use --palette with --layers and .3mf.")
     colors = parse_palette(palette)
@@ -105,6 +113,9 @@ def build_model(
         fixture_path=input_osm,
         include_layers=layers,
     )
+    elevation = None
+    if terrain:
+        elevation = fetch_elevation(lat, lon, radius_m, cache_dir=cache_dir, use_cache=use_cache)
     # A local input file can contain context features even when layers are off.
     city = normalize_buildings(
         map_data.buildings,
@@ -124,20 +135,33 @@ def build_model(
         shape=shape,
         vary_default_height=vary_default_height,
         min_tower_mm=min_tower_mm,
+        uneven_ground=elevation is not None,
     )
+
+    ground = None
+    if elevation is not None:
+        ground = build_ground(
+            elevation,
+            radius_m=radius_m,
+            width_mm=width_mm,
+            vertical_scale=z_scale * terrain_scale,
+            style=terrain_style,
+            step_mm=terrain_step_mm,
+            water=city.water,
+        )
 
     if preview is not None:
         render_preview_svg(city, preview)
 
     if layers and file_type == "3mf":
-        meshes = build_blocks_layers(city, base_mm=base_mm, style=style)
+        meshes = build_blocks_layers(city, base_mm=base_mm, style=style, ground=ground)
         report = export_scene_3mf(meshes, out, colors=colors, allow_non_manifold=allow_non_manifold)
     else:
         if mode == "horizon":
             mesh = build_horizon_mesh(
-                city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm
+                city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm, ground=ground
             )
         else:
-            mesh = build_blocks_mesh(city, base_mm=base_mm, style=style)
+            mesh = build_blocks_mesh(city, base_mm=base_mm, style=style, ground=ground)
         report = export_mesh(mesh, out, allow_non_manifold=allow_non_manifold)
-    return BuildResult(report=report, city=city, map_timestamp=map_data.timestamp)
+    return BuildResult(report=report, city=city, map_timestamp=map_data.timestamp, ground=ground)

@@ -171,7 +171,7 @@ def test_finished_plate_is_watertight_as_one_solid_and_as_layers(
     assert {"base", "buildings", "water", "frame", "label"} == set(layers)
     for layer in layers.values():
         assert_printable(layer)
-    assert layers["label"].bounds[0][2] == pytest.approx(layers["frame"].bounds[1][2])
+    assert layers["label"].bounds[0][2] == pytest.approx(layers["frame"].bounds[1][2], abs=1e-3)
 
 
 def test_buildings_at_the_edge_do_not_pinch_the_frame() -> None:

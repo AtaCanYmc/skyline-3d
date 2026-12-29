@@ -12,6 +12,7 @@ except ImportError as exc:
     raise SystemExit("MCP support is not installed. Run: pip install 'skyline-3d[mcp]'") from exc
 
 from skyline_3d import __version__, core
+from skyline_3d.core.terrain import TERRAIN_CREDIT
 
 server = MCPServer("skyline-3d", version=__version__)
 
@@ -31,6 +32,9 @@ def build_model(
     frame_mm: float = 0.0,
     label: str | None = None,
     wall_mount: bool = False,
+    terrain: bool = False,
+    terrain_scale: float = 1.0,
+    terrain_style: Literal["smooth", "steps"] = "smooth",
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     mode: Literal["blocks", "horizon"] = "blocks",
@@ -42,9 +46,10 @@ def build_model(
     water, parks and roads. `palette` colors a layered 3MF: classic, night, terracotta, or
     pairs such as "water=#0F5C78". `label` is raised text on the frame and needs
     `frame_mm` (5 is a good value). `wall_mount` needs `base_mm` of 5 or more.
-    `vary_default_height` estimates heights
-    for untagged buildings. Mode "horizon" builds a skyline silhouette seen towards
-    `bearing_deg` and takes none of the plate options.
+    `vary_default_height` estimates heights for untagged buildings. `terrain` shapes the ground
+    from elevation data, and the returned `terrain_relief_mm` is 0 if the base stayed flat.
+    Mode "horizon" builds a skyline silhouette seen towards `bearing_deg` and takes none of the
+    plate options.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
@@ -66,6 +71,9 @@ def build_model(
             frame_mm=frame_mm,
             label=label,
             wall_mount=wall_mount,
+            terrain=terrain,
+            terrain_scale=terrain_scale,
+            terrain_style=terrain_style,
             vary_default_height=vary_default_height,
             min_tower_mm=min_tower_mm,
             mode=mode,
@@ -79,6 +87,8 @@ def build_model(
         "filtered_count": result.city.filtered_count,
         "default_height_percent": round(result.default_height_percent, 1),
         "map_data_timestamp": result.map_timestamp,
+        "terrain_relief_mm": 0.0 if result.ground is None else round(result.ground.relief_mm, 1),
+        "terrain_credit": None if result.ground is None else TERRAIN_CREDIT,
     }
 
 

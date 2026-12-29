@@ -130,17 +130,17 @@ pip install skyline-3d</code></pre></div></div>
         <div data-city="galata"><div class="code"><pre tabindex="0"><code id="report-galata">$ skyline-3d inspect galata.stl
 Path:       galata.stl
 Watertight: True
-Volume:     99952.32 mm^3
+Volume:     99942.82 mm^3
 Extents:    160.00 x 160.00 x 22.53 mm
-Triangles:  28420
-Vertices:   14208</code></pre></div></div>
+Triangles:  27054
+Vertices:   13525</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     78132.00 mm^3
+Volume:     78126.48 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  14412
-Vertices:   7208</code></pre></div></div>
+Triangles:  13460
+Vertices:   6732</code></pre></div></div>
       </div>
     </section>
 
@@ -165,7 +165,7 @@ Vertices:   7208</code></pre></div></div>
       </div>
       <ul>
         <li><h3>Açık deniz</h3><p>Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı denizde kalan kaide kuru kalır.</p></li>
-        <li><h3>Arazi</h3><p>Zemin düzdür. Yokuşlar ve tepeler modele girmez.</p></li>
+        <li><h3>Arazi</h3><p>Zemin varsayılan olarak düzdür. <code>--terrain</code> tepeleri <code>30 m</code> aralıklı yükseklik verisinden ekler, küçük eğimler yumuşar.</p></li>
         <li><h3>Köprüler</h3><p>Köprü yüzeyi zemin hizasındadır, altı doludur.</p></li>
         <li><h3>Geniş alanlar</h3><p>Model tek parçadır. Şehri karolara bölmek yol haritasında.</p></li>
       </ul>

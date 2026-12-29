@@ -14,6 +14,7 @@ from skyline_3d.core import EXPECTED_ERRORS, MeshReport, build_model, inspect_me
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.plate import SHAPES
+from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
 
 DEFAULT_FRAME_MM = 5.0
 OLD_DATA_DAYS = 90
@@ -87,6 +88,29 @@ def _build_parser() -> argparse.ArgumentParser:
         "--label",
         default=None,
         help="Raised text on the lower frame strip. Requires --frame.",
+    )
+    build_p.add_argument(
+        "--terrain",
+        action="store_true",
+        help="Shape the ground from Copernicus elevation data instead of a flat plate.",
+    )
+    build_p.add_argument(
+        "--terrain-scale",
+        type=float,
+        default=1.0,
+        help="Extra vertical exaggeration for the ground only (default: 1.0).",
+    )
+    build_p.add_argument(
+        "--terrain-style",
+        choices=TERRAIN_STYLES,
+        default="smooth",
+        help="Smooth slopes, or steps as in a layered cardboard model (default: smooth).",
+    )
+    build_p.add_argument(
+        "--terrain-step-mm",
+        type=float,
+        default=1.0,
+        help="Height of one step with --terrain-style steps (default: 1.0).",
     )
     build_p.add_argument(
         "--wall-mount",
@@ -223,6 +247,10 @@ def _cmd_build(args: argparse.Namespace) -> int:
         frame_mm=args.frame,
         label=args.label,
         wall_mount=args.wall_mount,
+        terrain=args.terrain,
+        terrain_scale=args.terrain_scale,
+        terrain_style=args.terrain_style,
+        terrain_step_mm=args.terrain_step_mm,
         mode=args.mode,
         bearing_deg=args.bearing,
         depth_mm=args.depth_mm,
@@ -242,6 +270,17 @@ def _cmd_build(args: argparse.Namespace) -> int:
     if age is not None:
         hint = "" if age <= OLD_DATA_DAYS else ". Use --no-cache for fresh data"
         print(f"Map data:   {result.map_timestamp} ({age} days old{hint})")
+    if result.ground is not None:
+        print(
+            f"Terrain:    {result.ground.relief_m:.0f} m relief, "
+            f"{result.ground.relief_mm:.1f} mm on the model"
+        )
+        print(f"Credit:     {TERRAIN_CREDIT}")
+    elif args.terrain:
+        print(
+            "Terrain:    none. The area is flat at this scale or has no published "
+            "elevation data, so the base is flat."
+        )
     if args.vary_default_height and result.city.missing_height_count:
         print(
             f"Note:       {result.city.missing_height_count} default heights were varied. "
