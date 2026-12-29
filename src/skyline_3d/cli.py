@@ -10,10 +10,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from skyline_3d import __version__
-from skyline_3d.export import MeshReport, export_mesh, inspect_mesh, validate_output_path
-from skyline_3d.mesh_blocks import build_blocks_mesh
+from skyline_3d.export import (
+    MeshReport,
+    export_mesh,
+    export_scene_3mf,
+    inspect_mesh,
+    render_preview_svg,
+    validate_output_path,
+)
+from skyline_3d.mesh_blocks import build_blocks_layers, build_blocks_mesh
 from skyline_3d.normalize import DEFAULT_HEIGHT_M, normalize_buildings
-from skyline_3d.osm import fetch_buildings
+from skyline_3d.osm import fetch_buildings, fetch_map_data
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -94,6 +101,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Read Overpass JSON from a local file instead of querying the network.",
     )
     build_p.add_argument(
+        "--layers",
+        action="store_true",
+        help="Include water, parks, and roads (relief/recess in STL; multi-object in 3MF).",
+    )
+    build_p.add_argument(
+        "--preview",
+        type=Path,
+        default=None,
+        help="Write a top-down 2D SVG verification preview to this path.",
+    )
+    build_p.add_argument(
         "--allow-non-manifold",
         action="store_true",
         help="Allow exporting even if watertight validation fails.",
@@ -144,28 +162,60 @@ def _cmd_build(args: argparse.Namespace) -> int:
         )
         return 2
 
-    validate_output_path(args.out)
+    file_type = validate_output_path(args.out)
 
-    raw_buildings = fetch_buildings(
-        args.lat,
-        args.lon,
-        args.radius,
-        cache_dir=args.cache_dir,
-        use_cache=not args.no_cache,
-        fixture_path=args.input_osm,
-    )
-    normalized = normalize_buildings(
-        raw_buildings,
-        lat=args.lat,
-        lon=args.lon,
-        radius_m=args.radius,
-        width_mm=args.width_mm,
-        min_wall_mm=args.min_wall_mm,
-        default_height_m=args.default_height_m,
-        z_scale=args.z_scale,
-    )
-    mesh = build_blocks_mesh(normalized, base_mm=args.base_mm)
-    report = export_mesh(mesh, args.out, allow_non_manifold=args.allow_non_manifold)
+    if args.layers:
+        map_data = fetch_map_data(
+            args.lat,
+            args.lon,
+            args.radius,
+            cache_dir=args.cache_dir,
+            use_cache=not args.no_cache,
+            fixture_path=args.input_osm,
+            include_layers=True,
+        )
+        normalized = normalize_buildings(
+            map_data.buildings,
+            lat=args.lat,
+            lon=args.lon,
+            radius_m=args.radius,
+            width_mm=args.width_mm,
+            min_wall_mm=args.min_wall_mm,
+            default_height_m=args.default_height_m,
+            z_scale=args.z_scale,
+            water_features=map_data.water,
+            park_features=map_data.parks,
+            road_features=map_data.roads,
+        )
+    else:
+        raw_buildings = fetch_buildings(
+            args.lat,
+            args.lon,
+            args.radius,
+            cache_dir=args.cache_dir,
+            use_cache=not args.no_cache,
+            fixture_path=args.input_osm,
+        )
+        normalized = normalize_buildings(
+            raw_buildings,
+            lat=args.lat,
+            lon=args.lon,
+            radius_m=args.radius,
+            width_mm=args.width_mm,
+            min_wall_mm=args.min_wall_mm,
+            default_height_m=args.default_height_m,
+            z_scale=args.z_scale,
+        )
+
+    if args.preview is not None:
+        render_preview_svg(normalized, args.preview)
+
+    if args.layers and file_type == "3mf":
+        layers = build_blocks_layers(normalized, base_mm=args.base_mm)
+        report = export_scene_3mf(layers, args.out, allow_non_manifold=args.allow_non_manifold)
+    else:
+        mesh = build_blocks_mesh(normalized, base_mm=args.base_mm)
+        report = export_mesh(mesh, args.out, allow_non_manifold=args.allow_non_manifold)
 
     missing_pct = (
         100.0 * normalized.missing_height_count / len(normalized.buildings)
