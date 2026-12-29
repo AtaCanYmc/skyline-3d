@@ -17,6 +17,7 @@ from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
 from skyline_3d.core.mesh_horizon import build_horizon_mesh
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, NormalizationResult, normalize_buildings
 from skyline_3d.core.osm import fetch_map_data
+from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import PlateStyle
 from skyline_3d.core.preview import render_preview_svg
 
@@ -54,6 +55,7 @@ def build_model(
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     layers: bool = False,
+    palette: str | None = None,
     shape: str = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
@@ -77,6 +79,10 @@ def build_model(
             "Horizon mode has no city plate, so it cannot be combined with "
             "--layers, --shape, --frame, --label or --wall-mount."
         )
+
+    if palette is not None and not (layers and file_type == "3mf"):
+        raise ValueError("Colors need separate objects. Use --palette with --layers and .3mf.")
+    colors = parse_palette(palette)
 
     map_data = fetch_map_data(
         lat,
@@ -111,7 +117,7 @@ def build_model(
 
     if layers and file_type == "3mf":
         meshes = build_blocks_layers(city, base_mm=base_mm, style=style)
-        report = export_scene_3mf(meshes, out, allow_non_manifold=allow_non_manifold)
+        report = export_scene_3mf(meshes, out, colors=colors, allow_non_manifold=allow_non_manifold)
     else:
         if mode == "horizon":
             mesh = build_horizon_mesh(

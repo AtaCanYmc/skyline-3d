@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import io
 import math
+import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import trimesh
+from lxml import etree
+
+from skyline_3d.core.palette import parse_palette
 
 SUPPORTED_EXTENSIONS = {".stl", ".3mf"}
+_MODEL_PATH = "3D/3dmodel.model"
 
 
 class MeshValidationError(RuntimeError):
@@ -131,13 +137,66 @@ def export_mesh(
     return report
 
 
+def _assemble_3mf(data: bytes, colors: dict[str, str]) -> bytes:
+    """Join the objects of a 3MF file into one colored object with a part per layer.
+
+    A single object keeps the layers aligned in every slicer. The color group follows the
+    materials extension. Slicers based on Bambu Studio and OrcaSlicer take the filament number
+    of each part from model_settings.config, where equal colors share a filament.
+    """
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as source:
+        files = {name: source.read(name) for name in source.namelist()}
+
+    root = etree.fromstring(files[_MODEL_PATH], etree.XMLParser(huge_tree=True))
+    core, materials = (f"{{{root.nsmap[prefix]}}}" for prefix in (None, "m"))
+    resources = root.find(f"{core}resources")
+    parts = resources.findall(f"{core}object")
+    palette = list(dict.fromkeys(colors[part.get("name")] for part in parts))
+    group_id = str(max(int(part.get("id")) for part in parts) + 1)
+    city_id = str(int(group_id) + 1)
+
+    group = etree.Element(f"{materials}colorgroup", id=group_id)
+    for color in palette:
+        etree.SubElement(group, f"{materials}color", color=color)
+    city = etree.SubElement(resources, f"{core}object", id=city_id, name="city", type="model")
+    components = etree.SubElement(city, f"{core}components")
+    config = etree.Element("config")
+    settings = etree.SubElement(config, "object", id=city_id)
+    etree.SubElement(settings, "metadata", key="name", value="city")
+    for part in parts:
+        slot = palette.index(colors[part.get("name")])
+        part.set("pid", group_id)
+        part.set("pindex", str(slot))
+        etree.SubElement(components, f"{core}component", objectid=part.get("id"))
+        entry = etree.SubElement(settings, "part", id=part.get("id"), subtype="normal_part")
+        etree.SubElement(entry, "metadata", key="name", value=part.get("name"))
+        etree.SubElement(entry, "metadata", key="extruder", value=str(slot + 1))
+    # Resources must be defined before the objects that refer to them.
+    resources.insert(0, group)
+    build = root.find(f"{core}build")
+    for item in list(build):
+        build.remove(item)
+    etree.SubElement(build, f"{core}item", objectid=city_id)
+
+    files[_MODEL_PATH] = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+    files["Metadata/model_settings.config"] = etree.tostring(
+        config, xml_declaration=True, encoding="UTF-8"
+    )
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, content in files.items():
+            target.writestr(name, content)
+    return out.getvalue()
+
+
 def export_scene_3mf(
     layers: dict[str, trimesh.Trimesh],
     out_path: Path,
     *,
+    colors: dict[str, str] | None = None,
     allow_non_manifold: bool = False,
 ) -> MeshReport:
-    """Validate and export named layer meshes as a multi-object 3MF scene."""
+    """Validate and export named layer meshes as one 3MF object with a colored part per layer."""
     file_type = validate_output_path(out_path)
     if file_type != "3mf":
         raise ValueError(f"Multi-object layer export requires .3mf output, got {out_path.suffix!r}")
@@ -154,7 +213,10 @@ def export_scene_3mf(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        scene.export(str(out_path), file_type="3mf")
+        data = scene.export(file_type="3mf")
+        out_path.write_bytes(_assemble_3mf(data, colors or parse_palette(None)))
+    except OSError:
+        raise
     except Exception as exc:
         raise RuntimeError(f"3MF export failed: {exc}") from exc
 

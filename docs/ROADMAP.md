@@ -6,7 +6,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 
 | Milestone | Result for the user | Status |
 | :--- | :--- | :--- |
-| [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | Next |
+| [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | In progress |
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Planned |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | Planned |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Planned |
@@ -38,7 +38,7 @@ Ground relief, sampled on a 7 x 7 grid with the Open-Meteo elevation API and sca
 
 Three conclusions follow:
 
-- **Corners come first.** Buildings cover 37% of the Galata base at `--radius 400`, but only 1% to 10% of its corners. The search area is a circle and the base is a square.
+- **Corners came first.** With a circular search area, buildings covered 37% of the Galata base at `--radius 400`, but only 1% to 10% of its corners. The square query raised the corners to between 11% and 45%.
 - **Terrain changes the model more than any other feature in hilly cities.** The Galata relief is larger than most of its buildings are tall.
 - **Building parts and roofs pay off where they are mapped.** They matter in Paris, Berlin and Manhattan, and do nothing for Galata.
 
@@ -46,7 +46,7 @@ Three conclusions follow:
 
 Fixes what is wrong or missing in the models of today.
 
-- [ ] **Full corners.** Query the square that the base covers instead of a circle. *Done when* corner coverage in Galata is close to the average of the base.
+- [x] **Full corners.** Query the square that the base covers instead of a circle.
 - [ ] **Building parts.** Read `building:part` with `min_height` and `building:min_level`, so towers get setbacks and podiums. *Done when* a building with parts is not also extruded as one block, and overhanging parts stay printable.
 - [ ] **Roof shapes.** Build `gabled`, `hipped`, `pyramidal`, `dome` and `skillion` roofs from `roof:shape` and `roof:height`. Unknown shapes stay flat. *Done when* each shape has a watertight test on an irregular footprint.
 - [ ] **Bridges and piers.** Draw piers and bridge decks above water instead of cutting roads off at the shore.
@@ -64,7 +64,8 @@ Known risk: GLO-30 is a `30 m` surface model, so roofs in dense areas lift the g
 
 ## 3. Ready to Print
 
-- [ ] **Colors in `3MF` (`--palette`).** Write layer colors into the file, with a few built-in palettes and custom values. Today no color is written. *Done when* Bambu Studio, OrcaSlicer and PrusaSlicer have been tried and the result is documented for each.
+- [x] **Colors in `3MF` (`--palette`).** Write layer colors and filament numbers into the file, with built-in palettes and custom values.
+- [ ] **Slicer compatibility.** Anycubic Slicer Next is tested. *Done when* Bambu Studio, OrcaSlicer and PrusaSlicer have been tried and the result is documented for each.
 - [ ] **Browser preview (`--preview model.html`).** One offline file with the 3D viewer from the project website. It can be sent to someone before printing.
 - [ ] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
 - [ ] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, material volume per layer and the height for a filament change.
@@ -75,7 +76,7 @@ Known risk: GLO-30 is a `30 m` surface model, so roofs in dense areas lift the g
 
 - [ ] **Place names (`--place "Galata Tower"`).** Look up the coordinate and print the match before building. The public Nominatim server has strict usage rules, so results are cached, requests are limited, and the endpoint can be changed.
 - [ ] **Routes (`--route run.gpx`).** Raise a run, ride or walk as its own object, on the ground or the roads. *Done when* a route that leaves the base is clipped without open edges.
-- [ ] **Highlighted buildings (`--highlight way/123`).** Put a home, school or landmark into its own `3MF` object, so it can have its own color.
+- [ ] **Highlighted buildings (`--highlight way/123`).** Put a home, school or landmark into its own `3MF` part, so it can have its own color.
 - [ ] **Rotation (`--rotate`).** Turn the city on the base, to align a street grid or a shoreline with the frame.
 - [ ] **Free outline (`--area district.geojson`).** Use a district or an island as the shape of the base.
 - [ ] **Richer labels.** A second line, a north arrow and a scale bar on the frame.

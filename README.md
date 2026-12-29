@@ -75,7 +75,7 @@ Vertices:   50
 | `3MF` with `--layers` | `STL` with `--layers` |
 | :---: | :---: |
 | ![Galata model with coloured layers](docs/assets/galata-3mf.png) | ![Galata model in a single colour](docs/assets/galata-stl.png) |
-| Base, water, roads, parks and buildings are separate objects. Each can have its own filament. | A single solid. Water and roads are recessed, parks are raised. |
+| Base, water, roads, parks and buildings are separate parts of one object. Each has a color and a filament number. | A single solid. Water and roads are recessed, parks are raised. |
 
 - Without `--layers` the model contains only the base and the buildings.
 - `--preview` writes a top-down `SVG`. Buildings with a tagged height are blue in it.
@@ -86,7 +86,7 @@ Vertices:   50
 | `--frame --label` | `--mode horizon` |
 | :---: | :---: |
 | ![Konak model with the bay, a dark frame and a raised label](docs/assets/konak-frame.png) | ![Skyline silhouette with Galata Tower in the middle](docs/assets/galata-horizon.png) |
-| The frame and the label are separate objects in a layered `3MF`. | The tallest outline of the city seen from one direction, on a foot. |
+| The frame and the label are separate parts in a layered `3MF`. | The tallest outline of the city seen from one direction, on a foot. |
 
 ```bash
 skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
@@ -96,7 +96,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
   --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
 ```
 
-The images also use `--vary-default-height`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
+The images also use `--vary-default-height` and are drawn with the colors of the website viewer. The file itself uses `--palette`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
 
 ## CLI Usage
 
@@ -107,7 +107,7 @@ The images also use `--vary-default-height`. For a wall piece, combine `--shape 
 | `--lat` | Center latitude, WGS84 degrees. | Required |
 | `--lon` | Center longitude, WGS84 degrees. | Required |
 | `--out` | Output path: `.stl` or `.3mf`. | Required |
-| `--radius` | Data radius in meters. | `500` |
+| `--radius` | Half the side length of the square area, in meters. | `500` |
 | `--width-mm` | Side length of the base in millimeters. | `160` |
 | `--base-mm` | Base thickness in millimeters. | `2.5` |
 | `--min-wall-mm` | Building sections thinner than this are dropped, in millimeters. | `0.8` |
@@ -116,6 +116,7 @@ The images also use `--vary-default-height`. For a wall piece, combine `--shape 
 | `--vary-default-height` | Varies default heights by up to 20% per building. Tagged heights are kept. | Off |
 | `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
 | `--layers` | Adds sea, water, park and road layers. | Off |
+| `--palette` | Colors of a layered `3MF`: `classic`, `night`, `terracotta`, or pairs such as `night,water=#0F5C78`. | `classic` |
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
@@ -204,13 +205,12 @@ Building height is read from these sources, in order:
 2. The `building:levels` tag, at `3.2 m` per level.
 3. The `--default-height-m` value.
 
-Every `build` prints the share of buildings that use the default height. It is `98.6%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. The share still counts them as default.
+Every `build` prints the share of buildings that use the default height. It is `98.7%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. The share still counts them as default.
 
 ## Limits
 
 - **Sea:** Sea needs a coastline that crosses the base. A base entirely in open water, or an incomplete coastline, stays dry.
 - **Terrain:** The ground is flat. Topography is not modelled.
-- **Corners:** Buildings come from a circular area, but the base is square. Corners can stay empty. `--shape circle` avoids this.
 - **Labels:** Latin letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
 

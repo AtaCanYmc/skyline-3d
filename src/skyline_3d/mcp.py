@@ -26,6 +26,7 @@ def build_model(
     base_mm: float = 2.5,
     z_scale: float = 1.0,
     layers: bool = False,
+    palette: str | None = None,
     shape: Literal["square", "circle", "octagon"] = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
@@ -38,8 +39,10 @@ def build_model(
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
     Writes a watertight .stl or .3mf file to `out`, which must not exist yet. `layers` adds
-    water, parks and roads. `label` is raised text on the frame and needs `frame_mm` (5 is a good
-    value). `wall_mount` needs `base_mm` of 5 or more. `vary_default_height` estimates heights
+    water, parks and roads. `palette` colors a layered 3MF: classic, night, terracotta, or
+    pairs such as "water=#0F5C78". `label` is raised text on the frame and needs
+    `frame_mm` (5 is a good value). `wall_mount` needs `base_mm` of 5 or more.
+    `vary_default_height` estimates heights
     for untagged buildings. Mode "horizon" builds a skyline silhouette seen towards
     `bearing_deg` and takes none of the plate options.
     Returns mesh metrics in millimeters and building counts.
@@ -58,6 +61,7 @@ def build_model(
             base_mm=base_mm,
             z_scale=z_scale,
             layers=layers,
+            palette=palette,
             shape=shape,
             frame_mm=frame_mm,
             label=label,
