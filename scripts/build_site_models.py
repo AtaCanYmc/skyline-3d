@@ -36,6 +36,7 @@ def build_place(name: str, lat: float, lon: float, radius_m: float) -> dict[str,
         water_features=data.water,
         park_features=data.parks,
         road_features=data.roads,
+        coastline_features=data.coastlines,
     )
     solid = build_blocks_mesh(city)
     meshes = build_blocks_layers(city)

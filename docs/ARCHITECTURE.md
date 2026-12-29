@@ -20,6 +20,9 @@ flowchart LR
     Fetch <-->|"JSON"| Cache[("~/.cache/skyline-3d")]
     Fetch -->|"WGS84 rings"| Norm["2. Normalization: normalize.py"]
     Norm -->|"Print mm polygons and heights"| Mesh["3. Geometry: mesh_blocks.py"]
+    Norm -->|"--mode horizon"| Horizon["3. Geometry: mesh_horizon.py"]
+    Horizon -->|"Solid model"| Export
+    Plate["plate.py: outline, frame, label, keyhole"] --> Mesh
     Norm -.->|"--preview"| Preview["preview.py: SVG"]
     Mesh -->|"Solid model"| Export["4. Validation and output: export.py"]
     Export --> Out(["STL / 3MF"])
@@ -29,7 +32,7 @@ flowchart LR
 
 ### 1. Data Collection (`osm.py`)
 
-- Fetches `way` and `relation` records tagged `building` from the Overpass API. With `--layers` it also requests water, parks and roads.
+- Fetches `way` and `relation` records tagged `building` from the Overpass API. With `--layers` it also requests water, parks, roads and coastlines.
 - Skips `way` records that belong to a building relation, so the same building is not produced twice.
 - Caches responses under a hash of the query text. When the query changes, the old entry is not used.
 - Responses with a `remark` are incomplete and are not cached.
@@ -47,11 +50,17 @@ All 2D work happens in this stage: UTM projection, scaling, clipping to the base
 
 A value that cannot be parsed or is not positive falls through to the next source.
 
+- `--vary-default-height` changes only the third source, by up to 20%. The offset combines the footprint area with a hash of the OSM id, so it repeats on every run. `height_source` stays `default`.
+- `--min-tower-mm` replaces the footprint of a tagged building of `15 m` or more with a circle when its longest side is below the limit. Long thin walls and untagged buildings are left to the thin section filter.
+- `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
+
 ### 3. Geometry (`mesh_blocks.py`)
 
 - Turns building polygons into solids with `manifold3d` and unions them with the base.
 - In `STL` output, water and roads are carved into the base and parks are raised.
 - When `3MF` and `--layers` are used together, `base`, `water`, `roads`, `parks` and `buildings` are produced as separate solids.
+- `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed.
+- `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting rectangles.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
 
 ### 4. Validation and Output (`export.py`)
@@ -63,10 +72,11 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 
 | Topic | Rule | Reason |
 | :--- | :--- | :--- |
-| Units and origin | After `normalize.py` everything is in print millimeters. The origin is the corner of the base. | The scale is applied in one place. |
+| Units and origin | After `normalize.py` everything is in print millimeters. The origin is the corner of the base, or of the frame when there is one. | The scale is applied in one place. |
 | Scale | `width_mm / (2 * radius_m)` | The base is always square. |
 | Overlaps | The taller building stays and is subtracted from the shorter one. Ties are broken by `osm_id`. | Output is the same on every run. |
 | Overlay grid | Shapely operations run on a 1 micron grid (`GRID_MM`). | `difference` can return wrong results for nearly identical edges. |
+| Plate edge | On circles and octagons the city is clipped `0.02 mm` inside the outline. The frame reaches `0.05 mm` into the base in single-solid output. | Equal distances would let walls and frame touch at single points. |
 | Embedding | Buildings are sunk up to `0.2 mm` into the base. Total height does not change. | The union has no coplanar faces. |
 | Vertex merging | Validation runs after coincident vertices are merged. | A mesh that looks closed in memory can open up when read from a file. |
 | Seam width | If a pinched edge remains, the build is retried with the next value in `SEAMS_MM`. | Parts that touch at a corner are separated. |
@@ -75,7 +85,3 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 ## Error Behavior
 
 `EXPECTED_ERRORS` in `core/pipeline.py` lists the failures that are shown to the user as a message. The CLI turns them into exit code `1`, and the MCP server into a `ToolError` response. Any exception outside this list is a bug and appears as a traceback.
-
-## Not Available Yet
-
-`--mode horizon` is a placeholder and exits with code `2`. The `mesh_horizon.py` module for this mode has not been written. The plan is in the [roadmap](ROADMAP.md).

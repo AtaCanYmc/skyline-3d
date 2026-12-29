@@ -22,10 +22,10 @@ Goal: City models that are readable through water, park and road context, multi-
 - [x] Top-down 2D `SVG` verification preview (`--preview`).
 - [x] `min_wall_mm` filter and cleanup of overlap leftovers.
 - [x] MCP server (`skyline-3d-mcp`): `build_model` and `inspect_model` tools.
-- [ ] `horizon` mode: a silhouette extruded from the maximum height envelope for a given `bearing` viewpoint.
+- [x] `horizon` mode: a silhouette extruded from the maximum height envelope for a given `--bearing`.
 - [x] Version and changelog automation with Release Please.
 - [x] Automated PyPI publishing with Trusted Publishing.
-- [ ] First PyPI release.
+- [x] First PyPI release: `0.1.1`.
 
 ## v0.3: Premium Print Quality and Architectural Model Features
 
@@ -35,12 +35,12 @@ Goal: Take raw data output to the level of an architectural model or wall piece 
 
 | Feature | Status | Cause (Observed Problem) | Intervention (Technical Solution) | Effect (Print and Perception) |
 | :--- | :--- | :--- | :--- | :--- |
-| Framed base with 45° chamfer (`--frame`) | [ ] | The sharp edges of a flat rectangular base are prone to lifting corners (warping) on the plate and look like a raw cut. | A `3–5 mm` raised outer frame is added around the base with `45°` chamfers on the top and bottom edges. In `3MF` output it is a separate `frame` object. | Structural stiffness increases, warping decreases, and the print looks like a framed architectural model. |
-| Bottom/front typography and coordinate label (`--label`) | [ ] | Once printed, the physical object does not show which area and coordinate the model belongs to. | A place name and coordinate text (e.g. `IZMIR · 38.455N 27.189E`) is extruded into the lower frame strip, engraved or embossed. | Geographic context becomes permanent for collectible and gift prints. |
-| Circular base and wall hanging slot (`--shape circle --wall-mount`) | [ ] | A square base only suits desktop display. Wall mounting needs adhesive or external hardware. | The clip mask and base geometry can be circular or octagonal. A recessed keyhole slot is cut into the back of the base. | The model can hang on a single nail or screw, and the medallion form creates a visual focus. |
-| Coastline processing (`natural=coastline`) | [ ] | The current water layer only fetches closed `natural=water` and `riverbank` polygons. Open sea and bay shores look like empty ground. | Open OSM `natural=coastline` lines are closed against the base bounding box by the direction rule (land on the left, sea on the right) and turned into a sea polygon. | In coastal cities such as Izmir and Istanbul, the bay and shoreline gain physical depth. |
-| Controlled height variation (`--vary-default-height`) | [ ] | In regions with sparse OSM level data, such as Turkey (`default height > 90%`), all buildings look uniform on the same `9 m` plane. | Only buildings without real `height` and `building:levels` tags get a height variation in a narrow band (`±20%`), based on footprint area and a deterministic hash. Real tags are not touched. | Light breaks into shadows and the texture gains depth. The `inspect` report states the data honestly. |
-| Slim tower reinforcement (`--min-tower-mm`) | [ ] | Narrow but tall structures such as clock towers or minarets can be dropped by the `min_wall_mm` filter or break in print. | Narrow structures above a certain height threshold are widened to the minimum printable diameter instead of being removed. | Landmarks in the city silhouette are kept and the risk of breakage after printing decreases. |
+| Framed base with 45° chamfer (`--frame`) | [x] | The sharp edges of a flat rectangular base are prone to lifting corners (warping) on the plate and look like a raw cut. | A `3–5 mm` raised outer frame is added around the base with `45°` chamfers on the top and bottom edges. In `3MF` output it is a separate `frame` object. | Structural stiffness increases, warping decreases, and the print looks like a framed architectural model. |
+| Bottom/front typography and coordinate label (`--label`) | [x] | Once printed, the physical object does not show which area and coordinate the model belongs to. | A place name and coordinate text (e.g. `IZMIR · 38.455N 27.189E`) is raised on the lower frame strip with a built-in stroke font. | Geographic context becomes permanent for collectible and gift prints. |
+| Circular base and wall hanging slot (`--shape circle --wall-mount`) | [x] | A square base only suits desktop display. Wall mounting needs adhesive or external hardware. | The clip mask and base geometry can be circular or octagonal. A recessed keyhole slot is cut into the back of the base. | The model can hang on a single nail or screw, and the medallion form creates a visual focus. |
+| Coastline processing (`natural=coastline`) | [x] | The current water layer only fetches closed `natural=water` and `riverbank` polygons. Open sea and bay shores look like empty ground. | Open OSM `natural=coastline` lines are closed against the base bounding box by the direction rule (land on the left, sea on the right) and turned into a sea polygon. | In coastal cities such as Izmir and Istanbul, the bay and shoreline gain physical depth. |
+| Controlled height variation (`--vary-default-height`) | [x] | In regions with sparse OSM level data, such as Turkey (`default height > 90%`), all buildings look uniform on the same `9 m` plane. | Only buildings without real `height` and `building:levels` tags get a height variation in a narrow band (`±20%`), based on footprint area and a deterministic hash. Real tags are not touched. | Light breaks into shadows and the texture gains depth. The `build` output still counts these buildings as default height. |
+| Slim tower reinforcement (`--min-tower-mm`) | [x] | Narrow but tall structures such as clock towers or minarets can be dropped by the `min_wall_mm` filter or break in print. | Narrow structures above a certain height threshold are widened to the minimum printable diameter instead of being removed. | Landmarks in the city silhouette are kept and the risk of breakage after printing decreases. |
 
 ### Slicer and Filament Finish Profiles (`docs/PRINTING.md` Extension)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from shapely.geometry import MultiPolygon, Polygon
 
 from skyline_3d.core.normalize import NormalizationResult
+from skyline_3d.core.plate import plate_outline
 
 
 def _svg_polygons(
@@ -42,7 +43,7 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     """Render a top-down 2D SVG verification preview of buildings and context layers."""
     w = normalized.width_mm
     h = normalized.depth_mm
-    parts: list[str] = [f'<rect width="{w:.2f}" height="{h:.2f}" fill="#f8fafc"/>']
+    parts = _svg_polygons(plate_outline(normalized.shape, w), height_mm=h, fill="#f8fafc")
 
     parts.extend(_svg_polygons(normalized.water, height_mm=h, fill="#60a5fa", opacity=0.8))
     parts.extend(_svg_polygons(normalized.parks, height_mm=h, fill="#86efac", opacity=0.85))

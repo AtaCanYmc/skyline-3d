@@ -81,6 +81,23 @@ Vertices:   50
 - `--preview` kuşbakışı bir `SVG` yazar. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
 - Açık kenarı olan veya hacmi pozitif olmayan bir model varsayılan olarak yazılmaz.
 
+### Çerçeve, Yazı ve Ufuk Çizgisi
+
+| `--frame --label` | `--mode horizon` |
+| :---: | :---: |
+| ![Körfez, koyu çerçeve ve kabartma yazılı Konak modeli](docs/assets/konak-frame.png) | ![Ortasında Galata Kulesi olan ufuk çizgisi silüeti](docs/assets/galata-horizon.png) |
+| Çerçeve ve yazı, katmanlı `3MF` içinde ayrı nesnelerdir. | Şehrin tek yönden görünen en yüksek hattı, bir ayak üzerinde durur. |
+
+```bash
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
+  --frame --label "Izmir 38.419N 27.129E" --out konak.3mf
+
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
+  --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
+```
+
+Görsellerde ayrıca `--vary-default-height` kullanıldı. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
+
 ## CLI Kullanımı
 
 ### `skyline-3d build`
@@ -96,15 +113,25 @@ Vertices:   50
 | `--min-wall-mm` | Bundan ince bina kesitleri elenir, milimetre. | `0.8` |
 | `--z-scale` | Dikey ölçek çarpanı. | `1.0` |
 | `--default-height-m` | Yükseklik etiketi olmayan binalara verilen yükseklik, metre. | `9.0` |
-| `--layers` | Su, park ve yol katmanlarını ekler. | Kapalı |
+| `--vary-default-height` | Varsayılan yükseklikleri bina başına en çok %20 değiştirir. Etiketli yükseklikler korunur. | Kapalı |
+| `--min-tower-mm` | Etiketi `15 m` veya üzeri olan ve bundan dar kalan kuleleri genişletir, milimetre. `0` kapalıdır. | `0` |
+| `--layers` | Deniz, su, park ve yol katmanlarını ekler. | Kapalı |
+| `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
+| `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
+| `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
+| `--wall-mount` | Arkaya askı deliği açar. `--base-mm 5` veya üzeri gerektirir. | Kapalı |
 | `--preview` | Kuşbakışı `SVG` önizlemesinin yazılacağı yol. | Yok |
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
 | `--cache-dir` | Overpass önbellek dizini. | `~/.cache/skyline-3d` |
 | `--no-cache` | Önbelleği atlar ve güncel veri ister. | Kapalı |
 | `--allow-non-manifold` | Doğrulamadan geçmeyen modeli de yazar. | Kapalı |
-| `--mode` | Geometri modu. Şu an yalnızca `blocks` çalışır. | `blocks` |
+| `--mode` | Şehir kaidesi için `blocks`, ufuk çizgisi silüeti için `horizon`. | `blocks` |
+| `--bearing` | `horizon` bakış yönü, kuzeyden saat yönünde derece. | `0` |
+| `--depth-mm` | `horizon` silüetinin kalınlığı, milimetre. | `6` |
 
-Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür.
+Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
+
+`horizon`; `--layers`, `--shape`, `--frame`, `--label` ve `--wall-mount` ile birlikte kullanılamaz.
 
 ### `skyline-3d inspect`
 
@@ -166,7 +193,7 @@ MCP istemcisine eklenecek yapılandırma:
 flowchart LR
     A["OpenStreetMap"] --> B["osm.py<br/>veri ve önbellek"]
     B --> C["normalize.py<br/>2D temizlik, ölçek, yükseklik"]
-    C --> D["mesh_blocks.py<br/>katı model"]
+    C --> D["mesh_blocks.py / mesh_horizon.py<br/>katı model"]
     D --> E["export.py<br/>doğrulama"]
     E --> F["STL / 3MF"]
 ```
@@ -177,14 +204,14 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 2. `building:levels` etiketi, kat başına `3.2 m`.
 3. `--default-height-m` değeri.
 
-`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.6` olduğu için binaların çoğu aynı yüksekliktedir.
+`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.6` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Oran bu binaları yine varsayılan sayar.
 
 ## Sınırlar
 
-- **Deniz:** Kıyı çizgisi (`natural=coastline`) işlenmez. Açık deniz düz kaide olarak kalır.
+- **Deniz:** Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı açık denizde kalan kaide veya eksik kıyı çizgisi kuru kalır.
 - **Arazi:** Zemin düzdür, topografya modele girmez.
-- **Köşeler:** Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir.
-- **`horizon` modu:** Planlandı, henüz uygulanmadı. `--mode horizon` `2` koduyla çıkar.
+- **Köşeler:** Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir. `--shape circle` bunu önler.
+- **Yazı:** Latin harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
 
 ## Geliştirme

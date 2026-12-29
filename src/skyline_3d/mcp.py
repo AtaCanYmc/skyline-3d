@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -26,11 +26,23 @@ def build_model(
     base_mm: float = 2.5,
     z_scale: float = 1.0,
     layers: bool = False,
+    shape: Literal["square", "circle", "octagon"] = "square",
+    frame_mm: float = 0.0,
+    label: str | None = None,
+    wall_mount: bool = False,
+    vary_default_height: bool = False,
+    min_tower_mm: float = 0.0,
+    mode: Literal["blocks", "horizon"] = "blocks",
+    bearing_deg: float = 0.0,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
     Writes a watertight .stl or .3mf file to `out`, which must not exist yet. `layers` adds
-    water, parks and roads. Returns mesh metrics in millimeters and building counts.
+    water, parks and roads. `label` is raised text on the frame and needs `frame_mm` (5 is a good
+    value). `wall_mount` needs `base_mm` of 5 or more. `vary_default_height` estimates heights
+    for untagged buildings. Mode "horizon" builds a skyline silhouette seen towards
+    `bearing_deg` and takes none of the plate options.
+    Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
     # The path is chosen by a model, so never let it replace a user's file.
@@ -46,6 +58,14 @@ def build_model(
             base_mm=base_mm,
             z_scale=z_scale,
             layers=layers,
+            shape=shape,
+            frame_mm=frame_mm,
+            label=label,
+            wall_mount=wall_mount,
+            vary_default_height=vary_default_height,
+            min_tower_mm=min_tower_mm,
+            mode=mode,
+            bearing_deg=bearing_deg,
         )
     except core.EXPECTED_ERRORS as exc:
         raise ToolError(str(exc)) from exc

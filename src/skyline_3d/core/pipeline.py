@@ -14,9 +14,13 @@ from skyline_3d.core.export import (
     validate_output_path,
 )
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
+from skyline_3d.core.mesh_horizon import build_horizon_mesh
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, NormalizationResult, normalize_buildings
 from skyline_3d.core.osm import fetch_map_data
+from skyline_3d.core.plate import PlateStyle
 from skyline_3d.core.preview import render_preview_svg
+
+MODES = ("blocks", "horizon")
 
 # Failures an interface should report as a message rather than a traceback. The project's own
 # exceptions derive from RuntimeError or ValueError.
@@ -47,7 +51,16 @@ def build_model(
     min_wall_mm: float = 0.8,
     z_scale: float = 1.0,
     default_height_m: float = DEFAULT_HEIGHT_M,
+    vary_default_height: bool = False,
+    min_tower_mm: float = 0.0,
     layers: bool = False,
+    shape: str = "square",
+    frame_mm: float = 0.0,
+    label: str | None = None,
+    wall_mount: bool = False,
+    mode: str = "blocks",
+    bearing_deg: float = 0.0,
+    depth_mm: float = 6.0,
     preview: Path | None = None,
     input_osm: Path | None = None,
     cache_dir: Path | None = None,
@@ -56,6 +69,14 @@ def build_model(
 ) -> BuildResult:
     """Fetch OSM data around a point and export a printable STL or 3MF model."""
     file_type = validate_output_path(out)
+    if mode not in MODES:
+        raise ValueError(f"Invalid mode {mode!r}: expected one of {', '.join(MODES)}.")
+    style = PlateStyle(frame_mm=frame_mm, label=label, wall_mount=wall_mount)
+    if mode == "horizon" and (layers or shape != "square" or style != PlateStyle()):
+        raise ValueError(
+            "Horizon mode has no city plate, so it cannot be combined with "
+            "--layers, --shape, --frame, --label or --wall-mount."
+        )
 
     map_data = fetch_map_data(
         lat,
@@ -79,17 +100,24 @@ def build_model(
         water_features=map_data.water if layers else None,
         park_features=map_data.parks if layers else None,
         road_features=map_data.roads if layers else None,
+        coastline_features=map_data.coastlines if layers else None,
+        shape=shape,
+        vary_default_height=vary_default_height,
+        min_tower_mm=min_tower_mm,
     )
 
     if preview is not None:
         render_preview_svg(city, preview)
 
     if layers and file_type == "3mf":
-        report = export_scene_3mf(
-            build_blocks_layers(city, base_mm=base_mm), out, allow_non_manifold=allow_non_manifold
-        )
+        meshes = build_blocks_layers(city, base_mm=base_mm, style=style)
+        report = export_scene_3mf(meshes, out, allow_non_manifold=allow_non_manifold)
     else:
-        report = export_mesh(
-            build_blocks_mesh(city, base_mm=base_mm), out, allow_non_manifold=allow_non_manifold
-        )
+        if mode == "horizon":
+            mesh = build_horizon_mesh(
+                city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm
+            )
+        else:
+            mesh = build_blocks_mesh(city, base_mm=base_mm, style=style)
+        report = export_mesh(mesh, out, allow_non_manifold=allow_non_manifold)
     return BuildResult(report=report, city=city)

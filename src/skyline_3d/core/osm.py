@@ -11,15 +11,17 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from skyline_3d import __version__
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "skyline-3d"
-USER_AGENT = "skyline-3d/0.1.0 (+https://github.com/AtaCanYmc/skyline-3d)"
+USER_AGENT = f"skyline-3d/{__version__} (+https://github.com/AtaCanYmc/skyline-3d)"
 
 
 class OverpassError(RuntimeError):
@@ -55,6 +57,7 @@ class RawMapData:
     water: list[RawFeature]
     parks: list[RawFeature]
     roads: list[RawFeature]
+    coastlines: list[RawFeature] = field(default_factory=list)
 
 
 def validate_coordinates(lat: float, lon: float, radius_m: float) -> None:
@@ -86,8 +89,12 @@ def build_overpass_query(
         f'  relation["building"]{around};',
     ]
     if include_layers:
+        # The plate is square, so its corners reach past the search circle. A coastline that
+        # only crosses a corner still decides whether that corner is sea.
+        coast_radius = round(radius_m * 1.5, 2)
         lines.extend(
             [
+                f'  way["natural"="coastline"](around:{coast_radius},{lat:.6f},{lon:.6f});',
                 f'  way["natural"="water"]{around};',
                 f'  relation["natural"="water"]{around};',
                 f'  way["waterway"="riverbank"]{around};',
@@ -412,6 +419,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
     water: list[RawFeature] = []
     parks: list[RawFeature] = []
     roads: list[RawFeature] = []
+    coastlines: list[RawFeature] = []
     layer_buckets = {"water": water, "parks": parks, "roads": roads}
 
     for elem in elements:
@@ -420,6 +428,20 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
         elem_type = elem.get("type")
         tags = elem.get("tags") or {}
         str_tags = {str(k): str(v) for k, v in tags.items()}
+
+        # A coastline can carry other tags as well, for example on a park that is an island.
+        if elem_type == "way" and tags.get("natural") == "coastline":
+            coords = _way_coords(elem, nodes_by_id)
+            if len(coords) >= 2:
+                coastlines.append(
+                    RawFeature(
+                        osm_id=f"way/{elem['id']}",
+                        layer="coastline",
+                        outer_rings=[coords],
+                        inner_rings=[],
+                        tags=str_tags,
+                    )
+                )
 
         if _is_building_tags(tags):
             if elem_type == "way":
@@ -501,7 +523,9 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                     )
                 )
 
-    return RawMapData(buildings=buildings, water=water, parks=parks, roads=roads)
+    return RawMapData(
+        buildings=buildings, water=water, parks=parks, roads=roads, coastlines=coastlines
+    )
 
 
 def parse_overpass_json(payload: dict[str, Any]) -> list[RawBuilding]:

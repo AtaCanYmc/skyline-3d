@@ -81,6 +81,23 @@ Vertices:   50
 - `--preview` writes a top-down `SVG`. Buildings with a tagged height are blue in it.
 - By default, a model with open edges or without a positive volume is not written.
 
+### Frame, Label and Skyline
+
+| `--frame --label` | `--mode horizon` |
+| :---: | :---: |
+| ![Konak model with the bay, a dark frame and a raised label](docs/assets/konak-frame.png) | ![Skyline silhouette with Galata Tower in the middle](docs/assets/galata-horizon.png) |
+| The frame and the label are separate objects in a layered `3MF`. | The tallest outline of the city seen from one direction, on a foot. |
+
+```bash
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
+  --frame --label "Izmir 38.419N 27.129E" --out konak.3mf
+
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
+  --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
+```
+
+The images also use `--vary-default-height`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
+
 ## CLI Usage
 
 ### `skyline-3d build`
@@ -96,15 +113,25 @@ Vertices:   50
 | `--min-wall-mm` | Building sections thinner than this are dropped, in millimeters. | `0.8` |
 | `--z-scale` | Vertical scale multiplier. | `1.0` |
 | `--default-height-m` | Height for buildings without a height tag, in meters. | `9.0` |
-| `--layers` | Adds water, park and road layers. | Off |
+| `--vary-default-height` | Varies default heights by up to 20% per building. Tagged heights are kept. | Off |
+| `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
+| `--layers` | Adds sea, water, park and road layers. | Off |
+| `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
+| `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
+| `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
+| `--wall-mount` | Cuts a keyhole into the back. Requires `--base-mm 5` or more. | Off |
 | `--preview` | Path for a top-down `SVG` preview. | None |
 | `--input-osm` | Reads a local Overpass JSON file instead of the network. | None |
 | `--cache-dir` | Overpass cache directory. | `~/.cache/skyline-3d` |
 | `--no-cache` | Skips the cache and requests fresh data. | Off |
 | `--allow-non-manifold` | Also writes a model that fails validation. | Off |
-| `--mode` | Geometry mode. Only `blocks` works today. | `blocks` |
+| `--mode` | `blocks` for a city plate, `horizon` for a skyline silhouette. | `blocks` |
+| `--bearing` | Viewing direction of `horizon`, in degrees clockwise from north. | `0` |
+| `--depth-mm` | Thickness of the `horizon` silhouette in millimeters. | `6` |
 
-The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller.
+The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
+
+`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label` or `--wall-mount`.
 
 ### `skyline-3d inspect`
 
@@ -166,7 +193,7 @@ Add this to your MCP client configuration:
 flowchart LR
     A["OpenStreetMap"] --> B["osm.py<br/>data and cache"]
     B --> C["normalize.py<br/>2D cleanup, scale, heights"]
-    C --> D["mesh_blocks.py<br/>solid model"]
+    C --> D["mesh_blocks.py / mesh_horizon.py<br/>solid model"]
     D --> E["export.py<br/>validation"]
     E --> F["STL / 3MF"]
 ```
@@ -177,14 +204,14 @@ Building height is read from these sources, in order:
 2. The `building:levels` tag, at `3.2 m` per level.
 3. The `--default-height-m` value.
 
-Every `build` prints the share of buildings that use the default height. It is `98.6%` in the Galata example, which is why most of its buildings are equally tall.
+Every `build` prints the share of buildings that use the default height. It is `98.6%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. The share still counts them as default.
 
 ## Limits
 
-- **Sea:** Coastlines (`natural=coastline`) are not processed. Open sea stays a flat base.
+- **Sea:** Sea needs a coastline that crosses the base. A base entirely in open water, or an incomplete coastline, stays dry.
 - **Terrain:** The ground is flat. Topography is not modelled.
-- **Corners:** Buildings come from a circular area, but the base is square. Corners can stay empty.
-- **`horizon` mode:** Planned, not implemented. `--mode horizon` exits with code `2`.
+- **Corners:** Buildings come from a circular area, but the base is square. Corners can stay empty. `--shape circle` avoids this.
+- **Labels:** Latin letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
 
 ## Development
