@@ -41,7 +41,7 @@ Details that span modules:
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
 - **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.
 - **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m). Unparseable or non-positive values fall through to the next source.
-- **Cache key**: covers only lat, lon and radius. Changing the Overpass query does not invalidate entries in `~/.cache/skyline-3d`; use `--no-cache` when testing query changes.
+- **Cache key**: a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. Entries never expire; use `--no-cache` to force fresh data.
 - **Exit codes**: `main()` turns `RuntimeError`, `ValueError` (including the project exceptions derived from them) and `FileNotFoundError` into exit code 1 with a one-line error. Other exceptions surface as tracebacks.
 
 `--mode horizon` is a stub that exits with code 2. The `mesh_horizon.py` described in `docs/ARCHITECTURE.md` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).

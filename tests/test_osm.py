@@ -59,3 +59,21 @@ def test_cache_hit_and_miss_without_live_network(
     third = osm.fetch_buildings(38.4237, 27.1428, 250.0, cache_dir=tmp_path, use_cache=False)
     assert len(calls) == 2
     assert len(third) == 5
+
+
+def test_changed_query_misses_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def fake_post(query: str, endpoint: str, timeout: float) -> dict[str, object]:
+        calls.append(query)
+        return {"elements": []}
+
+    monkeypatch.setattr(osm, "_post_overpass", fake_post)
+    osm.fetch_buildings(38.4237, 27.1428, 250.0, cache_dir=tmp_path)
+
+    original = osm.build_overpass_query
+    monkeypatch.setattr(
+        osm, "build_overpass_query", lambda *args: original(*args) + "// changed query\n"
+    )
+    osm.fetch_buildings(38.4237, 27.1428, 250.0, cache_dir=tmp_path)
+    assert len(calls) == 2

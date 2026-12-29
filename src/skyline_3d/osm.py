@@ -60,10 +60,9 @@ def build_overpass_query(lat: float, lon: float, radius_m: float, timeout_s: int
     )
 
 
-def cache_key(lat: float, lon: float, radius_m: float) -> str:
-    """Return a deterministic cache key for a coordinate and radius."""
-    canonical = f"{lat:.6f}:{lon:.6f}:{radius_m:.2f}"
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+def cache_key(query: str) -> str:
+    """Return a deterministic cache key for an Overpass query."""
+    return hashlib.sha256(query.encode("utf-8")).hexdigest()[:24]
 
 
 def _read_cache(cache_file: Path) -> dict[str, Any] | None:
@@ -153,8 +152,9 @@ def fetch_overpass_payload(
             raise OverpassError(f"Fixture {fixture_path} missing 'elements' array.")
         return payload
 
+    query = build_overpass_query(lat, lon, radius_m)
     resolved_cache_dir = cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR
-    cache_file = resolved_cache_dir / f"{cache_key(lat, lon, radius_m)}.json"
+    cache_file = resolved_cache_dir / f"{cache_key(query)}.json"
 
     if use_cache:
         cached = _read_cache(cache_file)
@@ -162,7 +162,6 @@ def fetch_overpass_payload(
             logger.debug("Cache hit: %s", cache_file)
             return cached
 
-    query = build_overpass_query(lat, lon, radius_m)
     payload = _post_overpass(query, endpoint=endpoint, timeout=timeout)
 
     if use_cache:
