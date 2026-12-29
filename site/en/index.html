@@ -78,8 +78,8 @@
 
     <section class="section split">
       <div class="intro">
-        <h2>One colour or separate objects</h2>
-        <p>The <code>--layers</code> flag adds water, parks and roads. An STL is a single part: water and roads are recessed, parks are raised. A 3MF keeps every layer as its own object, so you can assign a filament to each in your slicer.</p>
+        <h2>One colour or separate parts</h2>
+        <p>The <code>--layers</code> flag adds water, parks and roads. An STL is a single part: water and roads are recessed, parks are raised. A 3MF keeps every layer as its own part, with a colour and a filament number from <code>--palette</code>.</p>
         <p>Use the STL and 3MF buttons above to see the difference.</p>
       </div>
       <ul class="filaments">
@@ -95,7 +95,7 @@
       <div class="intro">
         <h2>Where heights come from</h2>
         <p>Each building height is read from OpenStreetMap tags. A source is used only when the one before it is missing.</p>
-        <p class="note">Tags are sparse in Turkey. In the Galata model here 98.6% of buildings use the default height, and in Konak 96.2%. The command prints this share for every build.</p>
+        <p class="note">Tags are sparse in Turkey. In the Galata model here 98.7% of buildings use the default height, and in Konak 96.2%. The command prints this share for every build.</p>
       </div>
       <ol class="sources">
         <li><div><h3><code>height</code></h3><p>The tagged value is used directly. Metres and feet are read.</p></div></li>
@@ -130,17 +130,17 @@ pip install skyline-3d</code></pre></div></div>
         <div data-city="galata"><div class="code"><pre tabindex="0"><code id="report-galata">$ skyline-3d inspect galata.stl
 Path:       galata.stl
 Watertight: True
-Volume:     94743.46 mm^3
+Volume:     100007.08 mm^3
 Extents:    160.00 x 160.00 x 22.53 mm
-Triangles:  25348
-Vertices:   12672</code></pre></div></div>
+Triangles:  28388
+Vertices:   14192</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     76473.64 mm^3
+Volume:     78348.16 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  11866
-Vertices:   5935</code></pre></div></div>
+Triangles:  14092
+Vertices:   7048</code></pre></div></div>
       </div>
     </section>
 
@@ -166,7 +166,7 @@ Vertices:   5935</code></pre></div></div>
       <ul>
         <li><h3>Open water</h3><p>Sea needs a coastline that crosses the base. A base entirely at sea stays dry.</p></li>
         <li><h3>Terrain</h3><p>The ground is flat. Slopes and hills are not modelled.</p></li>
-        <li><h3>Corners</h3><p>Buildings come from a circular area, but the base is square. Corners can stay empty. <code>--shape circle</code> avoids this.</p></li>
+        <li><h3>Roofs</h3><p>Every roof is flat. Roof shapes and stepped towers are on the roadmap.</p></li>
         <li><h3>Large areas</h3><p>A model is one piece. Splitting a city into tiles is on the roadmap.</p></li>
       </ul>
     </section>

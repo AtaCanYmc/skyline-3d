@@ -33,6 +33,7 @@ flowchart LR
 ### 1. Data Collection (`osm.py`)
 
 - Fetches `way` and `relation` records tagged `building` from the Overpass API. With `--layers` it also requests water, parks, roads and coastlines.
+- Requests the bounding box of the square base from `projection.py`, so the corners are filled as well.
 - Skips `way` records that belong to a building relation, so the same building is not produced twice.
 - Caches responses under a hash of the query text. When the query changes, the old entry is not used.
 - Responses with a `remark` are incomplete and are not cached.
@@ -66,6 +67,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 ### 4. Validation and Output (`export.py`)
 
 - Checks that the model is watertight and has a positive volume, then writes it to disk.
+- A layered `3MF` holds one object with a part per layer. Colors use the color group of the materials extension. `Metadata/model_settings.config` gives slicers based on Bambu Studio and OrcaSlicer the filament number of each part. `palette.py` holds the colors, and equal colors share a filament.
 - The `inspect` command runs the same validation on an existing file.
 
 ## Cross-Module Rules

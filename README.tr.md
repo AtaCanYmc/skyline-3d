@@ -75,7 +75,7 @@ Vertices:   50
 | `3MF` ve `--layers` | `STL` ve `--layers` |
 | :---: | :---: |
 | ![Galata modelinin renkli katmanlı hali](docs/assets/galata-3mf.png) | ![Galata modelinin tek renkli hali](docs/assets/galata-stl.png) |
-| Kaide, su, yol, park ve bina ayrı nesnelerdir. Her birine ayrı filament atanabilir. | Tek parça katı model. Su ve yollar oyuk, parklar kabartmadır. |
+| Kaide, su, yol, park ve bina tek nesnenin ayrı parçalarıdır. Her birinin rengi ve filament numarası vardır. | Tek parça katı model. Su ve yollar oyuk, parklar kabartmadır. |
 
 - `--layers` verilmezse model yalnızca kaide ve binalardan oluşur.
 - `--preview` kuşbakışı bir `SVG` yazar. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
@@ -86,7 +86,7 @@ Vertices:   50
 | `--frame --label` | `--mode horizon` |
 | :---: | :---: |
 | ![Körfez, koyu çerçeve ve kabartma yazılı Konak modeli](docs/assets/konak-frame.png) | ![Ortasında Galata Kulesi olan ufuk çizgisi silüeti](docs/assets/galata-horizon.png) |
-| Çerçeve ve yazı, katmanlı `3MF` içinde ayrı nesnelerdir. | Şehrin tek yönden görünen en yüksek hattı, bir ayak üzerinde durur. |
+| Çerçeve ve yazı, katmanlı `3MF` içinde ayrı parçalardır. | Şehrin tek yönden görünen en yüksek hattı, bir ayak üzerinde durur. |
 
 ```bash
 skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
@@ -96,7 +96,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
   --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
 ```
 
-Görsellerde ayrıca `--vary-default-height` kullanıldı. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
+Görsellerde ayrıca `--vary-default-height` kullanıldı ve web sitesi görüntüleyicisinin renkleri var. Dosyanın kendisi `--palette` renklerini taşır. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
 
 ## CLI Kullanımı
 
@@ -107,7 +107,7 @@ Görsellerde ayrıca `--vary-default-height` kullanıldı. Duvar için `--shape 
 | `--lat` | Merkez nokta enlemi, WGS84 derece. | Zorunlu |
 | `--lon` | Merkez nokta boylamı, WGS84 derece. | Zorunlu |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
-| `--radius` | Veri toplama yarıçapı, metre. | `500` |
+| `--radius` | Kare alanın yarım kenar uzunluğu, metre. | `500` |
 | `--width-mm` | Kaidenin kenar uzunluğu, milimetre. | `160` |
 | `--base-mm` | Kaide kalınlığı, milimetre. | `2.5` |
 | `--min-wall-mm` | Bundan ince bina kesitleri elenir, milimetre. | `0.8` |
@@ -116,6 +116,7 @@ Görsellerde ayrıca `--vary-default-height` kullanıldı. Duvar için `--shape 
 | `--vary-default-height` | Varsayılan yükseklikleri bina başına en çok %20 değiştirir. Etiketli yükseklikler korunur. | Kapalı |
 | `--min-tower-mm` | Etiketi `15 m` veya üzeri olan ve bundan dar kalan kuleleri genişletir, milimetre. `0` kapalıdır. | `0` |
 | `--layers` | Deniz, su, park ve yol katmanlarını ekler. | Kapalı |
+| `--palette` | Katmanlı `3MF` renkleri: `classic`, `night`, `terracotta` veya `night,water=#0F5C78` gibi çiftler. | `classic` |
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
@@ -204,13 +205,12 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 2. `building:levels` etiketi, kat başına `3.2 m`.
 3. `--default-height-m` değeri.
 
-`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.6` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Oran bu binaları yine varsayılan sayar.
+`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.7` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Oran bu binaları yine varsayılan sayar.
 
 ## Sınırlar
 
 - **Deniz:** Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı açık denizde kalan kaide veya eksik kıyı çizgisi kuru kalır.
 - **Arazi:** Zemin düzdür, topografya modele girmez.
-- **Köşeler:** Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir. `--shape circle` bunu önler.
 - **Yazı:** Latin harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
 

@@ -29,7 +29,7 @@ Effect of the radius with a `160 mm` base:
 
 ## Multi-Color Printing
 
-A `3MF` built with `--layers` contains up to seven separate objects. Assign filaments to them in your slicer. No color information is written to the file.
+A `3MF` built with `--layers` contains one object with up to seven parts. Each part has a color from `--palette` and a filament number, and parts with the same color share a filament.
 
 | Object | Example filament | Position on the default base |
 | :--- | :--- | :--- |
@@ -41,7 +41,23 @@ A `3MF` built with `--layers` contains up to seven separate objects. Assign fila
 | `water` | Dark petrol blue | Flush with the base surface, `0.6 mm` thick |
 | `base` | Light grey | On the plate |
 
-If the slicer offers to open the file as parts of a single model, accept. Otherwise the parts can shift relative to each other.
+Load your filaments in the order of the part numbers, or change the assignment in the slicer. The built-in palettes need at most four filaments, because common multi-material units hold four spools:
+
+| Filament in `classic` | Parts |
+| :--- | :--- |
+| White | `base`, `buildings`, `label` |
+| Dark grey | `roads`, `frame` |
+| Sage green | `parks` |
+| Petrol blue | `water` |
+
+Numbers follow the parts in the file and skip missing layers, so check them in the slicer.
+
+Tested with Anycubic Slicer Next 1.4.1 on the command line: part names, alignment and filament numbers arrive, and sample models slice without repairs. Two limits apply:
+
+- The filament colors in that slicer come from its own filament settings, not from the file.
+- Its command line crashes with more than four filaments, even on plain boxes. Its window was not tested.
+
+Bambu Studio, OrcaSlicer and PrusaSlicer have not been tested.
 
 On a printer without multi-material support, use `STL` and change the filament at the top of the base. That is `2.5 mm` with the default base.
 
