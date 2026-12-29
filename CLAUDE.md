@@ -43,6 +43,9 @@ Details that span modules:
 
 - **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
+- **Building parts**: `normalize.py` assigns each `building:part` to the outline holding at least half of it and subtracts it there. Parts always start at the ground, so `min_height` is ignored on purpose. Count buildings with `building_count`, not `len(buildings)`, which includes parts.
+- **Roofs**: `Roof.points` is a convex envelope relative to the top of the walls. `mesh_blocks.py` intersects the extrusion with its hull, and `mesh_horizon.py` projects it. Build it from the full footprint, before clipping. `height` includes the roof, `building:levels` does not.
+- **Bridges and piers**: "decks" are only subtracted from the water layer. Parks still avoid the water below them.
 - **Plate options**: `plate.py` owns the outline, frame, label and keyhole. City geometry is clipped to `city_area()`, slightly inside a curved outline, and `FRAME_OVERLAP_MM` must stay larger than that inset. With a frame, the final mesh is shifted so its corner is the origin.
 - **Search area**: `projection.plate_bounds()` turns the square plate into the Overpass bounding box.
 - **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.
@@ -51,7 +54,7 @@ Details that span modules:
 - **Overlay grid**: Shapely overlays in `normalize.py` run on a 1-micron grid (`GRID_MM`). Without it, `difference` can return wrong results for footprints with nearly identical edges.
 - **Watertight means after vertex merging**: a mesh can be closed in memory yet get a non-manifold edge once a file reader merges coincident vertices. `validate_mesh` merges first, and `mesh_blocks.py` retries with the next `SEAMS_MM` width if an edge is pinched. In layered 3MF files each object is validated separately, because neighbouring objects share walls.
 - **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m, optionally varied). Unparseable or non-positive values fall through to the next source.
-- **Cache**: keyed by a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. Responses with a `remark` are partial and are not cached. Entries never expire; use `--no-cache` to force fresh data.
+- **Cache**: keyed by a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. `_download` retries and then asks `FALLBACK_OVERPASS_URL`; tests that make it fail must patch `osm.time.sleep`. Responses with a `remark` are partial and are not cached. Entries never expire; use `--no-cache` to force fresh data.
 - **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 

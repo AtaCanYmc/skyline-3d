@@ -7,9 +7,9 @@
     "height": 22.528799057006836,
     "buildings": 604,
     "defaultHeightPercent": 98.7,
-    "volume": 100007.08301581324,
-    "triangles": 28388,
-    "vertices": 14192,
+    "volume": 99952.3196632226,
+    "triangles": 28420,
+    "vertices": 14208,
     "watertight": true,
     "layers": [
       {
@@ -35,10 +35,10 @@
       },
       {
         "name": "buildings",
-        "vertices": 7768,
-        "indices": 42696,
+        "vertices": 7784,
+        "indices": 42792,
         "positionOffset": 341120,
-        "indexOffset": 387728
+        "indexOffset": 387824
       }
     ]
   },
@@ -50,9 +50,9 @@
     "height": 9.326666831970215,
     "buildings": 339,
     "defaultHeightPercent": 96.2,
-    "volume": 78348.15639708187,
-    "triangles": 14092,
-    "vertices": 7048,
+    "volume": 78131.99528275222,
+    "triangles": 14412,
+    "vertices": 7208,
     "watertight": true,
     "layers": [
       {
@@ -85,10 +85,10 @@
       },
       {
         "name": "buildings",
-        "vertices": 4745,
-        "indices": 26958,
+        "vertices": 4980,
+        "indices": 28368,
         "positionOffset": 139688,
-        "indexOffset": 168160
+        "indexOffset": 169568
       }
     ]
   }

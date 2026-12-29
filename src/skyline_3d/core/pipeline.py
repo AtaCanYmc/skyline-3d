@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.errors import ShapelyError
@@ -34,11 +35,22 @@ class BuildResult:
 
     report: MeshReport
     city: NormalizationResult
+    map_timestamp: str | None = None
 
     @property
     def default_height_percent(self) -> float:
         """Share of buildings without a usable height tag."""
-        return 100.0 * self.city.missing_height_count / len(self.city.buildings)
+        return 100.0 * self.city.missing_height_count / self.city.building_count
+
+    def map_age_days(self, now: datetime | None = None) -> int | None:
+        """Days since the server state that the map data comes from, or None if unknown."""
+        try:
+            taken = datetime.fromisoformat(self.map_timestamp or "")
+        except ValueError:
+            return None
+        if taken.tzinfo is None:
+            taken = taken.replace(tzinfo=UTC)
+        return max(0, ((now or datetime.now(UTC)) - taken).days)
 
 
 def build_model(
@@ -107,6 +119,8 @@ def build_model(
         park_features=map_data.parks if layers else None,
         road_features=map_data.roads if layers else None,
         coastline_features=map_data.coastlines if layers else None,
+        part_features=map_data.parts,
+        deck_features=map_data.decks if layers else None,
         shape=shape,
         vary_default_height=vary_default_height,
         min_tower_mm=min_tower_mm,
@@ -126,4 +140,4 @@ def build_model(
         else:
             mesh = build_blocks_mesh(city, base_mm=base_mm, style=style)
         report = export_mesh(mesh, out, allow_non_manifold=allow_non_manifold)
-    return BuildResult(report=report, city=city)
+    return BuildResult(report=report, city=city, map_timestamp=map_data.timestamp)

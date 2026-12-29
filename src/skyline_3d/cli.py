@@ -16,6 +16,7 @@ from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.plate import SHAPES
 
 DEFAULT_FRAME_MM = 5.0
+OLD_DATA_DAYS = 90
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -233,10 +234,14 @@ def _cmd_build(args: argparse.Namespace) -> int:
     )
     print(_format_report(result.report))
     print(
-        f"Buildings:  {len(result.city.buildings)} "
+        f"Buildings:  {result.city.building_count} "
         f"(filtered: {result.city.filtered_count}, "
         f"default height: {result.default_height_percent:.1f}%)"
     )
+    age = result.map_age_days()
+    if age is not None:
+        hint = "" if age <= OLD_DATA_DAYS else ". Use --no-cache for fresh data"
+        print(f"Map data:   {result.map_timestamp} ({age} days old{hint})")
     if args.vary_default_height and result.city.missing_height_count:
         print(
             f"Note:       {result.city.missing_height_count} default heights were varied. "

@@ -7,6 +7,7 @@ import http.client
 import json
 import logging
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,12 +21,19 @@ from skyline_3d.core.projection import plate_bounds, validate_coordinates
 logger = logging.getLogger(__name__)
 
 DEFAULT_OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+FALLBACK_OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
+# Pauses before the second attempt at the main server and before the fallback server.
+RETRY_DELAYS_S = (10.0, 1.0)
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "skyline-3d"
 USER_AGENT = f"skyline-3d/{__version__} (+https://github.com/AtaCanYmc/skyline-3d)"
 
 
 class OverpassError(RuntimeError):
     """Raised when Overpass API fetching or payload parsing fails."""
+
+
+class OverpassUnavailableError(OverpassError):
+    """Raised when a server is busy or unreachable, so another attempt can succeed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +66,9 @@ class RawMapData:
     parks: list[RawFeature]
     roads: list[RawFeature]
     coastlines: list[RawFeature] = field(default_factory=list)
+    parts: list[RawBuilding] = field(default_factory=list)
+    decks: list[RawFeature] = field(default_factory=list)
+    timestamp: str | None = None
 
 
 def build_overpass_query(
@@ -77,6 +88,8 @@ def build_overpass_query(
         "(",
         '  way["building"];',
         '  relation["building"];',
+        '  way["building:part"];',
+        '  relation["building:part"];',
     ]
     if include_layers:
         lines.extend(
@@ -86,6 +99,8 @@ def build_overpass_query(
                 '  relation["natural"="water"];',
                 '  way["waterway"="riverbank"];',
                 '  relation["waterway"="riverbank"];',
+                '  way["man_made"~"^(pier|bridge)$"];',
+                '  relation["man_made"~"^(pier|bridge)$"];',
                 '  way["leisure"="park"];',
                 '  relation["leisure"="park"];',
                 '  way["landuse"~"^(grass|forest|recreation_ground|meadow)$"];',
@@ -157,23 +172,24 @@ def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
             logger.warning("Overpass API rate limit hit (HTTP 429) at %s", endpoint)
-            raise OverpassError(
+            raise OverpassUnavailableError(
                 "Overpass API rate limit exceeded (HTTP 429). Retry later or use cached data."
             ) from exc
         if exc.code == 504:
             logger.warning("Overpass API gateway timeout (HTTP 504) at %s", endpoint)
-            raise OverpassError(
+            raise OverpassUnavailableError(
                 "Overpass API timed out (HTTP 504). Try reducing --radius."
             ) from exc
-        raise OverpassError(f"Overpass API HTTP error {exc.code}: {exc.reason}") from exc
+        error = OverpassUnavailableError if exc.code >= 500 else OverpassError
+        raise error(f"Overpass API HTTP error {exc.code}: {exc.reason}") from exc
     except (OSError, http.client.HTTPException) as exc:
         reason = getattr(exc, "reason", None) or str(exc) or "request timed out"
-        raise OverpassError(f"Overpass API network error: {reason}") from exc
+        raise OverpassUnavailableError(f"Overpass API network error: {reason}") from exc
 
     try:
         payload = json.loads(raw)
     except ValueError as exc:
-        raise OverpassError(f"Overpass API returned invalid JSON: {exc}") from exc
+        raise OverpassUnavailableError(f"Overpass API returned invalid JSON: {exc}") from exc
 
     if not isinstance(payload, dict) or "elements" not in payload:
         raise OverpassError("Overpass API response missing 'elements' array.")
@@ -183,6 +199,34 @@ def _post_overpass(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
         logger.warning("Overpass API remark (possible partial response): %s", remark)
 
     return payload
+
+
+def _download(query: str, endpoint: str, timeout: float) -> dict[str, Any]:
+    """Try the server twice, then the fallback server. A custom endpoint has no fallback."""
+    endpoints = [endpoint, endpoint]
+    if endpoint == DEFAULT_OVERPASS_URL:
+        endpoints.append(FALLBACK_OVERPASS_URL)
+    partial: dict[str, Any] | None = None
+    error: OverpassUnavailableError | None = None
+    for attempt, url in enumerate(endpoints):
+        if attempt:
+            delay = RETRY_DELAYS_S[attempt - 1]
+            logger.warning("Overpass request failed, trying %s in %g s", url, delay)
+            time.sleep(delay)
+        try:
+            payload = _post_overpass(query, endpoint=url, timeout=timeout)
+        except OverpassUnavailableError as exc:
+            error = exc
+            continue
+        # A remark marks a truncated result. Keep it only if no server does better.
+        if not payload.get("remark"):
+            return payload
+        if partial is None or len(payload["elements"]) > len(partial["elements"]):
+            partial = payload
+    if partial is not None:
+        return partial
+    assert error is not None
+    raise error
 
 
 def fetch_overpass_payload(
@@ -223,7 +267,7 @@ def fetch_overpass_payload(
             logger.debug("Cache hit: %s", cache_file)
             return cached
 
-    payload = _post_overpass(query, endpoint=endpoint, timeout=timeout)
+    payload = _download(query, endpoint=endpoint, timeout=timeout)
 
     # A remark marks a truncated result, so caching it would make the gap permanent.
     if use_cache and not payload.get("remark"):
@@ -324,7 +368,13 @@ _ROAD_HIGHWAY_VALUES = {
 }
 
 
+def _is_part_tags(tags: dict[str, Any]) -> bool:
+    return str(tags.get("building:part", "")).strip().lower() not in _NON_BUILDING_VALUES
+
+
 def _classify_context_layer(tags: dict[str, Any]) -> str | None:
+    if tags.get("man_made") in ("pier", "bridge"):
+        return "decks"
     if tags.get("natural") == "water" or tags.get("waterway") == "riverbank":
         return "water"
     if tags.get("leisure") == "park" or tags.get("landuse") in _PARK_LANDUSE_VALUES:
@@ -335,7 +385,13 @@ def _classify_context_layer(tags: dict[str, Any]) -> str | None:
 
 
 def _feature_kind(tags: dict[str, Any]) -> str | None:
-    return "buildings" if _is_building_tags(tags) else _classify_context_layer(tags)
+    if _is_building_tags(tags):
+        return "buildings"
+    return "parts" if _is_part_tags(tags) else _classify_context_layer(tags)
+
+
+# Relations of type building also list parts, entrances and labels, which are not outlines.
+_OUTLINE_ROLES = ("outer", "", "outline")
 
 
 def _extract_relation_rings(
@@ -349,6 +405,8 @@ def _extract_relation_rings(
         if member.get("type") != "way":
             continue
         role = member.get("role", "outer")
+        if role != "inner" and role not in _OUTLINE_ROLES:
+            continue
         if "geometry" in member and isinstance(member["geometry"], list):
             coords = [
                 (float(pt["lon"]), float(pt["lat"]))
@@ -381,7 +439,9 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
     ways_by_id: dict[int, dict[str, Any]] = {}
     # Outer ways repeat their relation's own feature. Inner ways, and ways of another kind
     # (a building inside a park relation), are features in their own right.
-    relation_outline_ids: dict[str, set[int]] = {"buildings": set(), "water": set(), "parks": set()}
+    relation_outline_ids: dict[str, set[int]] = {
+        kind: set() for kind in ("buildings", "parts", "water", "parks", "decks")
+    }
 
     for elem in elements:
         if not isinstance(elem, dict):
@@ -398,7 +458,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                     if (
                         member.get("type") == "way"
                         and "ref" in member
-                        and member.get("role") != "inner"
+                        and member.get("role", "outer") in _OUTLINE_ROLES
                     ):
                         outline_ids.add(int(member["ref"]))
 
@@ -407,7 +467,9 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
     parks: list[RawFeature] = []
     roads: list[RawFeature] = []
     coastlines: list[RawFeature] = []
-    layer_buckets = {"water": water, "parks": parks, "roads": roads}
+    parts: list[RawBuilding] = []
+    decks: list[RawFeature] = []
+    layer_buckets = {"water": water, "parks": parks, "roads": roads, "decks": decks}
 
     for elem in elements:
         if not isinstance(elem, dict) or "id" not in elem:
@@ -430,10 +492,12 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                     )
                 )
 
-        if _is_building_tags(tags):
+        kind = _feature_kind(tags)
+        if kind in ("buildings", "parts"):
+            bucket = buildings if kind == "buildings" else parts
             if elem_type == "way":
                 way_id = int(elem["id"])
-                if way_id in relation_outline_ids["buildings"]:
+                if way_id in relation_outline_ids[kind]:
                     continue
                 coords = _way_coords(elem, nodes_by_id)
                 if len(coords) < 3:
@@ -441,7 +505,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                 if coords[0] != coords[-1]:
                     coords.append(coords[0])
                 if len(coords) >= 4:
-                    buildings.append(
+                    bucket.append(
                         RawBuilding(
                             osm_id=f"way/{way_id}",
                             outer_rings=[coords],
@@ -452,7 +516,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
             elif elem_type == "relation":
                 outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
                 if outer_rings:
-                    buildings.append(
+                    bucket.append(
                         RawBuilding(
                             osm_id=f"relation/{elem['id']}",
                             outer_rings=outer_rings,
@@ -462,7 +526,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                     )
             continue
 
-        layer = _classify_context_layer(tags)
+        layer = kind
         if layer is None:
             continue
 
@@ -471,12 +535,14 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
             if way_id in relation_outline_ids.get(layer, ()):
                 continue
             coords = _way_coords(elem, nodes_by_id)
-            if layer == "roads":
+            # Most piers are mapped as a line. A closed pier is an area.
+            is_line = layer == "decks" and len(coords) >= 2 and coords[0] != coords[-1]
+            if layer == "roads" or is_line:
                 if len(coords) >= 2:
-                    roads.append(
+                    layer_buckets[layer].append(
                         RawFeature(
                             osm_id=f"way/{way_id}",
-                            layer="roads",
+                            layer=layer,
                             outer_rings=[coords],
                             inner_rings=[],
                             tags=str_tags,
@@ -497,7 +563,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                             tags=str_tags,
                         )
                     )
-        elif elem_type == "relation" and layer in ("water", "parks"):
+        elif elem_type == "relation" and layer != "roads":
             outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
             if outer_rings:
                 layer_buckets[layer].append(
@@ -510,8 +576,17 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                     )
                 )
 
+    source = payload.get("osm3s")
+    timestamp = source.get("timestamp_osm_base") if isinstance(source, dict) else None
     return RawMapData(
-        buildings=buildings, water=water, parks=parks, roads=roads, coastlines=coastlines
+        buildings=buildings,
+        water=water,
+        parks=parks,
+        roads=roads,
+        coastlines=coastlines,
+        parts=parts,
+        decks=decks,
+        timestamp=str(timestamp) if timestamp else None,
     )
 
 

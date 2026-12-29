@@ -6,7 +6,7 @@ import math
 
 import trimesh
 from shapely import union_all
-from shapely.geometry import Polygon, box
+from shapely.geometry import MultiPoint, Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM
 from skyline_3d.core.mesh_blocks import extrude_polygon, to_trimesh
@@ -21,17 +21,27 @@ def horizon_profile(city: NormalizationResult, *, bearing_deg: float, base_mm: f
     # Bearings run clockwise from north, so this is the viewer's right-hand direction.
     right_x, right_y = math.cos(angle), -math.sin(angle)
     half = city.width_mm / 2.0
+
+    def across_view(x: float, y: float) -> float:
+        return (x - half) * right_x + (y - half) * right_y + half
+
     boxes = [box(0.0, 0.0, city.width_mm, base_mm)]
     for building in city.buildings:
         geometry = building.geometry
         for polygon in getattr(geometry, "geoms", [geometry]):
-            across = [
-                (x - half) * right_x + (y - half) * right_y + half
-                for x, y in polygon.exterior.coords
-            ]
+            across = [across_view(x, y) for x, y in polygon.exterior.coords]
             left, right = max(min(across), 0.0), min(max(across), city.width_mm)
             if right - left > GRID_MM:
-                boxes.append(box(left, 0.0, right, base_mm + building.height_mm))
+                outline = box(left, 0.0, right, base_mm + building.height_mm)
+                if building.roof is not None:
+                    walls = base_mm + building.height_mm - building.roof.height_mm
+                    corners = [
+                        (across_view(x, y), z)
+                        for x, y, rise in building.roof.points
+                        for z in (0.0, walls + rise)
+                    ]
+                    outline = outline.intersection(MultiPoint(corners).convex_hull)
+                boxes.append(outline)
     return union_all(boxes, grid_size=GRID_MM)
 
 
