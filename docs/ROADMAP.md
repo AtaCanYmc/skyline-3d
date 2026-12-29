@@ -9,7 +9,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | In progress |
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
-| [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Planned |
+| [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | In progress |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Planned |
 
 ## What the Data Supports
@@ -74,10 +74,10 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 
 ## 4. Personal Pieces
 
-- [ ] **Place names (`--place "Galata Tower"`).** Look up the coordinate and print the match before building. The public Nominatim server has strict usage rules, so results are cached, requests are limited, and the endpoint can be changed.
-- [ ] **Routes (`--route run.gpx`).** Raise a run, ride or walk as its own object, on the ground or the roads. *Done when* a route that leaves the base is clipped without open edges.
-- [ ] **Highlighted buildings (`--highlight way/123`).** Put a home, school or landmark into its own `3MF` part, so it can have its own color.
-- [ ] **Rotation (`--rotate`).** Turn the city on the base, to align a street grid or a shoreline with the frame.
+- [x] **Place names (`--place "Galata Tower"`).** Looks up the coordinate and prints the match before building. Results are cached, requests are limited, and the endpoint can be changed.
+- [x] **Routes (`--route run.gpx`).** Raises a run, ride or walk as its own object on the ground.
+- [x] **Highlighted buildings (`--highlight way/123`).** Puts a home, school or landmark into its own `3MF` part, so it can have its own color.
+- [x] **Rotation (`--rotate`).** Turns the city on the base, to align a street grid or a shoreline with the frame.
 - [ ] **Free outline (`--area district.geojson`).** Use a district or an island as the shape of the base.
 - [ ] **Richer labels.** A second line, a north arrow and a scale bar on the frame.
 

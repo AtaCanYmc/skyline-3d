@@ -127,6 +127,26 @@ The ground comes from the Copernicus GLO-30 elevation model. Galata rises by `73
 
 When you share a terrain model, add this credit: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
 
+### Your Place, Route and Landmark
+
+| `--route --highlight --rotate` | The same walk with `--palette night` |
+| :---: | :---: |
+| ![Rotated Galata model with a red walking route and Galata Tower in yellow](docs/assets/personal-route.png) | ![Galata in dark colors with a blue route and a yellow tower](docs/assets/personal-night.png) |
+| The route and the building are parts of their own, so each can have its own color. | Built-in palettes stay within four filaments. |
+
+```bash
+skyline-3d build --place "Galata Tower" --radius 400 --layers --terrain \
+  --rotate 20 --route walk.gpx --highlight way/23236783 \
+  --palette "classic,route=#D9442E,highlight=#E0A43A" --out my-galata.3mf
+```
+
+- `--place` prints the match with its coordinates and OSM id before it builds. Check that it is the right place.
+- `--route` reads tracks and routes from a `GPX` file and raises them `0.6 mm` above the ground. Sections under a building are hidden, and the route is cut at the edge of the base.
+- `--highlight` takes the OSM id of a building. `--place` prints it, and so does the address bar of [openstreetmap.org](https://www.openstreetmap.org/) when you select a building there. An outline includes all of its parts.
+- `--rotate` turns the city clockwise, for example to align a street grid with the frame.
+
+The walk in the images is invented.
+
 ### Previews and Print Checks
 
 | `--preview city.html` | `--preview city.png` |
@@ -144,8 +164,10 @@ When you share a terrain model, add this credit: "produced using Copernicus Worl
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
-| `--lat` | Center latitude, WGS84 degrees. | Required |
-| `--lon` | Center longitude, WGS84 degrees. | Required |
+| `--lat` | Center latitude, WGS84 degrees. | Required without `--place` |
+| `--lon` | Center longitude, WGS84 degrees. | Required without `--place` |
+| `--place` | Place name to use as the center, instead of `--lat` and `--lon`. | None |
+| `--geocoder-url` | Nominatim search URL for `--place`. | Public OpenStreetMap server |
 | `--out` | Output path: `.stl` or `.3mf`. | Required |
 | `--radius` | Half the side length of the square area, in meters. | `500` |
 | `--width-mm` | Side length of the base in millimeters. | `160` |
@@ -157,6 +179,10 @@ When you share a terrain model, add this credit: "produced using Copernicus Worl
 | `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
 | `--layers` | Adds sea, water, park and road layers. | Off |
 | `--palette` | Colors of a layered `3MF`: `classic`, `night`, `terracotta`, or pairs such as `night,water=#0F5C78`. | `classic` |
+| `--rotate` | Turns the city clockwise on the base, in degrees. | `0` |
+| `--route` | `GPX` file whose tracks and routes are raised on the ground. | None |
+| `--route-mm` | Width of the route in millimeters, `0.4` or more. | `1.2` |
+| `--highlight` | OSM id of a building that becomes its own part, such as `way/123`. Can be repeated. Requires `--layers` and `.3mf`. | None |
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
@@ -177,13 +203,14 @@ When you share a terrain model, add this credit: "produced using Copernicus Worl
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount` or `--engrave-credit`.
+`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` or `--highlight`.
 
 ### `skyline-3d inspect`
 
 | Flag | Description |
 | :--- | :--- |
 | `--json` | Prints the report as JSON. |
+| `--bed` | Checks the size against a printer, such as `220x220x250` in millimeters. |
 | `--allow-non-manifold` | Exits with `0` even if the model is not watertight. |
 
 Exit codes: `0` success, `1` data or geometry error, `2` invalid usage.
@@ -208,7 +235,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
+Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `--place` and `find_place()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
 ## MCP Server
 
@@ -231,6 +258,7 @@ Add this to your MCP client configuration:
 | Tool | Description |
 | :--- | :--- |
 | `build_model` | Builds an `STL` or `3MF` from a coordinate. Never overwrites an existing file. |
+| `find_place` | Looks up a place name and returns its coordinates and OSM id. |
 | `inspect_model` | Returns watertightness, volume and size of an existing file. |
 
 ## How It Works

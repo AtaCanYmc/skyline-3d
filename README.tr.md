@@ -127,6 +127,26 @@ Zemin, Copernicus GLO-30 yükseklik modelinden gelir. Galata'da yükseklik fark�
 
 Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
 
+### Senin Yerin, Rotan ve Binan
+
+| `--route --highlight --rotate` | Aynı yürüyüş, `--palette night` ile |
+| :---: | :---: |
+| ![Kırmızı yürüyüş rotası ve sarı Galata Kulesi olan, döndürülmüş Galata modeli](docs/assets/personal-route.png) | ![Mavi rota ve sarı kuleyle koyu renkli Galata](docs/assets/personal-night.png) |
+| Rota ve bina ayrı parçalardır, her birinin kendi rengi olabilir. | Hazır paletler dört filamenti aşmaz. |
+
+```bash
+skyline-3d build --place "Galata Tower" --radius 400 --layers --terrain \
+  --rotate 20 --route walk.gpx --highlight way/23236783 \
+  --palette "classic,route=#D9442E,highlight=#E0A43A" --out my-galata.3mf
+```
+
+- `--place` üretime başlamadan önce eşleşen yeri koordinatı ve OSM kimliğiyle yazar. Doğru yer olduğunu kontrol et.
+- `--route` bir `GPX` dosyasındaki iz ve rotaları okur, zeminden `0.6 mm` yükseltir. Bina altında kalan bölümler görünmez, rota kaidenin kenarında kesilir.
+- `--highlight` bir binanın OSM kimliğini alır. Kimliği `--place` yazar. [openstreetmap.org](https://www.openstreetmap.org/) üzerinde bir bina seçtiğinde adres çubuğunda da görünür. Ana bina seçilince bütün parçaları dahil olur.
+- `--rotate` şehri saat yönünde döndürür, örneğin sokakları çerçeveye hizalamak için.
+
+Görsellerdeki yürüyüş uydurmadır.
+
 ### Önizleme ve Baskı Kontrolleri
 
 | `--preview city.html` | `--preview city.png` |
@@ -144,8 +164,10 @@ Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus Worl
 
 | Bayrak | Açıklama | Varsayılan |
 | :--- | :--- | :--- |
-| `--lat` | Merkez nokta enlemi, WGS84 derece. | Zorunlu |
-| `--lon` | Merkez nokta boylamı, WGS84 derece. | Zorunlu |
+| `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place` yoksa zorunlu |
+| `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place` yoksa zorunlu |
+| `--place` | `--lat` ve `--lon` yerine merkez olarak kullanılacak yer adı. | Yok |
+| `--geocoder-url` | `--place` için Nominatim arama adresi. | Herkese açık OpenStreetMap sunucusu |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
 | `--radius` | Kare alanın yarım kenar uzunluğu, metre. | `500` |
 | `--width-mm` | Kaidenin kenar uzunluğu, milimetre. | `160` |
@@ -157,6 +179,10 @@ Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus Worl
 | `--min-tower-mm` | Etiketi `15 m` veya üzeri olan ve bundan dar kalan kuleleri genişletir, milimetre. `0` kapalıdır. | `0` |
 | `--layers` | Deniz, su, park ve yol katmanlarını ekler. | Kapalı |
 | `--palette` | Katmanlı `3MF` renkleri: `classic`, `night`, `terracotta` veya `night,water=#0F5C78` gibi çiftler. | `classic` |
+| `--rotate` | Şehri kaide üzerinde saat yönünde döndürür, derece. | `0` |
+| `--route` | İzleri ve rotaları zeminde kabartılacak `GPX` dosyası. | Yok |
+| `--route-mm` | Rotanın genişliği, milimetre, en az `0.4`. | `1.2` |
+| `--highlight` | Ayrı parça olacak binanın OSM kimliği, örneğin `way/123`. Tekrarlanabilir. `--layers` ve `.3mf` gerektirir. | Yok |
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
@@ -177,13 +203,14 @@ Arazili bir modeli paylaşırken şu atfı ekle: "produced using Copernicus Worl
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount` ve `--engrave-credit` ile birlikte kullanılamaz.
+`horizon`; `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` ve `--highlight` ile birlikte kullanılamaz.
 
 ### `skyline-3d inspect`
 
 | Bayrak | Açıklama |
 | :--- | :--- |
 | `--json` | Raporu JSON olarak yazar. |
+| `--bed` | Boyutu yazıcıyla karşılaştırır, örneğin `220x220x250` milimetre. |
 | `--allow-non-manifold` | Model su geçirmez olmasa da `0` koduyla çıkar. |
 
 Çıkış kodları: `0` başarı, `1` veri veya geometri hatası, `2` geçersiz kullanım.
@@ -208,7 +235,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `--place` ve `find_place()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
 ## MCP Sunucusu
 
@@ -231,6 +258,7 @@ MCP istemcisine eklenecek yapılandırma:
 | Araç | Açıklama |
 | :--- | :--- |
 | `build_model` | Koordinattan `STL` veya `3MF` üretir. Var olan bir dosyanın üzerine yazmaz. |
+| `find_place` | Yer adını arar, koordinatını ve OSM kimliğini döndürür. |
 | `inspect_model` | Var olan bir dosyanın su geçirmezlik, hacim ve boyut bilgilerini döndürür. |
 
 ## Nasıl Çalışır
