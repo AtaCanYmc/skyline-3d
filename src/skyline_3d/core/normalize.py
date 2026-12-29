@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from dataclasses import dataclass
 
 from pyproj import Transformer
 from shapely import STRtree, difference, intersection, union_all
-from shapely.geometry import LineString, MultiPolygon, Polygon, box
+from shapely.geometry import LineString, MultiPolygon, Polygon
 
+from skyline_3d.core.coastline import sea_from_coastlines
 from skyline_3d.core.geometry import GRID_MM, clean_geometry, extract_polygonal
 from skyline_3d.core.osm import RawBuilding, RawFeature, validate_coordinates
+from skyline_3d.core.plate import city_area
 
 DEFAULT_HEIGHT_M = 9.0
 DEFAULT_LEVEL_HEIGHT_M = 3.2
 FEET_TO_METERS = 0.3048
+# Estimated heights stay within this share of the default height.
+HEIGHT_VARIATION = 0.2
+# Only tagged buildings at least this tall count as towers.
+TOWER_MIN_HEIGHT_M = 15.0
 ROAD_WIDTHS_M: dict[str, float] = {
     "motorway": 14.0,
     "trunk": 13.0,
@@ -62,6 +69,7 @@ class NormalizationResult:
     water: Polygon | MultiPolygon | None = None
     parks: Polygon | MultiPolygon | None = None
     roads: Polygon | MultiPolygon | None = None
+    shape: str = "square"
 
 
 def utm_epsg_for_wgs84(lat: float, lon: float) -> int:
@@ -101,6 +109,28 @@ def parse_height_meters(
             return levels * level_height_m, "building:levels"
 
     return default_height_m, "default"
+
+
+def vary_height(height_m: float, *, osm_id: str, area_m2: float) -> float:
+    """Spread a default height within HEIGHT_VARIATION, the same way on every run.
+
+    Larger footprints lean towards taller buildings. The rest comes from a hash of the OSM id.
+    """
+    digest = hashlib.sha256(osm_id.encode("utf-8")).digest()
+    noise = int.from_bytes(digest[:4], "big") / 0xFFFFFFFF
+    size = min(area_m2 / 600.0, 1.0)
+    return height_m * (1.0 + HEIGHT_VARIATION * (2.0 * (0.7 * noise + 0.3 * size) - 1.0))
+
+
+def _widen_tower(
+    footprint: Polygon | MultiPolygon, min_tower_mm: float
+) -> Polygon | MultiPolygon | None:
+    """Return a round footprint of min_tower_mm if the original is narrower than that."""
+    corners = list(footprint.minimum_rotated_rectangle.exterior.coords)
+    longest = max(math.dist(a, b) for a, b in zip(corners, corners[1:], strict=False))
+    if longest >= min_tower_mm:
+        return None
+    return clean_geometry(footprint.centroid.buffer(min_tower_mm / 2.0, quad_segs=8))
 
 
 def _project_ring(
@@ -199,11 +229,10 @@ def _normalize_polygon_layer(
     half_width_mm: float,
     clip_box: Polygon,
     subtract: list[Polygon | MultiPolygon],
+    extra: Polygon | MultiPolygon | None = None,
 ) -> Polygon | MultiPolygon | None:
-    if not features:
-        return None
-    polys: list[Polygon | MultiPolygon] = []
-    for feat in features:
+    polys: list[Polygon | MultiPolygon] = [] if extra is None else [extra]
+    for feat in features or []:
         geom = _build_footprint(
             feat, transformer, center_x, center_y, scale_mm_per_m, half_width_mm
         )
@@ -284,6 +313,10 @@ def normalize_buildings(
     water_features: list[RawFeature] | None = None,
     park_features: list[RawFeature] | None = None,
     road_features: list[RawFeature] | None = None,
+    coastline_features: list[RawFeature] | None = None,
+    shape: str = "square",
+    vary_default_height: bool = False,
+    min_tower_mm: float = 0.0,
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
@@ -299,6 +332,9 @@ def normalize_buildings(
         )
     if not math.isfinite(level_height_m) or level_height_m <= 0.0:
         raise ValueError(f"Invalid level_height_m {level_height_m!r}: expected finite value > 0.")
+    if not math.isfinite(min_tower_mm) or min_tower_mm < 0.0:
+        raise ValueError(f"Invalid min_tower_mm {min_tower_mm!r}: expected finite value >= 0.")
+    clip_box = city_area(shape, width_mm)
     if not raw_buildings:
         raise NormalizationError(
             "No OSM buildings found in the requested area. "
@@ -311,7 +347,6 @@ def normalize_buildings(
 
     scale_mm_per_m = width_mm / (2.0 * radius_m)
     half_width_mm = width_mm / 2.0
-    clip_box = box(0.0, 0.0, width_mm, width_mm)
 
     candidates: list[NormalizedBuilding] = []
     filtered_count = 0
@@ -322,6 +357,17 @@ def normalize_buildings(
             filtered_count += 1
             continue
 
+        height_m, source = parse_height_meters(
+            raw.tags,
+            default_height_m=default_height_m,
+            level_height_m=level_height_m,
+        )
+        if source == "default" and vary_default_height:
+            area_m2 = geom.area / scale_mm_per_m**2
+            height_m = vary_height(height_m, osm_id=raw.osm_id, area_m2=area_m2)
+        elif source != "default" and height_m >= TOWER_MIN_HEIGHT_M and min_tower_mm > 0.0:
+            geom = _widen_tower(geom, min_tower_mm) or geom
+
         clipped = extract_polygonal(intersection(geom, clip_box, grid_size=GRID_MM))
         if clipped is None or clipped.is_empty:
             filtered_count += 1
@@ -331,12 +377,6 @@ def normalize_buildings(
         if filtered is None:
             filtered_count += 1
             continue
-
-        height_m, source = parse_height_meters(
-            raw.tags,
-            default_height_m=default_height_m,
-            level_height_m=level_height_m,
-        )
 
         height_mm = max(0.2, height_m * scale_mm_per_m * z_scale)
         candidates.append(
@@ -413,6 +453,11 @@ def normalize_buildings(
     water_masks = list(building_masks)
     if roads_geom is not None:
         water_masks.append(roads_geom)
+    coastlines = [
+        _project_ring(line, transformer, center_x, center_y, scale_mm_per_m, half_width_mm)
+        for feat in coastline_features or []
+        for line in feat.outer_rings
+    ]
     water_geom = _normalize_polygon_layer(
         water_features,
         transformer=transformer,
@@ -422,6 +467,7 @@ def normalize_buildings(
         half_width_mm=half_width_mm,
         clip_box=clip_box,
         subtract=water_masks,
+        extra=sea_from_coastlines(coastlines, clip_box),
     )
     park_masks = list(water_masks)
     if water_geom is not None:
@@ -449,4 +495,5 @@ def normalize_buildings(
         water=water_geom,
         parks=parks_geom,
         roads=roads_geom,
+        shape=shape,
     )

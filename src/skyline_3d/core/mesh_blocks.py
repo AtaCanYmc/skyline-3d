@@ -10,11 +10,23 @@ import numpy as np
 import trimesh
 from manifold3d import CrossSection, Manifold, OpType
 from shapely import set_precision
-from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.polygon import orient
 
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
 from skyline_3d.core.normalize import NormalizationResult
+from skyline_3d.core.plate import (
+    FRAME_OVERLAP_MM,
+    FRAME_RISE_MM,
+    LABEL_RISE_MM,
+    PlateStyle,
+    build_frame_body,
+    build_keyhole,
+    city_area,
+    label_geometry,
+    plate_outline,
+    validate_plate_style,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +62,7 @@ def _polygon_to_contours(poly: Polygon) -> list[np.ndarray]:
     return contours
 
 
-def _extrude_polygon(
+def extrude_polygon(
     poly: Polygon,
     *,
     z_bottom: float,
@@ -103,7 +115,7 @@ def _extrude_layer(
     expanded = _offset_seam(geom, seam_overlap_mm, clip_box)
     solids: list[Manifold] = []
     for poly in _iter_polygons(expanded):
-        solid = _extrude_polygon(poly, z_bottom=z_bottom, height=height)
+        solid = extrude_polygon(poly, z_bottom=z_bottom, height=height)
         if solid is not None:
             solids.append(solid)
     if not solids:
@@ -112,7 +124,7 @@ def _extrude_layer(
     return None if fused.is_empty() else fused
 
 
-def _to_validated_trimesh(solid: Manifold) -> trimesh.Trimesh:
+def to_trimesh(solid: Manifold) -> trimesh.Trimesh:
     mesh = _manifold_to_trimesh(solid)
     if mesh.volume < 0.0:
         mesh.invert()
@@ -126,14 +138,69 @@ def _survives_file_roundtrip(mesh: trimesh.Trimesh) -> bool:
     return bool(merged.is_watertight)
 
 
+def _checked_style(
+    normalized: NormalizationResult, *, base_mm: float, style: PlateStyle | None
+) -> PlateStyle:
+    if not math.isfinite(base_mm) or base_mm <= 0.0:
+        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
+    if not normalized.buildings:
+        raise ValueError("Cannot build mesh from an empty building set.")
+    style = style or PlateStyle()
+    validate_plate_style(style, width_mm=normalized.width_mm, base_mm=base_mm)
+    return style
+
+
+def _build_plate(normalized: NormalizationResult, *, base_mm: float, style: PlateStyle) -> Manifold:
+    """Extrude the plate, with the keyhole cut into its back."""
+    outline = plate_outline(normalized.shape, normalized.width_mm)
+    plate = extrude_polygon(outline, z_bottom=0.0, height=base_mm)
+    if plate is None:
+        raise RuntimeError("The plate outline produced an empty mesh.")
+    return plate - build_keyhole(normalized.width_mm) if style.wall_mount else plate
+
+
+def _build_trim(
+    normalized: NormalizationResult, *, base_mm: float, style: PlateStyle, fused: bool
+) -> dict[str, Manifold]:
+    """Build the frame and its label, overlapping their neighbours when they will be fused."""
+    if style.frame_mm == 0.0:
+        return {}
+    outline = plate_outline(normalized.shape, normalized.width_mm)
+    opening = outline.buffer(-FRAME_OVERLAP_MM, join_style="mitre") if fused else outline
+    top = base_mm + FRAME_RISE_MM
+    body = build_frame_body(outline, frame_mm=style.frame_mm, base_mm=base_mm)
+    trim = {"frame": body - extrude_polygon(opening, z_bottom=-1.0, height=top + 2.0)}
+    if style.label is not None:
+        text = label_geometry(
+            style.label,
+            shape=normalized.shape,
+            width_mm=normalized.width_mm,
+            frame_mm=style.frame_mm,
+        )
+        embed = 0.2 if fused else 0.0
+        letters = [
+            extrude_polygon(poly, z_bottom=top - embed, height=LABEL_RISE_MM + embed)
+            for poly in _iter_polygons(text)
+        ]
+        trim["label"] = Manifold.batch_boolean([s for s in letters if s is not None], OpType.Add)
+    return trim
+
+
+def _to_plate_origin(solid: Manifold, style: PlateStyle) -> Manifold:
+    """Move the corner of a framed plate back to the origin."""
+    return solid.translate((style.frame_mm, style.frame_mm, 0.0)) if style.frame_mm else solid
+
+
 def build_blocks_mesh(
     normalized: NormalizationResult,
     *,
     base_mm: float = 2.5,
+    style: PlateStyle | None = None,
 ) -> trimesh.Trimesh:
     """Extrude normalized footprints and context layers into one watertight solid."""
+    style = _checked_style(normalized, base_mm=base_mm, style=style)
     for seam_mm in SEAMS_MM:
-        mesh = _build_mesh(normalized, base_mm=base_mm, seam_overlap_mm=seam_mm)
+        mesh = _build_mesh(normalized, base_mm=base_mm, style=style, seam_overlap_mm=seam_mm)
         if _survives_file_roundtrip(mesh):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
@@ -144,10 +211,12 @@ def build_blocks_layers(
     normalized: NormalizationResult,
     *,
     base_mm: float = 2.5,
+    style: PlateStyle | None = None,
 ) -> dict[str, trimesh.Trimesh]:
     """Build separate watertight meshes per layer for multi-color 3MF printing."""
+    style = _checked_style(normalized, base_mm=base_mm, style=style)
     for seam_mm in SEAMS_MM:
-        layers = _build_layers(normalized, base_mm=base_mm, seam_overlap_mm=seam_mm)
+        layers = _build_layers(normalized, base_mm=base_mm, style=style, seam_overlap_mm=seam_mm)
         if all(_survives_file_roundtrip(mesh) for mesh in layers.values()):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
@@ -158,15 +227,11 @@ def _build_mesh(
     normalized: NormalizationResult,
     *,
     base_mm: float,
+    style: PlateStyle,
     seam_overlap_mm: float,
 ) -> trimesh.Trimesh:
-    if not math.isfinite(base_mm) or base_mm <= 0.0:
-        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
-    if not normalized.buildings:
-        raise ValueError("Cannot build mesh from an empty building set.")
-
-    base_plate = Manifold.cube((normalized.width_mm, normalized.depth_mm, base_mm), center=False)
-    clip_box = box(0.0, 0.0, normalized.width_mm, normalized.depth_mm)
+    base_plate = _build_plate(normalized, base_mm=base_mm, style=style)
+    clip_box = city_area(normalized.shape, normalized.width_mm)
 
     # Carve water and road recesses into the base plate for single-color relief readability.
     water_depth_mm = min(0.6, base_mm * 0.4)
@@ -214,39 +279,37 @@ def _build_mesh(
         extrude_height = bldg.height_mm + embed_mm
         expanded = _offset_seam(bldg.geometry, seam_overlap_mm, clip_box)
         for poly in _iter_polygons(expanded):
-            solid = _extrude_polygon(poly, z_bottom=z_bottom, height=extrude_height)
+            solid = extrude_polygon(poly, z_bottom=z_bottom, height=extrude_height)
             if solid is not None:
                 solids.append(solid)
             else:
                 logger.debug("Skipped empty extrusion for %s", bldg.osm_id)
 
+    solids.extend(_build_trim(normalized, base_mm=base_mm, style=style, fused=True).values())
+
     fused = Manifold.batch_boolean(solids, OpType.Add)
     if fused.is_empty():
         raise RuntimeError("Manifold boolean union produced an empty mesh.")
 
-    return _to_validated_trimesh(fused)
+    return to_trimesh(_to_plate_origin(fused, style))
 
 
 def _build_layers(
     normalized: NormalizationResult,
     *,
     base_mm: float,
+    style: PlateStyle,
     seam_overlap_mm: float,
 ) -> dict[str, trimesh.Trimesh]:
-    if not math.isfinite(base_mm) or base_mm <= 0.0:
-        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
-    if not normalized.buildings:
-        raise ValueError("Cannot build mesh from an empty building set.")
-
-    base_plate = Manifold.cube((normalized.width_mm, normalized.depth_mm, base_mm), center=False)
-    clip_box = box(0.0, 0.0, normalized.width_mm, normalized.depth_mm)
+    base_plate = _build_plate(normalized, base_mm=base_mm, style=style)
+    clip_box = city_area(normalized.shape, normalized.width_mm)
 
     water_depth_mm = min(0.6, base_mm * 0.4)
     road_depth_mm = min(0.3, base_mm * 0.25)
     park_height_mm = 0.3
     # Inlays shrink by the seam width so parts touching at one point separate instead of
     # sharing a non-manifold edge.
-    layers: dict[str, trimesh.Trimesh] = {}
+    solids: dict[str, Manifold] = {}
 
     water_inlay = _extrude_layer(
         normalized.water,
@@ -257,7 +320,7 @@ def _build_layers(
     )
     if water_inlay is not None:
         base_plate = base_plate - water_inlay
-        layers["water"] = _to_validated_trimesh(water_inlay)
+        solids["water"] = water_inlay
 
     road_inlay = _extrude_layer(
         normalized.roads,
@@ -268,7 +331,7 @@ def _build_layers(
     )
     if road_inlay is not None:
         base_plate = base_plate - road_inlay
-        layers["roads"] = _to_validated_trimesh(road_inlay)
+        solids["roads"] = road_inlay
 
     parks_solid = _extrude_layer(
         normalized.parks,
@@ -278,13 +341,13 @@ def _build_layers(
         seam_overlap_mm=-seam_overlap_mm,
     )
     if parks_solid is not None:
-        layers["parks"] = _to_validated_trimesh(parks_solid)
+        solids["parks"] = parks_solid
 
     building_solids: list[Manifold] = []
     for bldg in normalized.buildings:
         expanded = _offset_seam(bldg.geometry, seam_overlap_mm, clip_box)
         for poly in _iter_polygons(expanded):
-            solid = _extrude_polygon(poly, z_bottom=base_mm, height=bldg.height_mm)
+            solid = extrude_polygon(poly, z_bottom=base_mm, height=bldg.height_mm)
             if solid is not None:
                 building_solids.append(solid)
 
@@ -296,6 +359,7 @@ def _build_layers(
         if len(building_solids) == 1
         else Manifold.batch_boolean(building_solids, OpType.Add)
     )
-    layers["base"] = _to_validated_trimesh(base_plate)
-    layers["buildings"] = _to_validated_trimesh(buildings_fused)
-    return layers
+    solids["base"] = base_plate
+    solids["buildings"] = buildings_fused
+    solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))
+    return {name: to_trimesh(_to_plate_origin(solid, style)) for name, solid in solids.items()}

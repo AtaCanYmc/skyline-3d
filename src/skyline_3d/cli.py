@@ -12,6 +12,9 @@ from pathlib import Path
 from skyline_3d import __version__
 from skyline_3d.core import EXPECTED_ERRORS, MeshReport, build_model, inspect_mesh
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M
+from skyline_3d.core.plate import SHAPES
+
+DEFAULT_FRAME_MM = 5.0
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -42,7 +45,45 @@ def _build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=("blocks", "horizon"),
         default="blocks",
-        help="Geometry mode: blocks (v0.1) or horizon (v0.2).",
+        help="Geometry mode: blocks (city plate) or horizon (skyline silhouette).",
+    )
+    build_p.add_argument(
+        "--bearing",
+        type=float,
+        default=0.0,
+        help="Horizon viewing direction in degrees clockwise from north (default: 0).",
+    )
+    build_p.add_argument(
+        "--depth-mm",
+        type=float,
+        default=6.0,
+        help="Horizon silhouette thickness in millimeters (default: 6).",
+    )
+    build_p.add_argument(
+        "--shape",
+        choices=SHAPES,
+        default="square",
+        help="Base plate shape (default: square).",
+    )
+    build_p.add_argument(
+        "--frame",
+        type=float,
+        nargs="?",
+        const=DEFAULT_FRAME_MM,
+        default=0.0,
+        metavar="MM",
+        help="Add a chamfered frame around the plate "
+        f"(width in millimeters, {DEFAULT_FRAME_MM:g} if omitted).",
+    )
+    build_p.add_argument(
+        "--label",
+        default=None,
+        help="Raised text on the lower frame strip. Requires --frame.",
+    )
+    build_p.add_argument(
+        "--wall-mount",
+        action="store_true",
+        help="Cut a keyhole into the back of the plate. Requires --base-mm 5 or more.",
     )
     build_p.add_argument(
         "--width-mm",
@@ -73,6 +114,17 @@ def _build_parser() -> argparse.ArgumentParser:
         type=float,
         default=DEFAULT_HEIGHT_M,
         help=f"Fallback building height in meters (default: {DEFAULT_HEIGHT_M}).",
+    )
+    build_p.add_argument(
+        "--vary-default-height",
+        action="store_true",
+        help="Vary fallback heights by up to 20%% per building. Tagged heights are kept.",
+    )
+    build_p.add_argument(
+        "--min-tower-mm",
+        type=float,
+        default=0.0,
+        help="Widen tagged towers narrower than this to a printable width (default: off).",
     )
     build_p.add_argument(
         "--cache-dir",
@@ -145,14 +197,6 @@ def _format_report(report: MeshReport) -> str:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
-    if args.mode == "horizon":
-        print(
-            "Error: --mode horizon is planned for v0.2 and is not implemented yet. "
-            "Use --mode blocks.",
-            file=sys.stderr,
-        )
-        return 2
-
     result = build_model(
         args.lat,
         args.lon,
@@ -163,7 +207,16 @@ def _cmd_build(args: argparse.Namespace) -> int:
         min_wall_mm=args.min_wall_mm,
         z_scale=args.z_scale,
         default_height_m=args.default_height_m,
+        vary_default_height=args.vary_default_height,
+        min_tower_mm=args.min_tower_mm,
         layers=args.layers,
+        shape=args.shape,
+        frame_mm=args.frame,
+        label=args.label,
+        wall_mount=args.wall_mount,
+        mode=args.mode,
+        bearing_deg=args.bearing,
+        depth_mm=args.depth_mm,
         preview=args.preview,
         input_osm=args.input_osm,
         cache_dir=args.cache_dir,
@@ -176,6 +229,11 @@ def _cmd_build(args: argparse.Namespace) -> int:
         f"(filtered: {result.city.filtered_count}, "
         f"default height: {result.default_height_percent:.1f}%)"
     )
+    if args.vary_default_height and result.city.missing_height_count:
+        print(
+            f"Note:       {result.city.missing_height_count} default heights were varied. "
+            "They are estimates, not map data."
+        )
     return 0
 
 

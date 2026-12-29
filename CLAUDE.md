@@ -43,15 +43,17 @@ Details that span modules:
 
 - **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
+- **Plate options**: `plate.py` owns the outline, frame, label and keyhole. City geometry is clipped to `city_area()`, slightly inside a curved outline, and `FRAME_OVERLAP_MM` must stay larger than that inset. With a frame, the final mesh is shifted so its corner is the origin.
+- **Coastline**: OSM direction (land left, sea right) decides which side is sea. Lines must keep their direction, so do not pass them through `_stitch_rings`.
 - **Fusion**: buildings are sunk up to 0.2 mm into the base plate to avoid coplanar faces in the boolean union. Total height is still `base_mm + height_mm`.
 - **Overlay grid**: Shapely overlays in `normalize.py` run on a 1-micron grid (`GRID_MM`). Without it, `difference` can return wrong results for footprints with nearly identical edges.
 - **Watertight means after vertex merging**: a mesh can be closed in memory yet get a non-manifold edge once a file reader merges coincident vertices. `validate_mesh` merges first, and `mesh_blocks.py` retries with the next `SEAMS_MM` width if an edge is pinched. In layered 3MF files each object is validated separately, because neighbouring objects share walls.
-- **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m). Unparseable or non-positive values fall through to the next source.
+- **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m, optionally varied). Unparseable or non-positive values fall through to the next source.
 - **Cache**: keyed by a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. Responses with a `remark` are partial and are not cached. Entries never expire; use `--no-cache` to force fresh data.
 - **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
-`--mode horizon` is a stub that exits with code 2. `mesh_horizon.py` does not exist yet; it is planned for v0.2 (see `docs/ROADMAP.md`).
+`--mode horizon` replaces stage 3 with `mesh_horizon.py` and takes no plate options. Open milestones are in `docs/ROADMAP.md`.
 
 ## Project rules
 

@@ -293,25 +293,7 @@ def test_non_manifold_mesh_rejected_unless_allowed(tmp_path: Path) -> None:
     assert allowed.is_watertight is False
 
 
-def test_cli_horizon_mode_and_inspect_missing_file(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    code = main(
-        [
-            "build",
-            "--lat",
-            "38.4237",
-            "--lon",
-            "27.1428",
-            "--mode",
-            "horizon",
-            "--out",
-            "out.stl",
-        ]
-    )
-    assert code == 2
-    assert "v0.2" in capsys.readouterr().err
-
+def test_cli_inspect_missing_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     missing_code = main(["inspect", str(tmp_path / "nope.stl")])
     assert missing_code == 1
     assert "Mesh file not found" in capsys.readouterr().err
