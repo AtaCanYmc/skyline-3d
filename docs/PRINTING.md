@@ -10,7 +10,7 @@ This guide gives starting settings for printing `skyline-3d` models on an FDM pr
 | Nozzle | `0.4 mm` | The default `--min-wall-mm 0.8` equals two extrusion widths. |
 | Layer height | `0.16 mm` to `0.20 mm` | Keeps small differences between roofs. |
 | Wall generator | `Arachne` | Leaves no gaps in narrow building sections. |
-| Supports | Off | The model is 2.5D and has no overhangs. |
+| Supports | Off | Buildings have no overhangs, frame chamfers are `45°`, and the keyhole ceiling is a short bridge of `8.5 mm`. |
 | Placement | Base on the plate, as exported | The model is produced on the `Z = 0` plane. |
 
 ## Choosing a Scale
@@ -29,19 +29,48 @@ Effect of the radius with a `160 mm` base:
 
 ## Multi-Color Printing
 
-A `3MF` built with `--layers` contains up to five separate objects. Assign filaments to them in your slicer. No color information is written to the file.
+A `3MF` built with `--layers` contains up to seven separate objects. Assign filaments to them in your slicer. No color information is written to the file.
 
 | Object | Example filament | Position on the default base |
 | :--- | :--- | :--- |
 | `buildings` | Matte white | On top of the base |
-| `parks` | Matte green | `0.3 mm` above the base |
+| `label` | Matte white or gold | `0.4 mm` above the frame |
+| `frame` | Black or wood | Around the base, `2 mm` higher than its surface |
+| `parks` | Matte sage green | `0.3 mm` above the base |
 | `roads` | Dark grey | Flush with the base surface, `0.3 mm` thick |
-| `water` | Dark blue | Flush with the base surface, `0.6 mm` thick |
+| `water` | Dark petrol blue | Flush with the base surface, `0.6 mm` thick |
 | `base` | Light grey | On the plate |
 
 If the slicer offers to open the file as parts of a single model, accept. Otherwise the parts can shift relative to each other.
 
 On a printer without multi-material support, use `STL` and change the filament at the top of the base. That is `2.5 mm` with the default base.
+
+## Surface Finish
+
+| Setting | Where | Reason |
+| :--- | :--- | :--- |
+| Matte PLA in white, stone or marble tones | Whole model | Hides layer lines and keeps shadows sharp. |
+| Ironing, top surfaces only | Base, parks and wide roofs | Removes nozzle marks. Turn it off for `label`, whose strokes are too narrow. |
+| `0.2 mm` nozzle with `0.12 mm` layers | Dense areas at a small scale | Keeps narrow streets and sharp corners. Prints take much longer. |
+| Fuzzy skin at a low amplitude | Outer walls of `frame` | Hides the Z seam and vertical banding. |
+
+Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a single part.
+
+## Frame, Label and Wall Mount
+
+- The frame is added outside `--width-mm`. A `160 mm` base with `--frame 5` measures `170 mm`.
+- A label needs a frame of at least `4 mm`. With `--frame 5` the capitals are about `3 mm` tall.
+- `--wall-mount` fits a screw with a head of up to `8 mm` and a shank of up to `4 mm`. The head needs `2.2 mm` of depth, so leave the screw about `1.5 mm` to `3 mm` out of the wall.
+- Print the keyhole side on the plate. Check the hold with the finished weight before you hang the model over a bed or a seat.
+
+## Low Data Areas and Towers
+
+- `--vary-default-height` gives untagged buildings heights within 20% of the default. These are estimates, and the `build` output says so.
+- `--min-tower-mm 1.6` keeps minarets and clock towers that would be thinner than four extrusion widths. It applies only to buildings with a height tag of `15 m` or more.
+
+## Skyline Mode
+
+`--mode horizon` stands upright on a foot that is three times as deep as the silhouette. City outlines are low at this scale, so `--z-scale 2` or more usually reads better. `--bearing 90` looks east, with north on the left.
 
 ## Checks Before Printing
 

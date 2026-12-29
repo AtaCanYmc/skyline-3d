@@ -78,7 +78,7 @@
 
     <section class="section split">
       <div class="intro">
-        <h2>Tek renk ya da beş ayrı nesne</h2>
+        <h2>Tek renk ya da ayrı nesneler</h2>
         <p><code>--layers</code> bayrağı su, park ve yolları ekler. STL tek parçadır: su ve yollar oyuk, parklar kabartma olur. 3MF her katmanı ayrı nesne olarak saklar, böylece dilimleyicide her birine ayrı filament atarsın.</p>
         <p>Farkı görmek için yukarıdaki STL ve 3MF düğmelerini kullan.</p>
       </div>
@@ -86,7 +86,7 @@
         <li><span class="swatch-buildings"></span><b>Binalar</b><p>Etiketlerdeki yüksekliğe göre yükselir.</p></li>
         <li><span class="swatch-parks"></span><b>Parklar</b><p>Kaideden 0,3 mm yüksektir.</p></li>
         <li><span class="swatch-roads"></span><b>Yollar</b><p>Yol sınıfına göre genişler, 0,3 mm derindedir.</p></li>
-        <li><span class="swatch-water"></span><b>Su</b><p>Göl ve nehirler 0,6 mm derindedir.</p></li>
+        <li><span class="swatch-water"></span><b>Su</b><p>Deniz, göl ve nehirler 0,6 mm derindedir.</p></li>
         <li><span class="swatch-base"></span><b>Kaide</b><p>Varsayılan kalınlığı 2,5 mm’dir.</p></li>
       </ul>
     </section>
@@ -100,24 +100,22 @@
       <ol class="sources">
         <li><div><h3><code>height</code></h3><p>Etiketteki değer doğrudan kullanılır. Metre ve fit okunur.</p></div></li>
         <li><div><h3><code>building:levels</code></h3><p>Kat sayısı 3,2 metre ile çarpılır.</p></div></li>
-        <li><div><h3><code>--default-height-m</code></h3><p>İki etiket de yoksa varsayılan 9 metre uygulanır.</p></div></li>
+        <li><div><h3><code>--default-height-m</code></h3><p>İki etiket de yoksa varsayılan 9 metre uygulanır. <code>--vary-default-height</code> bunu en çok %20 değiştirir.</p></div></li>
       </ol>
     </section>
 
     <section class="section split" id="install">
       <div class="intro">
         <h2>Kur ve ilk modelini üret</h2>
-        <p>Python 3.11 veya üzeri gerekir. Paket henüz PyPI’da değil, depodan kurulur.</p>
+        <p>Python 3.11 veya üzeri gerekir. Paket PyPI’dan kurulur.</p>
       </div>
       <div class="steps">
-        <div><h3>Depodan kur</h3><div class="code"><button type="button" data-copy="step-1" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-1">git clone https://github.com/AtaCanYmc/skyline-3d.git
-cd skyline-3d
-python -m venv .venv
+        <div><h3>Kur</h3><div class="code"><button type="button" data-copy="step-1" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-1">python -m venv .venv
 source .venv/bin/activate
-pip install -e .</code></pre></div></div>
-        <div><h3>İnternetsiz dene</h3><div class="code"><button type="button" data-copy="step-2" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4237 --lon 27.1428 --radius 200 \
-  --input-osm tests/fixtures/sample_overpass.json \
-  --out deneme.stl</code></pre></div></div>
+pip install skyline-3d</code></pre></div></div>
+        <div><h3>Çerçeve ve yazı ekle</h3><div class="code"><button type="button" data-copy="step-2" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
+  --layers --frame --label "Izmir 38.419N 27.129E" \
+  --out konak.3mf</code></pre></div></div>
         <div><h3>Kendi şehrini üret</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
   --layers --preview onizleme.svg --out galata.3mf</code></pre></div></div>
       </div>
@@ -139,17 +137,17 @@ Vertices:   12672</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     79063.85 mm^3
+Volume:     76473.64 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  11736
-Vertices:   5870</code></pre></div></div>
+Triangles:  11866
+Vertices:   5935</code></pre></div></div>
       </div>
     </section>
 
     <section class="section split">
       <div class="intro">
         <h2>Yapay zeka aracından üret</h2>
-        <p>MCP sunucusu <code>build_model</code> ve <code>inspect_model</code> araçlarını sunar. <code>pip install -e ".[mcp]"</code> ile kur ve istemcine ekle. Var olan bir dosyanın üzerine yazmaz.</p>
+        <p>MCP sunucusu <code>build_model</code> ve <code>inspect_model</code> araçlarını sunar. <code>pip install "skyline-3d[mcp]"</code> ile kur ve istemcine ekle. Var olan bir dosyanın üzerine yazmaz.</p>
       </div>
       <div><div class="code"><button type="button" data-copy="mcp-config" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="mcp-config">{
   &quot;mcpServers&quot;: {
@@ -166,10 +164,10 @@ Vertices:   5870</code></pre></div></div>
         <p><a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">Yol haritasını gör</a></p>
       </div>
       <ul>
-        <li><h3>Deniz ve körfez</h3><p>Kıyı çizgisi henüz işlenmiyor. Açık deniz düz kaide olarak kalır.</p></li>
+        <li><h3>Açık deniz</h3><p>Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı denizde kalan kaide kuru kalır.</p></li>
         <li><h3>Arazi</h3><p>Zemin düzdür. Yokuşlar ve tepeler modele girmez.</p></li>
-        <li><h3>Köşeler</h3><p>Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir.</p></li>
-        <li><h3>Ufuk çizgisi modu</h3><p><code>--mode horizon</code> planlandı, henüz çalışmıyor.</p></li>
+        <li><h3>Köşeler</h3><p>Binalar dairesel bir alandan alınır, kaide karedir. Köşeler boş kalabilir. <code>--shape circle</code> bunu önler.</p></li>
+        <li><h3>Geniş alanlar</h3><p>Model tek parçadır. Şehri karolara bölmek yol haritasında.</p></li>
       </ul>
     </section>
   </main>

@@ -78,7 +78,7 @@
 
     <section class="section split">
       <div class="intro">
-        <h2>One colour or five separate objects</h2>
+        <h2>One colour or separate objects</h2>
         <p>The <code>--layers</code> flag adds water, parks and roads. An STL is a single part: water and roads are recessed, parks are raised. A 3MF keeps every layer as its own object, so you can assign a filament to each in your slicer.</p>
         <p>Use the STL and 3MF buttons above to see the difference.</p>
       </div>
@@ -86,7 +86,7 @@
         <li><span class="swatch-buildings"></span><b>Buildings</b><p>Raised to the height given in the tags.</p></li>
         <li><span class="swatch-parks"></span><b>Parks</b><p>Sit 0.3 mm above the base.</p></li>
         <li><span class="swatch-roads"></span><b>Roads</b><p>Widened by road class, 0.3 mm deep.</p></li>
-        <li><span class="swatch-water"></span><b>Water</b><p>Lakes and rivers are 0.6 mm deep.</p></li>
+        <li><span class="swatch-water"></span><b>Water</b><p>Sea, lakes and rivers are 0.6 mm deep.</p></li>
         <li><span class="swatch-base"></span><b>Base</b><p>2.5 mm thick by default.</p></li>
       </ul>
     </section>
@@ -100,24 +100,22 @@
       <ol class="sources">
         <li><div><h3><code>height</code></h3><p>The tagged value is used directly. Metres and feet are read.</p></div></li>
         <li><div><h3><code>building:levels</code></h3><p>The number of floors is multiplied by 3.2 metres.</p></div></li>
-        <li><div><h3><code>--default-height-m</code></h3><p>Without either tag, the default of 9 metres applies.</p></div></li>
+        <li><div><h3><code>--default-height-m</code></h3><p>Without either tag, the default of 9 metres applies. <code>--vary-default-height</code> varies it by up to 20%.</p></div></li>
       </ol>
     </section>
 
     <section class="section split" id="install">
       <div class="intro">
         <h2>Install it and build your first model</h2>
-        <p>You need Python 3.11 or newer. The package is not on PyPI yet, so install it from the repository.</p>
+        <p>You need Python 3.11 or newer. The package is on PyPI.</p>
       </div>
       <div class="steps">
-        <div><h3>Install from the repository</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">git clone https://github.com/AtaCanYmc/skyline-3d.git
-cd skyline-3d
-python -m venv .venv
+        <div><h3>Install</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">python -m venv .venv
 source .venv/bin/activate
-pip install -e .</code></pre></div></div>
-        <div><h3>Try it offline</h3><div class="code"><button type="button" data-copy="step-2" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4237 --lon 27.1428 --radius 200 \
-  --input-osm tests/fixtures/sample_overpass.json \
-  --out sample.stl</code></pre></div></div>
+pip install skyline-3d</code></pre></div></div>
+        <div><h3>Frame it and add a label</h3><div class="code"><button type="button" data-copy="step-2" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
+  --layers --frame --label "Izmir 38.419N 27.129E" \
+  --out konak.3mf</code></pre></div></div>
         <div><h3>Build your own city</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
   --layers --preview preview.svg --out galata.3mf</code></pre></div></div>
       </div>
@@ -139,17 +137,17 @@ Vertices:   12672</code></pre></div></div>
         <div data-city="konak" hidden><div class="code"><pre tabindex="0"><code id="report-konak">$ skyline-3d inspect konak.stl
 Path:       konak.stl
 Watertight: True
-Volume:     79063.85 mm^3
+Volume:     76473.64 mm^3
 Extents:    160.00 x 160.00 x 9.33 mm
-Triangles:  11736
-Vertices:   5870</code></pre></div></div>
+Triangles:  11866
+Vertices:   5935</code></pre></div></div>
       </div>
     </section>
 
     <section class="section split">
       <div class="intro">
         <h2>Build from an AI assistant</h2>
-        <p>The MCP server offers <code>build_model</code> and <code>inspect_model</code>. Install it with <code>pip install -e ".[mcp]"</code> and add it to your client. It never overwrites an existing file.</p>
+        <p>The MCP server offers <code>build_model</code> and <code>inspect_model</code>. Install it with <code>pip install "skyline-3d[mcp]"</code> and add it to your client. It never overwrites an existing file.</p>
       </div>
       <div><div class="code"><button type="button" data-copy="mcp-config" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="mcp-config">{
   &quot;mcpServers&quot;: {
@@ -166,10 +164,10 @@ Vertices:   5870</code></pre></div></div>
         <p><a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">See the roadmap</a></p>
       </div>
       <ul>
-        <li><h3>Sea and bays</h3><p>Coastlines are not processed yet. Open sea stays a flat base.</p></li>
+        <li><h3>Open water</h3><p>Sea needs a coastline that crosses the base. A base entirely at sea stays dry.</p></li>
         <li><h3>Terrain</h3><p>The ground is flat. Slopes and hills are not modelled.</p></li>
-        <li><h3>Corners</h3><p>Buildings come from a circular area, but the base is square. Corners can stay empty.</p></li>
-        <li><h3>Horizon mode</h3><p><code>--mode horizon</code> is planned and does not work yet.</p></li>
+        <li><h3>Corners</h3><p>Buildings come from a circular area, but the base is square. Corners can stay empty. <code>--shape circle</code> avoids this.</p></li>
+        <li><h3>Large areas</h3><p>A model is one piece. Splitting a city into tiles is on the roadmap.</p></li>
       </ul>
     </section>
   </main>

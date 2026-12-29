@@ -50,38 +50,45 @@
     "height": 9.326666831970215,
     "buildings": 263,
     "defaultHeightPercent": 96.2,
-    "volume": 79063.85465200548,
-    "triangles": 11736,
-    "vertices": 5870,
+    "volume": 76473.64057706867,
+    "triangles": 11866,
+    "vertices": 5935,
     "watertight": true,
     "layers": [
       {
         "name": "base",
-        "vertices": 1888,
-        "indices": 11316,
+        "vertices": 1960,
+        "indices": 11748,
         "positionOffset": 0,
-        "indexOffset": 11328
+        "indexOffset": 11760
+      },
+      {
+        "name": "water",
+        "vertices": 72,
+        "indices": 420,
+        "positionOffset": 58752,
+        "indexOffset": 59184
       },
       {
         "name": "roads",
         "vertices": 1880,
         "indices": 11172,
-        "positionOffset": 56592,
-        "indexOffset": 67872
+        "positionOffset": 60864,
+        "indexOffset": 72144
       },
       {
         "name": "parks",
         "vertices": 568,
         "indices": 3264,
-        "positionOffset": 112560,
-        "indexOffset": 115968
+        "positionOffset": 116832,
+        "indexOffset": 120240
       },
       {
         "name": "buildings",
         "vertices": 3699,
         "indices": 21114,
-        "positionOffset": 129024,
-        "indexOffset": 151220
+        "positionOffset": 133296,
+        "indexOffset": 155492
       }
     ]
   }
