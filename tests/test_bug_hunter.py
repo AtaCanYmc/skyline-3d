@@ -1,0 +1,246 @@
+"""Regression and adversarial edge-case tests from bug-hunter audit."""
+
+from __future__ import annotations
+
+import io
+import math
+import struct
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pytest
+import trimesh
+from shapely.geometry import Polygon, box
+
+from skyline_3d.cli import main
+from skyline_3d.core import (
+    coastline,
+    palette,
+    pipeline,
+    plate,
+    preview,
+    print_report,
+    render,
+    roofs,
+)
+from skyline_3d.core import terrain as terrain_mod
+from skyline_3d.core.export import MeshReport
+from skyline_3d.core.normalize import NormalizationResult
+
+
+def _build_minimal_tiff_header(
+    *,
+    width: int = 16,
+    height: int = 16,
+    block: int = 16,
+    lon_step: float = 0.001,
+    lat_step: float = 0.001,
+) -> bytes:
+    """Construct a minimal little-endian COG GeoTIFF header for parser edge-case testing."""
+    buf = bytearray(512)
+    buf[0:4] = b"II*\x00"
+    struct.pack_into("<I", buf, 4, 8)
+    # 12 IFD entries
+    entries = [
+        (256, 4, 1, width),
+        (257, 4, 1, height),
+        (258, 3, 1, 32),
+        (259, 3, 1, 8),
+        (317, 3, 1, 3),
+        (322, 4, 1, block),
+        (323, 4, 1, block),
+        (324, 4, 1, 256),
+        (325, 4, 1, 64),
+        (339, 3, 1, 3),
+        (33550, 12, 3, 300),
+        (33922, 12, 6, 340),
+    ]
+    struct.pack_into("<H", buf, 8, len(entries))
+    for i, (tag, kind, count, val) in enumerate(entries):
+        struct.pack_into("<HHII", buf, 10 + 12 * i, tag, kind, count, val)
+    struct.pack_into("<3d", buf, 300, lon_step, lat_step, 0.0)
+    struct.pack_into("<6d", buf, 340, 0.0, 0.0, 0.0, 27.0, 39.0, 0.0)
+    return bytes(buf)
+
+
+def test_pipeline_validates_width_and_radius_before_engrave_credit(tmp_path: Path) -> None:
+    out = tmp_path / "out.stl"
+    with pytest.raises(ValueError, match="width_mm"):
+        pipeline.build_model(38.4, 27.1, out, width_mm=0.0, engrave_credit=True)
+    with pytest.raises(ValueError, match="radius"):
+        pipeline.build_model(38.4, 27.1, out, radius_m=0.0, engrave_credit=True)
+    with pytest.raises(ValueError, match="width_mm"):
+        pipeline.build_model(38.4, 27.1, out, width_mm=math.nan, engrave_credit=True)
+
+
+def test_build_result_default_height_percent_zero_buildings() -> None:
+    empty_city = NormalizationResult(
+        buildings=[],
+        scale_mm_per_m=0.4,
+        width_mm=100.0,
+        depth_mm=100.0,
+        utm_epsg=32635,
+        total_input=0,
+        missing_height_count=0,
+        filtered_count=0,
+    )
+    report = MeshReport(
+        path=None,
+        is_watertight=True,
+        volume_mm3=1.0,
+        bounds_min_mm=(0.0, 0.0, 0.0),
+        bounds_max_mm=(1.0, 1.0, 1.0),
+        extents_mm=(1.0, 1.0, 1.0),
+        triangle_count=12,
+        vertex_count=8,
+    )
+    res = pipeline.BuildResult(report=report, city=empty_city)
+    assert res.default_height_percent == 0.0
+
+
+def test_terrain_parse_tile_header_rejects_zero_block_or_step() -> None:
+    bad_block = _build_minimal_tiff_header(block=0)
+    with pytest.raises(terrain_mod.TerrainError, match="invalid tile dimensions"):
+        terrain_mod.parse_tile_header(bad_block)
+
+    bad_step = _build_minimal_tiff_header(lon_step=0.0)
+    with pytest.raises(terrain_mod.TerrainError, match="invalid tile dimensions"):
+        terrain_mod.parse_tile_header(bad_step)
+
+    bad_width = _build_minimal_tiff_header(width=1)
+    with pytest.raises(terrain_mod.TerrainError, match="invalid tile dimensions"):
+        terrain_mod.parse_tile_header(bad_width)
+
+
+def test_terrain_request_handles_404_500_and_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_404(req: object, timeout: float) -> object:
+        raise urllib.error.HTTPError("https://example.test", 404, "Not Found", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_404)
+    assert terrain_mod._request("https://example.test", 0, 10, 5.0) is None
+
+    def raise_500(req: object, timeout: float) -> object:
+        raise urllib.error.HTTPError("https://example.test", 500, "Server Err", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_500)
+    with pytest.raises(terrain_mod.TerrainError, match="server error 500"):
+        terrain_mod._request("https://example.test", 0, 10, 5.0)
+
+    def raise_os(req: object, timeout: float) -> object:
+        raise OSError("connection reset")
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_os)
+    with pytest.raises(terrain_mod.TerrainError, match="download failed"):
+        terrain_mod._request("https://example.test", 0, 10, 5.0)
+
+
+def test_terrain_cache_write_failure_cleans_up_tmp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        terrain_mod,
+        "_read_tile",
+        lambda south, west, lats, lons, timeout: np.full(lats.shape, 10.0),
+    )
+
+    def fail_replace(self: Path, target: Path) -> Path:
+        raise OSError("read-only filesystem")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    grid = terrain_mod.fetch_elevation(38.4, 27.1, 200.0, cache_dir=tmp_path, use_cache=True)
+    assert grid is not None
+    # Ensure no leaked .tmp file remains in cache_dir.
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_build_ground_validates_grid_and_dimensions() -> None:
+    valid_grid = np.linspace(0.0, 50.0, 24 * 24).reshape(24, 24)
+    with pytest.raises(ValueError, match="radius"):
+        terrain_mod.build_ground(valid_grid, radius_m=0.0, width_mm=160.0)
+    with pytest.raises(ValueError, match="width_mm"):
+        terrain_mod.build_ground(valid_grid, radius_m=200.0, width_mm=-10.0)
+    with pytest.raises(ValueError, match="elevation grid shape"):
+        terrain_mod.build_ground(np.zeros((4, 4)), radius_m=200.0, width_mm=160.0)
+    with pytest.raises(ValueError, match="elevation grid shape"):
+        terrain_mod.build_ground(np.zeros((24, 20)), radius_m=200.0, width_mm=160.0)
+
+
+def test_roofs_degenerate_footprint_and_zero_height_stagger() -> None:
+    collinear = Polygon([(0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (0.0, 0.0)])
+    with pytest.raises(ValueError, match="degenerate|zero-width"):
+        roofs.roof_span(collinear)
+
+    zero_roof = roofs.Roof(shape="gabled", height_mm=0.0, points=((0.0, 0.0, 0.0),))
+    assert roofs.stagger_roof(zero_roof, 5) == zero_roof
+
+
+def test_coastline_handles_non_convex_area_multi_intersection() -> None:
+    # C-shaped non-convex area where a single coastline segment crosses twice (MultiLineString).
+    c_shape = box(0.0, 0.0, 20.0, 20.0).difference(box(0.0, 6.0, 12.0, 14.0))
+    # Coastline runs south-to-north at x=5 (left=west=land, right=east=sea).
+    sea = coastline.sea_from_coastlines([[(5.0, -2.0), (5.0, 22.0)]], c_shape)
+    assert sea is not None
+    assert sea.area == pytest.approx(c_shape.difference(box(0.0, 0.0, 5.0, 20.0)).area, rel=1e-2)
+
+
+def test_print_report_rejects_empty_parts() -> None:
+    with pytest.raises(ValueError, match="empty model"):
+        print_report.print_report({})
+
+
+def test_preview_html_escapes_script_tag_and_rejects_empty(tmp_path: Path) -> None:
+    colors = palette.parse_palette(None)
+    with pytest.raises(ValueError, match="empty model"):
+        preview.render_preview_html(
+            {}, tmp_path / "empty.html", colors=colors, title="t", credit="c"
+        )
+
+    zero_mesh = trimesh.Trimesh(vertices=[[0, 0, 0], [0, 0, 0], [0, 0, 0]], faces=[[0, 1, 2]])
+    with pytest.raises(ValueError, match="zero-size"):
+        preview.render_preview_html(
+            {"buildings": zero_mesh}, tmp_path / "zero.html", colors=colors, title="t", credit="c"
+        )
+
+    box_mesh = trimesh.creation.box((10.0, 10.0, 5.0))
+    out_html = preview.render_preview_html(
+        {"</script><img src=x>": box_mesh},
+        tmp_path / "safe.html",
+        colors={"</script><img src=x>": "#FFFFFF"},
+        title="</script>",
+        credit="</script>",
+    )
+    html_text = out_html.read_text(encoding="utf-8")
+    # Embedded JSON must not contain a raw </script> closing tag.
+    assert '"</script>' not in html_text
+    assert r"<\/script>" in html_text
+
+
+def test_render_image_rejects_empty_and_backface_only() -> None:
+    colors = palette.parse_palette(None)
+    with pytest.raises(ValueError, match="empty model"):
+        render.render_image({}, colors)
+    with pytest.raises(ValueError, match="no triangles"):
+        render.render_image({"buildings": trimesh.Trimesh()}, colors)
+
+
+def test_plate_validation_edge_cases() -> None:
+    for bad_w in (0.0, -5.0, math.nan, math.inf):
+        with pytest.raises(ValueError, match="width_mm"):
+            plate.plate_outline("square", bad_w)
+    with pytest.raises(ValueError, match="at least one line"):
+        plate.back_text_geometry((), 160.0)
+
+
+def test_cli_inspect_omits_blank_line_when_no_checks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A thin horizontal triangle plate with no vertical walls has no thin-wall report.
+    flat = trimesh.creation.box((10.0, 10.0, 0.2))
+    p = tmp_path / "flat.stl"
+    flat.export(str(p), file_type="stl")
+    code = main(["inspect", str(p)])
+    assert code == 0
+    out = capsys.readouterr().out
+    assert not out.endswith("\n\n")

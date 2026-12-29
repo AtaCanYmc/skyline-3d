@@ -130,7 +130,11 @@ def _shade(
 
 def render_image(layers: dict[str, trimesh.Trimesh], colors: dict[str, str]) -> np.ndarray:
     """Draw the layers in perspective and return an image of 8-bit RGB pixels."""
+    if not layers:
+        raise ValueError("Cannot render image for an empty model.")
     corners = np.concatenate([mesh.triangles for mesh in layers.values()])
+    if len(corners) == 0:
+        raise ValueError("Cannot render image for a model with no triangles.")
     tint = np.concatenate(
         [np.tile(hex_to_rgb(colors[name]), (len(m.faces), 1)) for name, m in layers.items()]
     )
@@ -151,6 +155,8 @@ def render_image(layers: dict[str, trimesh.Trimesh], colors: dict[str, str]) -> 
     camera = center - forward * 3.0 * float(np.linalg.norm(extents))
 
     facing = np.einsum("ij,ij->i", normals, camera - corners[:, 0]) > 0.0
+    if not facing.any():
+        raise ValueError("Model has no visible front-facing triangles.")
     corners, tint, normals = corners[facing], tint[facing], normals[facing]
     relative = corners - camera
     distance = relative @ forward

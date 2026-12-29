@@ -161,14 +161,29 @@ def parse_tile_header(header: bytes) -> _TileLayout:
         layout = (tags[258], tags[259], tags[317], tags[339], tags[322] == tags[323])
         if layout != ((32,), (8,), (3,), (3,), True):
             raise ValueError("unexpected sample format")
+        width, height, block = tags[256][0], tags[257][0], tags[322][0]
+        offsets, sizes = tags[324], tags[325]
+        lon_step, lat_step = tags[33550][0], tags[33550][1]
+        if (
+            width < 2
+            or height < 2
+            or block <= 0
+            or not offsets
+            or len(offsets) != len(sizes)
+            or not math.isfinite(lon_step)
+            or lon_step <= 0.0
+            or not math.isfinite(lat_step)
+            or lat_step <= 0.0
+        ):
+            raise ValueError("invalid tile dimensions or steps")
         return _TileLayout(
-            width=tags[256][0],
-            height=tags[257][0],
-            block=tags[322][0],
-            offsets=tags[324],
-            sizes=tags[325],
-            lon_step=tags[33550][0],
-            lat_step=tags[33550][1],
+            width=width,
+            height=height,
+            block=block,
+            offsets=offsets,
+            sizes=sizes,
+            lon_step=lon_step,
+            lat_step=lat_step,
             west=tags[33922][3],
             north=tags[33922][4],
         )
@@ -280,14 +295,18 @@ def fetch_elevation(
     grid = elevation.reshape(size, size)
 
     if use_cache:
+        tmp_path: Path | None = None
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 dir=cache_file.parent, suffix=".tmp", delete=False
             ) as tmp:
+                tmp_path = Path(tmp.name)
                 np.save(tmp, grid)
-            Path(tmp.name).replace(cache_file)
+            tmp_path.replace(cache_file)
         except OSError as exc:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
             logger.warning("Could not write cache file %s: %s", cache_file, exc)
     return grid
 
@@ -379,10 +398,24 @@ def build_ground(
         raise ValueError(
             f"Invalid terrain style {style!r}: expected one of {', '.join(TERRAIN_STYLES)}."
         )
+    if not math.isfinite(radius_m) or radius_m <= 0.0:
+        raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
+    if not math.isfinite(width_mm) or width_mm <= 0.0:
+        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
     if not math.isfinite(vertical_scale) or vertical_scale <= 0.0:
         raise ValueError(f"Invalid terrain scale {vertical_scale!r}: expected finite value > 0.")
     if not math.isfinite(step_mm) or step_mm < 0.2:
         raise ValueError(f"Invalid terrain step {step_mm!r}: expected 0.2 mm or more.")
+    min_grid = 2 * MARGIN_SAMPLES + 4
+    if (
+        elevation.ndim != 2
+        or elevation.shape[0] != elevation.shape[1]
+        or elevation.shape[0] < min_grid
+    ):
+        raise ValueError(
+            f"Invalid elevation grid shape {elevation.shape}: "
+            f"expected square 2D array with side >= {min_grid}."
+        )
     ground = remove_buildings(elevation)
     inner = elevation.shape[0] - 1 - 2 * MARGIN_SAMPLES
     positions = MARGIN_SAMPLES + np.linspace(0.0, inner, GROUND_CELLS + 1)

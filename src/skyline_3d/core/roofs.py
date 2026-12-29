@@ -35,6 +35,8 @@ def stagger_roof(roof: Roof, index: int) -> Roof:
 
     Ridges that touch in a single point leave a non-manifold edge there.
     """
+    if roof.height_mm <= 0.0:
+        return roof
     factor = 1.0 - (index % _STAGGER_COUNT) * _STAGGER_MM / roof.height_mm
     return replace(roof, points=tuple((x, y, rise * factor) for x, y, rise in roof.points))
 
@@ -95,11 +97,16 @@ def _axes(
     footprint: Polygon | MultiPolygon,
 ) -> tuple[tuple[float, float], tuple[float, float], float, float]:
     """Return the long unit axis, the short unit axis and both lengths."""
-    corners = list(footprint.minimum_rotated_rectangle.exterior.coords)
+    rect = footprint.minimum_rotated_rectangle
+    if not isinstance(rect, Polygon) or rect.is_empty:
+        raise ValueError("Cannot compute roof axes for a degenerate footprint.")
+    corners = list(rect.exterior.coords)
     sides = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(corners[:2], corners[1:3], strict=True)]
     (long, long_mm), (short, short_mm) = sorted(
         ((side, math.hypot(*side)) for side in sides), key=lambda item: -item[1]
     )
+    if short_mm <= 0.0 or long_mm <= 0.0:
+        raise ValueError("Cannot compute roof axes for a zero-width footprint.")
     return (
         (long[0] / long_mm, long[1] / long_mm),
         (short[0] / short_mm, short[1] / short_mm),

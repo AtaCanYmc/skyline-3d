@@ -61,6 +61,8 @@ def plate_outline(shape: str, width_mm: float) -> Polygon:
     """Return the plate outline inside the square from the origin to width_mm."""
     if shape not in SHAPES:
         raise ValueError(f"Invalid shape {shape!r}: expected one of {', '.join(SHAPES)}.")
+    if not math.isfinite(width_mm) or width_mm <= 0.0:
+        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
     if shape == "square":
         return box(0.0, 0.0, width_mm, width_mm)
     half = width_mm / 2.0
@@ -197,6 +199,8 @@ def label_geometry(
 
 def back_text_geometry(lines: tuple[str, ...], width_mm: float) -> Polygon | MultiPolygon:
     """Lay out centered lines for the underside, readable when the model is turned over."""
+    if not lines:
+        raise ValueError("Engraved credit requires at least one line of text.")
     layouts = []
     for line in lines:
         strokes = text_strokes(line)
