@@ -18,6 +18,7 @@ from skyline_3d.core import build_model, find_place, osm, places, terrain
 from skyline_3d.core.export import read_parts, validate_mesh
 from skyline_3d.core.mesh_blocks import (
     SEAMS_MM,
+    _build_layers,
     _build_mesh,
     _survives_file_roundtrip,
     build_blocks_layers,
@@ -219,6 +220,30 @@ def test_rotation_moves_buildings_and_keeps_their_size() -> None:
     assert after.geometry.area == pytest.approx(before.geometry.area, rel=1e-3)
 
 
+@pytest.mark.parametrize("shape", ["skillion", "gabled", "hipped"])
+@pytest.mark.parametrize("direction", ["N", "90", "200"])
+def test_roof_direction_turns_with_the_city(shape: str, direction: str) -> None:
+    ring = [at(x, y) for x, y in ((-20, -10), (20, -10), (20, 10), (-20, 10), (-20, -10))]
+    tags = {"height": "20", "roof:shape": shape, "roof:height": "6", "roof:direction": direction}
+    raw = [RawBuilding("way/1", [ring], [], tags)]
+
+    def ridge(rotate_deg: float) -> np.ndarray:
+        roof = city(raw, rotate_deg=rotate_deg).buildings[0].roof
+        assert roof is not None
+        top = max(z for _, _, z in roof.points)
+        return np.array(sorted((x - 50.0, y - 50.0) for x, y, z in roof.points if z > top - 0.01))
+
+    for turn in (90.0, 30.0):
+        angle = math.radians(turn)
+        x, y = ridge(0.0).T
+        expected = np.column_stack(
+            [x * math.cos(angle) + y * math.sin(angle), y * math.cos(angle) - x * math.sin(angle)]
+        )
+        distances = np.linalg.norm(ridge(turn)[:, None] - expected[None], axis=2)
+        assert distances.min(axis=1).max() < 0.05
+        assert distances.min(axis=0).max() < 0.05
+
+
 def test_elevation_turns_with_the_city(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # The ground rises to the north.
     monkeypatch.setattr(
@@ -359,6 +384,27 @@ def test_highlight_includes_all_parts_of_a_building() -> None:
     assert total == pytest.approx(plain["buildings"].volume, rel=1e-3)
     for mesh in marked.values():
         assert_printable(mesh)
+
+
+def test_highlight_shares_a_corner_with_an_overlapping_neighbour() -> None:
+    # On terrain, footprints of different buildings may overlap.
+    def block(osm_id: str, width: float, depth: float, angle: float, height: str) -> RawBuilding:
+        cos, sin = math.cos(angle), math.sin(angle)
+        corners = ((0, 0), (-width, 0), (-width, -depth), (0, -depth), (0, 0))
+        ring = [at(20 + u * cos - v * sin, 10 + u * sin + v * cos) for u, v in corners]
+        return RawBuilding(osm_id, [ring], [], {"height": height})
+
+    pinched = []
+    for degrees in range(0, 180, 2):
+        angle = math.radians(degrees)
+        raw = [block("way/1", 20, 10, angle, "8"), block("way/2", 6, 30, angle, "40")]
+        result = city(raw, highlight=["way/1"], uneven_ground=True)
+        # Without the retries, which can hide a pinched edge.
+        layers = _build_layers(result, base_mm=2.5, style=PlateStyle(), seam_overlap_mm=SEAMS_MM[0])
+        assert layers["highlight"].volume > 0.0
+        if not all(_survives_file_roundtrip(mesh) for mesh in layers.values()):
+            pinched.append(degrees)
+    assert not pinched
 
 
 def test_every_building_can_be_highlighted() -> None:

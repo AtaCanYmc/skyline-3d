@@ -522,7 +522,7 @@ def normalize_buildings(
         shape = roof_shape(raw.tags)
         roof = None
         if shape is not None and roof_mm >= MIN_ROOF_MM:
-            roof = build_roof(raw.tags, shape, geom, roof_mm)
+            roof = build_roof(raw.tags, shape, geom, roof_mm, north_deg=rotate_deg)
         return NormalizedBuilding(
             osm_id=raw.osm_id,
             geometry=filtered,
