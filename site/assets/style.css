@@ -129,6 +129,12 @@ input[type="range"]::-moz-range-thumb { width: 1.5rem; height: 2.1rem; border: 0
 .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .steps > div { display: grid; gap: 0.6rem; min-width: 0; }
 
+/* Gallery */
+.gallery { background: var(--water-deep); color: var(--white); }
+.gallery ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 2.5rem 1.5rem; }
+.gallery li { display: grid; gap: 0.5rem; align-content: start; }
+.gallery img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: var(--water); margin-bottom: 0.4rem; }
+
 /* Command builder */
 .builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .builder fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
