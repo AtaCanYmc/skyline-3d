@@ -8,6 +8,7 @@ import json
 import zlib
 from pathlib import Path
 from string import Template
+from typing import Any
 
 import numpy as np
 import trimesh
@@ -137,7 +138,7 @@ def render_preview_html(
     entries = []
     for name, mesh in layers.items():
         positions = np.clip(np.round((mesh.vertices - low) / step), 0, 65535).astype("<u2")
-        entry = {"name": name, "color": hex_to_rgb(colors[name])}
+        entry: dict[str, Any] = {"name": name, "color": hex_to_rgb(colors[name])}
         entry |= {"vertices": len(positions), "indices": int(mesh.faces.size)}
         entry["positionOffset"] = len(blob)
         blob += positions.tobytes()

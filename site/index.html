@@ -21,6 +21,7 @@
   <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/style.css">
   <script type="module" src="assets/viewer.js"></script>
+  <script type="module" src="assets/builder.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">İçeriğe geç</a>
@@ -28,6 +29,7 @@
     <header class="bar">
       <a class="name" href="./">skyline-3d</a>
       <a href="#install">Kurulum</a>
+      <a href="#builder">Komut hazırla</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md#dokümantasyon">Dokümantasyon</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d">GitHub</a>
       <a href="en/" lang="en" hreflang="en">English</a>
@@ -122,7 +124,42 @@ pip install skyline-3d</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split white">
+    <section class="section split white" id="builder">
+      <div class="intro">
+        <h2>Komutunu hazırla</h2>
+        <p>Modelin nasıl görüneceğini seç, sonra komutu veya saklayıp değiştirebileceğin tarifi kopyala. Form tarayıcında çalışır, hiçbir yere veri göndermez.</p>
+        <noscript><p class="note">Form için JavaScript gerekir. Bütün seçenekler <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md#cli-kullanımı">README</a> dosyasında.</p></noscript>
+      </div>
+      <form id="builder-form" class="builder" hidden novalidate autocomplete="off" data-empty="Bir yer adı yaz." data-command-hint="Üretmeden önce seçenekleri ve boyutu denetlemek için --dry-run ekle." data-recipe-hint="{file} adıyla kaydet, sonra çalıştır: skyline-3d build --config {file}">
+        <div class="fields">
+          <label class="wide">Yer<input name="place" value="Galata Kulesi, İstanbul" maxlength="200"></label>
+          <label>Alanın genişliği, metre<input name="across" type="number" value="500" min="50" max="20000" step="any" required></label>
+          <label>Model genişliği, mm<input name="width" type="number" value="160" min="40" max="2000" step="any" required></label>
+          <label>Kaide<select name="shape"><option value="square">Kare</option><option value="circle">Daire</option><option value="octagon">Sekizgen</option></select></label>
+          <label>Renkler<select name="palette"><option>classic</option><option>night</option><option>terracotta</option></select></label>
+          <label>Çerçevedeki yazı<input name="label" value="Galata" maxlength="80"></label>
+          <label>Yazıcıya göre böl<input name="bed" placeholder="220x220x250" pattern="\d+(\.\d+)?x\d+(\.\d+)?x\d+(\.\d+)?" title="Milimetre olarak genişlik x derinlik x yükseklik, örneğin 220x220x250"></label>
+        </div>
+        <div class="switches">
+          <label><input type="checkbox" name="layers" checked>Su, park ve yollar</label>
+          <label><input type="checkbox" name="terrain">Tepeler</label>
+          <label><input type="checkbox" name="frame" checked>Çerçeve</label>
+          <label><input type="checkbox" name="preview" checked>3D önizleme sayfası</label>
+        </div>
+        <fieldset>
+          <legend>Sonuç</legend>
+          <div class="choice">
+            <label><input type="radio" name="result" value="command" checked>Komut</label>
+            <label><input type="radio" name="result" value="recipe">Tarif</label>
+          </div>
+        </fieldset>
+        <p id="built-problem" class="note" role="status" hidden></p>
+        <div class="code"><button type="button" data-copy="built" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="built"></code></pre></div>
+        <p id="built-hint"></p>
+      </form>
+    </section>
+
+    <section class="section split">
       <div class="intro">
         <h2>Basmadan önce denetle</h2>
         <p>Her model yazılmadan önce iki şart aranır: açık kenar olmamalı ve hacim pozitif olmalı. <code>inspect</code> aynı denetimi var olan bir STL veya 3MF dosyasında çalıştırır.</p>
@@ -149,7 +186,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split">
+    <section class="section split white">
       <div class="intro">
         <h2>Yapay zeka aracından üret</h2>
         <p>MCP sunucusu <code>find_place</code>, <code>build_model</code> ve <code>inspect_model</code> araçlarını sunar. <code>pip install "skyline-3d[mcp]"</code> ile kur ve istemcine ekle. Var olan bir dosyanın üzerine yazmaz.</p>

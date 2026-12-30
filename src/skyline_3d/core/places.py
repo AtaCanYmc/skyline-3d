@@ -91,7 +91,7 @@ def _read_cached(cache_file: Path) -> dict[str, Any] | None:
     return entry
 
 
-def _place(name: object, lat: object, lon: object, osm_id: object) -> Place:
+def _place(name: Any, lat: Any, lon: Any, osm_id: Any) -> Place:
     place = Place(name=str(name), lat=float(lat), lon=float(lon), osm_id=str(osm_id))
     validate_coordinates(place.lat, place.lon, 1.0)
     return place

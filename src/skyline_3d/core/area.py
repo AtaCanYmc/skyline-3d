@@ -43,7 +43,7 @@ def _largest(geom: Polygon | MultiPolygon) -> Polygon:
     return Polygon(max(pieces, key=lambda piece: piece.area).exterior)
 
 
-def _outer_rings(node: object, depth: int = 0) -> list[object]:
+def _outer_rings(node: object, depth: int = 0) -> list[Any]:
     """Collect the outer ring of every polygon in a GeoJSON object."""
     if not isinstance(node, dict) or depth > _MAX_DEPTH:
         return []
@@ -61,14 +61,14 @@ def _outer_rings(node: object, depth: int = 0) -> list[object]:
     return [polygon[0] for polygon in polygons if isinstance(polygon, list) and polygon]
 
 
-def _read_document(path: Path) -> object:
+def _read_document(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8-sig"))
     except (ValueError, RecursionError) as exc:
         raise AreaError(f"Area file {path} is not valid GeoJSON: {exc}") from exc
 
 
-def _read_rings(document: object, label: str) -> list[np.ndarray]:
+def _read_rings(document: Any, label: str) -> list[np.ndarray]:
     rings = []
     for ring in _outer_rings(document):
         try:

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from skyline_3d import __version__
+from skyline_3d.completion import SHELLS, completion_script
 from skyline_3d.core import (
     EXPECTED_ERRORS,
     BuildResult,
@@ -45,6 +46,8 @@ from skyline_3d.wizard import ask_recipe
 
 DEFAULT_FRAME_MM = 5.0
 OLD_DATA_DAYS = 90
+# Values that shell completion offers for options that also take other ones.
+SUGGESTIONS = {"--palette": tuple(PALETTES), "--tiles": (AUTO,)}
 
 
 def _add_build_options(parser: argparse.ArgumentParser) -> None:
@@ -362,6 +365,11 @@ def _build_parser(*, only_given: bool = False) -> argparse.ArgumentParser:
 
     subparsers.add_parser("schema", help="Print a JSON schema that lets editors check recipes.")
 
+    completion_p = subparsers.add_parser(
+        "completion", help="Print a script that completes commands and flags in a shell."
+    )
+    completion_p.add_argument("shell", choices=SHELLS, help="The shell to complete in.")
+
     inspect_p = subparsers.add_parser("inspect", help="Inspect an STL or 3MF mesh file.")
     inspect_p.add_argument("path", type=Path, help="Path to the mesh file.")
     inspect_p.add_argument(
@@ -524,7 +532,9 @@ class _Progress:
 
 def _cmd_batch(args: argparse.Namespace) -> int:
     """Build every recipe, also after one fails, and end with a summary."""
-    lines, written, failures = [], {}, 0
+    lines: list[str] = []
+    written: dict[Path, Path] = {}
+    failures = 0
     for recipe in args.recipes:
         print(f"== {recipe}", flush=True)
         try:
@@ -624,22 +634,22 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             dry_run=dry_run,
             progress=progress,
         )
-    print(_format_plan(result) if result.report is None else _format_report(result.report))
+    print(_format_plan(result) if result.built is None else _format_report(result.report))
     for tile in result.tiles:
         x, y, z = tile.extents_mm
         print(f"Tile:       {tile.path} ({x:.1f} x {y:.1f} x {z:.1f} mm)")
     if result.split_text:
         print("Note:       the text on the frame is longer than a tile, so a cut runs through it.")
     if result.area is not None:
-        area = result.area
-        dropped = area.piece_count - 1
+        used = result.area
+        dropped = used.piece_count - 1
         note = ""
         if dropped:
             pieces = "piece was" if dropped == 1 else "pieces were"
             note = f". {dropped} smaller {pieces} left out"
         print(
-            f"Area:       {2.0 * area.radius_m:.0f} m across, center {area.lat:.6f}, "
-            f"{area.lon:.6f}{note}"
+            f"Area:       {2.0 * used.radius_m:.0f} m across, center {used.lat:.6f}, "
+            f"{used.lon:.6f}{note}"
         )
     print(
         f"Buildings:  {result.city.building_count} "
@@ -706,6 +716,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_build(args, quiet=quiet, dry_run=dry_run)
         if args.command == "new":
             return _cmd_new(args)
+        if args.command == "completion":
+            print(completion_script(args.shell, parser, SUGGESTIONS))
+            return 0
         if args.command == "schema":
             print(json.dumps(recipe_schema(_add_build_options), indent=2))
             return 0

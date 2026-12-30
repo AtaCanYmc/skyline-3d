@@ -157,9 +157,8 @@ def building_solids(
         envelope = Manifold.hull_points(np.asarray(corners, dtype=np.float64))
     solids: list[Manifold] = []
     footprint = building.geometry
-    if clip_box is not None:
-        footprint = _offset_seam(footprint, seam_overlap_mm, clip_box)
-    for poly in _iter_polygons(footprint):
+    grown = footprint if clip_box is None else _offset_seam(footprint, seam_overlap_mm, clip_box)
+    for poly in _iter_polygons(grown):
         solid = extrude_polygon(poly, z_bottom=z_bottom, height=top - z_bottom)
         if solid is None:
             logger.debug("Skipped empty extrusion for %s", building.osm_id)
@@ -245,7 +244,7 @@ class _Site:
         of a few microns would stay between the water and the edge.
         """
         cut = self.water(geom, depth=depth, above=None, grow=grow)
-        if cut is None or self.outline is None:
+        if cut is None or geom is None or self.outline is None:
             return cut
         rim = self.clip_box.boundary.buffer(_RIM_REACH_MM / 5.0)
         solids = [cut]
@@ -384,8 +383,11 @@ def _build_trim(
         body = extrude_polygon(set_precision(rim, GRID_MM), z_bottom=0.0, height=top)
     else:
         body = build_frame_body(outline, frame_mm=style.frame_mm, base_mm=base_mm)
-    trim = {"frame": body - extrude_polygon(opening, z_bottom=-1.0, height=top + 2.0)}
-    texts = []
+    hole = extrude_polygon(opening, z_bottom=-1.0, height=top + 2.0)
+    if body is None or hole is None:
+        raise RuntimeError("The frame produced an empty mesh.")
+    trim = {"frame": body - hole}
+    texts: list[Polygon | MultiPolygon] = []
     if style.has_text:
         if isinstance(normalized.shape, Polygon):
             raise ValueError(
@@ -570,7 +572,12 @@ def _build_layers(
     for bldg, foot in zip(normalized.buildings, feet, strict=True):
         below = 0.0 if ground is None else foot - ground.range_below(bldg.geometry)[0] + 0.2
 
-        def grown(seams: float, bldg=bldg, foot=foot, below=below) -> list[Manifold]:
+        def grown(
+            seams: float,
+            bldg: NormalizedBuilding = bldg,
+            foot: float = foot,
+            below: float = below,
+        ) -> list[Manifold]:
             return building_solids(
                 bldg,
                 z_bottom=base_mm + foot - below,

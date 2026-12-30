@@ -31,7 +31,7 @@ ARGS ?=
 FIXTURE := --lat 38.4237 --lon 27.1428 --radius 200 --input-osm tests/fixtures/sample_overpass.json
 
 .PHONY: help setup hooks install install-dev install-mcp install-all \
-        lint format format-check fix check test test-cov pre-commit ci \
+        lint format format-check fix typecheck check test test-cov pre-commit ci \
         demo demo-layers build inspect izmir-konak izmir-bayrakli istanbul-galata \
         site site-models mcp version dist dist-check clean clean-out clean-cache
 
@@ -79,7 +79,10 @@ fix: ## Apply automatic lint fixes, then format
 	$(BIN)ruff check --fix .
 	$(BIN)ruff format .
 
-check: lint format-check ## Run lint and format checks
+typecheck: ## Check the type annotations with mypy
+	$(BIN)mypy
+
+check: lint format-check typecheck ## Run lint, format and type checks
 
 test: ## Run the tests (ARGS="-k cache" to filter)
 	$(BIN)pytest $(ARGS)
