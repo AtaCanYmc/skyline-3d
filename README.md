@@ -110,6 +110,12 @@ The label of a skyline lies on the foot in front of it. With `--layers` and `.3m
 
 The images also use `--vary-default-height` and are drawn with the colors of the website viewer. The file itself uses `--palette`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
 
+### Streets, Squares and Rails
+
+![Berlin Mitte with Hackescher Markt, wide streets and bridges over the Spree](docs/assets/mitte-streets.png)
+
+The `roads` layer holds streets up to living streets, pedestrian streets and squares, and rail and tram tracks on the surface. Lawns, fountains and buildings on a square stay visible. Tunnels, footpaths and cycleways are left out. Tracks and lanes that lie too close together to print the ground between them are merged.
+
 ### Building Parts, Roofs and Bridges
 
 | Manhattan | Île de la Cité, Paris |
@@ -221,6 +227,7 @@ skyline-3d batch konak.toml galata.toml
 
 - Flags on the command line win over the recipe. Switches can be turned off again, for example with `--no-layers`.
 - Paths in a recipe are relative to the recipe file.
+- The map changes every day. Add `data = "konak-data.json"` to keep the map, elevation and place data of the first build. Later builds use this file, need no network and give the same model with the same version of `skyline-3d`.
 - `batch` builds all recipes, also after one fails, and ends with a summary. The exit code is `1` if any recipe failed.
 - Editors that support JSON schemas for `TOML`, such as VS Code with Even Better TOML, complete and check a recipe that starts with this line:
 
@@ -275,7 +282,7 @@ The [command line guide](docs/CLI.md) explains the options in groups, the combin
 | `--default-height-m` | Height for buildings without a height tag, in meters. | `9.0` |
 | `--vary-default-height` | Varies default heights by up to 20% per building. Tagged heights are kept. | Off |
 | `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
-| `--layers` | Adds sea, water, park and road layers. | Off |
+| `--layers` | Adds sea, water, parks, and roads with squares and rails. | Off |
 | `--palette` | Colors of a layered `3MF`: `classic`, `night`, `terracotta`, or pairs such as `night,water=#0F5C78`. | `classic` |
 | `--rotate` | Turns the city clockwise on the base, in degrees. | `0` |
 | `--route` | `GPX` file whose tracks and routes are raised on the ground. | None |
@@ -297,6 +304,7 @@ The [command line guide](docs/CLI.md) explains the options in groups, the combin
 | `--terrain-step-mm` | Height of one step in millimeters, `0.2` or more. | `1.0` |
 | `--engrave-credit` | Engraves the map credit, scale and coordinates into the underside. Requires `--base-mm 1.5` or more. | Off |
 | `--preview` | Path for a preview: `.html` page, `.png` picture or `.svg` plan. | None |
+| `--data` | `JSON` file that keeps the downloaded data. Later builds read it and need no network. | None |
 | `--input-osm` | Reads a local Overpass JSON file instead of the network. | None |
 | `--cache-dir` | Cache directory for map and elevation data. | `~/.cache/skyline-3d` |
 | `--no-cache` | Skips the cache and requests fresh data. | Off |
@@ -387,7 +395,7 @@ result = build_model(
 | `TerrainOptions` | Shape of the ground. Passing it turns the terrain on. |
 | `SkylineOptions` | Bearing and depth. Passing it selects `horizon`. |
 | `TileOptions` | Tiles, printer size and holes. |
-| `DataOptions` | Local input file and cache. |
+| `DataOptions` | Saved data, local input file and cache. |
 
 The package ships type annotations, so editors and type checkers know every option.
 

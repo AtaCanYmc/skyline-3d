@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import logging
 import shlex
@@ -26,6 +27,7 @@ from skyline_3d.core import (
     inspect_print,
 )
 from skyline_3d.core.area import read_area
+from skyline_3d.core.data_file import DataFile
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M
@@ -285,6 +287,12 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
         help="Bypass local Overpass disk cache.",
     )
     parser.add_argument(
+        "--data",
+        type=Path,
+        default=None,
+        help="JSON file that keeps the downloaded data. Later builds read it and need no network.",
+    )
+    parser.add_argument(
         "--input-osm",
         type=Path,
         default=None,
@@ -427,7 +435,7 @@ def _format_checks(checks: PrintReport, bed: str | None) -> str:
     return "\n".join(lines)
 
 
-def _resolve_area(args: argparse.Namespace) -> Path | dict[str, Any] | None:
+def _resolve_area(args: argparse.Namespace, data: DataFile | None) -> Path | dict[str, Any] | None:
     """Return the area, after looking up its name and showing the match."""
     if args.area_name is None:
         return args.area
@@ -435,6 +443,7 @@ def _resolve_area(args: argparse.Namespace) -> Path | dict[str, Any] | None:
         raise ValueError("Use --area-name without --area, --place, --lat and --lon.")
     match = find_area(
         args.area_name,
+        data=data,
         cache_dir=args.cache_dir,
         use_cache=not args.no_cache,
         endpoint=args.geocoder_url,
@@ -446,7 +455,9 @@ def _resolve_area(args: argparse.Namespace) -> Path | dict[str, Any] | None:
     return match.outline
 
 
-def _resolve_center(args: argparse.Namespace) -> tuple[float | None, float | None]:
+def _resolve_center(
+    args: argparse.Namespace, data: DataFile | None
+) -> tuple[float | None, float | None]:
     """Return the coordinates, after looking up a place name and showing the match."""
     if args.area is not None or args.area_name is not None:
         if args.place is not None:
@@ -462,6 +473,7 @@ def _resolve_center(args: argparse.Namespace) -> tuple[float | None, float | Non
         raise ValueError("Use either --place or --lat and --lon, not both.")
     place = find_place(
         args.place,
+        data=data,
         cache_dir=args.cache_dir,
         use_cache=not args.no_cache,
         endpoint=args.geocoder_url,
@@ -586,8 +598,9 @@ def _cmd_new(args: argparse.Namespace) -> int:
 
 
 def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool = False) -> int:
-    area = _resolve_area(args)
-    lat, lon = _resolve_center(args)
+    data = None if args.data is None else DataFile(args.data, read_only=dry_run)
+    area = _resolve_area(args, data)
+    lat, lon = _resolve_center(args, data)
     with _Progress(quiet=quiet) as progress:
         result = build_model(
             lat,
@@ -627,6 +640,7 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             tile_holes=args.tile_holes,
             bed=args.bed,
             preview=args.preview,
+            data=args.data,
             input_osm=args.input_osm,
             cache_dir=args.cache_dir,
             use_cache=not args.no_cache,
@@ -634,6 +648,8 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             dry_run=dry_run,
             progress=progress,
         )
+    if data is not None:
+        data.save_pending()
     print(_format_plan(result) if result.built is None else _format_report(result.report))
     for tile in result.tiles:
         x, y, z = tile.extents_mm
@@ -658,7 +674,8 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
     )
     age = result.map_age_days()
     if age is not None:
-        hint = "" if age <= OLD_DATA_DAYS else ". Use --no-cache for fresh data"
+        fix = "Use --no-cache" if args.data is None else f"Delete {args.data} and use --no-cache"
+        hint = "" if age <= OLD_DATA_DAYS else f". {fix} for fresh data"
         print(f"Map data:   {result.map_timestamp} ({age} days old{hint})")
     if result.ground is not None:
         print(
@@ -700,6 +717,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     quiet, dry_run = getattr(args, "quiet", False), getattr(args, "dry_run", False)
+
+    # Place names can hold letters that a redirected Windows console cannot write.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.WARNING,

@@ -1,5 +1,6 @@
 """Interface-independent geometry pipeline: OSM data in, printable mesh out."""
 
+from skyline_3d.core.data_file import DataFile
 from skyline_3d.core.export import MeshReport, inspect_mesh, inspect_print
 from skyline_3d.core.options import (
     BuildingOptions,
@@ -18,6 +19,7 @@ __all__ = [
     "EXPECTED_ERRORS",
     "BuildResult",
     "BuildingOptions",
+    "DataFile",
     "DataOptions",
     "MeshReport",
     "ModelOptions",

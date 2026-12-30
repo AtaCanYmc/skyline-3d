@@ -26,7 +26,7 @@ RECESS_MM = 0.6
 CUT_SHIFTS_MM = (0.0, 0.003, -0.004, 0.007, -0.011)
 # Parts are microns apart, and a cut leaves short edges there. Removing them can close such a gap
 # at one point, so other lengths are tried until the part is closed.
-CUT_EDGES_MM = (0.0005, 0.0, 0.002, 0.005, 0.008)
+CUT_EDGES_MM = (0.0005, 0.0, 0.002, 0.005, 0.008, 0.04)
 
 Parts = dict[str, trimesh.Trimesh]
 

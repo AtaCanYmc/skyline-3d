@@ -91,6 +91,8 @@ def test_dry_run_predicts_the_size(options: dict[str, Any], tmp_path: Path) -> N
         {"tiles": "2x2", "tile_holes": "2x90", "base_mm": 5.0},
         {"radius_m": -5.0},
         {"rotate_deg": float("inf")},
+        {"data": Path("data.txt")},
+        {"data": Path("data.json"), "input_osm": FIXTURE},
     ],
 )
 def test_wrong_options_fail_before_the_download(

@@ -50,7 +50,10 @@ ROAD_WIDTHS_M: dict[str, float] = {
     "tertiary": 7.0,
     "residential": 5.5,
     "unclassified": 5.0,
+    "living_street": 5.0,
+    "pedestrian": 5.0,
 }
+TRACK_WIDTH_M = 3.0
 
 _HEIGHT_RE = re.compile(
     r"^\s*(?P<value>[+-]?\d+(?:[.,]\d+)?)\s*(?P<unit>m|meter|meters|ft|feet|')?\s*$",
@@ -269,6 +272,69 @@ def _normalize_polygon_layer(
     return clean_geometry(merged)
 
 
+def _street_width_m(tags: dict[str, str]) -> float:
+    """Return the drawn width of a street or a railway track."""
+    return ROAD_WIDTHS_M.get(tags.get("highway", ""), TRACK_WIDTH_M)
+
+
+def _close_gaps(geom: Polygon | MultiPolygon, min_wall_mm: float) -> Polygon | MultiPolygon:
+    """Fill gaps that would leave ground too thin to print, such as between parallel tracks."""
+    half = min_wall_mm / 2.0
+    grown = geom.buffer(half, join_style="mitre").buffer(-half, join_style="mitre")
+    closed = extract_polygonal(union_all([geom, clean_geometry(grown)], grid_size=GRID_MM))
+    return geom if closed is None else closed
+
+
+def _add_squares(
+    streets: Polygon | MultiPolygon | None,
+    features: list[RawFeature] | None,
+    parks: list[RawFeature] | None,
+    *,
+    grid: CityGrid,
+    scale_mm_per_m: float,
+    half_width_mm: float,
+    clip_box: Polygon,
+    min_wall_mm: float,
+    subtract: list[Polygon | MultiPolygon],
+) -> Polygon | MultiPolygon | None:
+    """Add pedestrian areas to the streets. Lawns on a square stay, and so does a square in a park.
+
+    Of two areas that overlap, the smaller one lies on top of the larger one.
+    """
+    frame = (grid, scale_mm_per_m, half_width_mm)
+    areas = [_build_footprint(feat, *frame) for feat in features or [] if feat.is_area]
+    squares = [area for area in areas if area is not None and area.intersects(clip_box)]
+    if not squares:
+        return streets
+    lawns = [lawn for feat in parks or [] if (lawn := _build_footprint(feat, *frame)) is not None]
+    tree = STRtree(lawns)
+    shapes: list[Polygon | MultiPolygon] = []
+    for square in squares:
+        smaller = [
+            lawns[int(i)] for i in sorted(tree.query(square)) if lawns[int(i)].area < square.area
+        ]
+        shape: Polygon | MultiPolygon | None = square
+        if smaller:
+            covered = union_all(smaller, grid_size=GRID_MM)
+            shape = extract_polygonal(difference(square, covered, grid_size=GRID_MM))
+        if shape is not None:
+            shape = extract_polygonal(intersection(shape, clip_box, grid_size=GRID_MM))
+        if shape is not None:
+            shape = _apply_min_wall_filter(shape, min_wall_mm)
+        if shape is not None:
+            shapes.append(shape)
+    if not shapes:
+        return streets
+    merged = extract_polygonal(
+        union_all(shapes if streets is None else [streets, *shapes], grid_size=GRID_MM)
+    )
+    if merged is not None:
+        merged = _close_gaps(merged, min_wall_mm)
+    for mask in subtract:
+        merged = extract_polygonal(difference(merged, mask, grid_size=GRID_MM))
+    return None if merged is None else clean_geometry(merged)
+
+
 def _normalize_road_layer(
     features: list[RawFeature] | None,
     *,
@@ -284,8 +350,9 @@ def _normalize_road_layer(
     min_half_mm = max(0.35, min_wall_mm * 0.5)
     buffered: list[Polygon | MultiPolygon] = []
     for feat in features:
-        road_width_m = ROAD_WIDTHS_M.get(feat.tags.get("highway", ""), 5.5)
-        half_road_mm = max(min_half_mm, (road_width_m * scale_mm_per_m) / 2.0)
+        if feat.is_area:
+            continue
+        half_road_mm = max(min_half_mm, (_street_width_m(feat.tags) * scale_mm_per_m) / 2.0)
         for line_coords in feat.outer_rings:
             projected = _project_ring(line_coords, grid, scale_mm_per_m, half_width_mm)
             if len(projected) < 2:
@@ -304,6 +371,7 @@ def _normalize_road_layer(
     merged = extract_polygonal(union_all(buffered, grid_size=GRID_MM))
     if merged is None:
         return None
+    merged = _close_gaps(merged, min_wall_mm)
     for mask in subtract:
         merged = extract_polygonal(difference(merged, mask, grid_size=GRID_MM))
         if merged is None or merged.is_empty:
@@ -335,10 +403,16 @@ def _bridge_decks(
             width_m = _parse_length_m(feat.tags.get("width", "")) or DEFAULT_PIER_WIDTH_M
             lines.append((ring, max(min_half_mm, width_m * scale_mm_per_m / 2.0)))
     for feat in roads or []:
-        if feat.tags.get("bridge", "no") != "no":
-            width_m = ROAD_WIDTHS_M.get(feat.tags.get("highway", ""), 5.5)
-            half_mm = max(min_half_mm, width_m * scale_mm_per_m / 2.0) + BRIDGE_EDGE_MM
-            lines.extend((line, half_mm) for line in feat.outer_rings)
+        if feat.tags.get("bridge", "no") == "no":
+            continue
+        if feat.is_area:
+            area = _build_footprint(feat, *frame)
+            if area is not None:
+                shapes.append(area)
+            continue
+        width_m = _street_width_m(feat.tags)
+        half_mm = max(min_half_mm, width_m * scale_mm_per_m / 2.0) + BRIDGE_EDGE_MM
+        lines.extend((line, half_mm) for line in feat.outer_rings)
     for line, half_mm in lines:
         deck = LineString(_project_ring(line, *frame)).buffer(half_mm, cap_style="flat")
         if not deck.is_empty:
@@ -715,7 +789,20 @@ def normalize_buildings(
         )
         if decks_geom is not None:
             water_geom = extract_polygonal(difference(water_geom, decks_geom, grid_size=GRID_MM))
-    park_masks = list(water_masks)
+    roads_geom = _add_squares(
+        roads_geom,
+        road_features,
+        park_features,
+        grid=grid,
+        scale_mm_per_m=scale_mm_per_m,
+        half_width_mm=half_width_mm,
+        clip_box=clip_box,
+        min_wall_mm=min_wall_mm,
+        subtract=building_masks if water_geom is None else [*building_masks, water_geom],
+    )
+    park_masks = list(building_masks)
+    if roads_geom is not None:
+        park_masks.append(roads_geom)
     if all_water is not None:
         park_masks.append(all_water)
     route_geom = None

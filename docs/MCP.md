@@ -156,7 +156,7 @@ Builds a model and writes it to `out`. The center is required: either `lat` with
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `layers` | boolean | `false` | Adds sea, water, parks and roads. |
+| `layers` | boolean | `false` | Adds sea, water, parks, and roads with squares and rails. |
 | `palette` | string | `null` | `classic`, `night`, `terracotta`, or pairs such as `night,water=#0F5C78`. `null` means `classic`. |
 | `route` | string | `null` | Path of a `GPX` file whose tracks are raised on the ground. |
 | `highlight` | list of strings | `null` | OSM ids of buildings that become their own part, such as `["way/123"]`. |
@@ -282,7 +282,7 @@ This example is shortened. A file that is not watertight is reported with `is_wa
 
 - **No overwriting:** `build_model` refuses a path that exists, including previews and tiles, because the path is chosen by an AI model. The command line replaces files.
 - **Paths:** use absolute paths, or paths that start with `~`. Relative paths start at the folder in which the client started the server.
-- **Fewer options:** these are only available on the [command line](CLI.md): `--min-wall-mm`, `--default-height-m`, `--route-mm`, `--terrain-step-mm`, `--depth-mm`, `--geocoder-url`, `--input-osm`, `--cache-dir`, `--no-cache`, `--allow-non-manifold`, `--dry-run` and recipes.
+- **Fewer options:** these are only available on the [command line](CLI.md): `--min-wall-mm`, `--default-height-m`, `--route-mm`, `--terrain-step-mm`, `--depth-mm`, `--geocoder-url`, `--data`, `--input-osm`, `--cache-dir`, `--no-cache`, `--allow-non-manifold`, `--dry-run` and recipes.
 - **Flag names in errors:** some messages name the flag of the command line. `--frame` means `frame_mm`, for example.
 - **Shared cache:** both use `~/.cache/skyline-3d`, so an area that was built once needs no second download. Entries never expire. To get newer map data, delete the folder and build again. Building on the command line with `--no-cache` does not help, because it leaves the old entries in place.
 

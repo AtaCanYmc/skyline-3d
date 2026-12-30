@@ -7,38 +7,38 @@
     "height": 22.528799057006836,
     "buildings": 604,
     "defaultHeightPercent": 98.7,
-    "volume": 99942.82379094903,
-    "triangles": 27054,
-    "vertices": 13525,
+    "volume": 99734.20184130594,
+    "triangles": 33542,
+    "vertices": 16771,
     "watertight": true,
     "layers": [
       {
         "name": "base",
-        "vertices": 5383,
-        "indices": 32286,
+        "vertices": 8009,
+        "indices": 48042,
         "positionOffset": 0,
-        "indexOffset": 32300
+        "indexOffset": 48056
       },
       {
         "name": "roads",
-        "vertices": 5323,
-        "indices": 32226,
-        "positionOffset": 161444,
-        "indexOffset": 193384
+        "vertices": 7990,
+        "indices": 48276,
+        "positionOffset": 240224,
+        "indexOffset": 288164
       },
       {
         "name": "parks",
-        "vertices": 106,
-        "indices": 612,
-        "positionOffset": 322288,
-        "indexOffset": 322924
+        "vertices": 109,
+        "indices": 630,
+        "positionOffset": 481268,
+        "indexOffset": 481924
       },
       {
         "name": "buildings",
         "vertices": 7225,
         "indices": 39438,
-        "positionOffset": 325372,
-        "indexOffset": 368724
+        "positionOffset": 484444,
+        "indexOffset": 527796
       }
     ]
   },
@@ -50,45 +50,45 @@
     "height": 9.326666831970215,
     "buildings": 339,
     "defaultHeightPercent": 96.2,
-    "volume": 78126.48498430075,
-    "triangles": 13460,
-    "vertices": 6732,
+    "volume": 77628.51048621643,
+    "triangles": 18046,
+    "vertices": 9021,
     "watertight": true,
     "layers": [
       {
         "name": "base",
-        "vertices": 1960,
-        "indices": 11748,
+        "vertices": 3461,
+        "indices": 20754,
         "positionOffset": 0,
-        "indexOffset": 11760
+        "indexOffset": 20768
       },
       {
         "name": "water",
         "vertices": 72,
         "indices": 420,
-        "positionOffset": 58752,
-        "indexOffset": 59184
+        "positionOffset": 103784,
+        "indexOffset": 104216
       },
       {
         "name": "roads",
-        "vertices": 1863,
-        "indices": 11070,
-        "positionOffset": 60864,
-        "indexOffset": 72044
+        "vertices": 3372,
+        "indices": 20400,
+        "positionOffset": 105896,
+        "indexOffset": 126128
       },
       {
         "name": "parks",
-        "vertices": 570,
-        "indices": 3276,
-        "positionOffset": 116324,
-        "indexOffset": 119744
+        "vertices": 779,
+        "indices": 4470,
+        "positionOffset": 207728,
+        "indexOffset": 212404
       },
       {
         "name": "buildings",
         "vertices": 4526,
         "indices": 25644,
-        "positionOffset": 132848,
-        "indexOffset": 160004
+        "positionOffset": 230284,
+        "indexOffset": 257440
       }
     ]
   }

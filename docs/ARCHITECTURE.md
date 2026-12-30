@@ -38,13 +38,15 @@ flowchart LR
 
 ### 1. Data Collection (`osm.py`)
 
-- Fetches `way` and `relation` records tagged `building` or `building:part` from the Overpass API. With `--layers` it also requests water, parks, roads, coastlines, piers and bridges.
+- Fetches `way` and `relation` records tagged `building` or `building:part` from the Overpass API. With `--layers` it also requests water, parks, streets, squares, rail and tram tracks, coastlines, piers and bridges.
+- Streets and tracks in tunnels are dropped here. A `building_passage` stays, because it starts and ends on the surface.
 - Requests the bounding box of the square base from `projection.py`, so the corners are filled as well.
 - Skips `way` records that belong to a building relation, so the same building is not produced twice.
 - Caches responses under a hash of the query text. When the query changes, the old entry is not used.
 - Repeats a failed request once after a pause, then asks a second public server. A custom endpoint is only repeated. Rejected queries are not repeated.
 - Responses with a `remark` are incomplete. They count as a failed attempt, are used only when no attempt was complete, and are not cached.
 - Cache entries never expire. `build` prints the age of the map data. Use `--no-cache` for fresh data.
+- `data_file.py` keeps the downloads of one model in a file of its own (`--data`). Unlike the cache it does not depend on the query text, so it stays valid after an update.
 
 ### 2. Normalization (`normalize.py`)
 
@@ -63,6 +65,8 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - A `building:part` belongs to the building outline that holds at least half of it. The parts replace that area of the outline. When they cover half of the building or more, the rest drops to the lowest part, because the outline height is that of the tallest part.
 - `min_height` is not needed. Every part stands on the ground, and the taller one wins where parts overlap, so there are no overhangs.
 - `roofs.py` describes a roof as a convex envelope over the whole footprint, before clipping. The roof height comes from `roof:height`, `roof:levels` or `roof:angle`, or is estimated from the width of the building.
+- Pedestrian areas join the `roads` layer after the water is known, and leave out buildings and water. Where a square and a park overlap, the smaller one lies on top.
+- Gaps in the `roads` layer narrower than `--min-wall-mm` are closed, for example between parallel tracks.
 - Piers, `man_made=bridge` areas and roads tagged `bridge` are cut out of the water layer, so the base shows through as a deck.
 - `CityGrid` in `projection.py` is the only place that converts between WGS84 and the plate. `--rotate` turns this grid, so the search area, the map and the elevation samples always agree.
 - `area.py` reads the outline of the base from a `GeoJSON` file or object. The square around the area is the search area, so everything after this step works as for a square base and is clipped to the outline.
@@ -107,7 +111,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - Roads and parks are the space between two copies of the ground, shifted up and down. They follow every slope with a constant thickness.
 - Water is level. Pieces of water less than `3 mm` apart share the lowest level among them, so bridges do not split a river into steps.
 - A building stands on the lowest ground below it, and all its parts share that level. On steep slopes it is raised until up to `1 mm` of wall shows on the high side.
-- `--terrain-style steps` stacks horizontal slices of the smooth ground.
+- `--terrain-style steps` stacks horizontal slices of the smooth ground. Heights very close to a level are moved away from it, or the outline of a step could touch itself.
 
 ### Recipes (`recipe.py`)
 

@@ -106,11 +106,13 @@ A height comes from the `height` tag, then from `building:levels` at `3.2 m` per
 
 | Option | Description | Default |
 | :--- | :--- | :--- |
-| `--layers` | Adds sea, water, parks and roads. | Off |
+| `--layers` | Adds sea, water, parks, and roads with squares and rails. | Off |
 | `--palette` | Colors of a layered `3MF`: a palette, `layer=#RRGGBB` pairs, or both. | `classic` |
 | `--route` | `GPX` file whose tracks and routes are raised `0.6 mm` above the ground. | None |
 | `--route-mm` | Width of the route in millimeters, `0.4` or more. | `1.2` |
 | `--highlight` | OSM id of a building that becomes its own part, such as `way/123`. Can be repeated. | None |
+
+The `roads` layer holds streets, pedestrian streets and squares, and rail and tram tracks on the surface. Tunnels, footpaths and cycleways are left out. Ground between two tracks or lanes that is thinner than `--min-wall-mm` is filled.
 
 In an `STL`, water and roads are recessed and parks are raised. In a `3MF`, every layer is its own part with a color and a filament number.
 
@@ -184,6 +186,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
 | `--config` | `TOML` recipe with any of these options. | None |
 | `--dry-run` | Checks options and map data, and shows the size. Writes no model or preview. | Off |
 | `--quiet` | Hides the progress on a terminal. Short form `-q`. | Off |
+| `--data` | JSON file that keeps the downloaded data. Later builds read it and need no network. | None |
 | `--input-osm` | Overpass JSON file to read instead of the network. | None |
 | `--cache-dir` | Folder for cached map, elevation and place data. | `~/.cache/skyline-3d` |
 | `--no-cache` | Requests fresh data for this run. Neither reads nor updates the cache. | Off |
@@ -280,6 +283,7 @@ skyline-3d build --config konak.toml --palette night --out konak-night.3mf
 - **Center:** a flag such as `--place` replaces `lat`, `lon`, `place`, `area` and `area-name` of the recipe together.
 - **Paths:** paths in a recipe are relative to the recipe file. Paths in flags are relative to the current folder.
 - **Lists:** `highlight` takes a list, such as `["way/123", "way/456"]`. Every other option takes one value.
+- **Data:** `data = "konak-data.json"` keeps the downloads next to the recipe. See [Saved Data](#saved-data).
 - **Mistakes:** an unknown or repeated option stops the build and names the option.
 
 Editors with JSON schema support for `TOML`, such as VS Code with Even Better TOML, use the first line of the example to complete and check the file. `skyline-3d schema > recipe.schema.json` saves the schema for work without a network.
@@ -370,6 +374,21 @@ The command must be on the `PATH` when the shell starts. The `fish` script has n
 
 Answers are cached in `~/.cache/skyline-3d` and never expire. A repeated build of the same area therefore needs no network. Use `--no-cache` for fresh data in a single run. It does not update the cache, so the next build without it uses the old data again. To refresh the cache itself, delete the folder. Everything in it is downloaded again when it is needed.
 
+### Saved Data
+
+`--data FILE.json` keeps everything that a build downloads: the map, the elevation and the match of a place name. The first build writes the file. Every later build reads it, needs no network and gives the same model with the same version of `skyline-3d`.
+
+```bash
+skyline-3d build --config konak.toml --data konak-data.json
+```
+
+- The file always holds every layer, so `--layers` can be switched on later. Terrain is added when `--terrain` is used for the first time.
+- It belongs to one area. A build with another center, radius or rotation stops with an error and leaves the file as it is.
+- To get newer map data, delete the file and build once with `--no-cache`. Without the flag, the new file is filled from the cache, which can be just as old.
+- `--dry-run` reads the file but does not write it.
+- `GPX` and `GeoJSON` files are not copied into it. Keep them next to the recipe.
+- It contains OpenStreetMap data under ODbL, so keep the credit when you share it.
+
 With `--input-osm`, map data comes from a file. Together with `--lat` and `--lon`, and without `--terrain`, the build is fully offline. The file must hold the Overpass JSON of the area, with the geometry of its elements.
 
 ## Scripts and Exit Codes
@@ -402,6 +421,7 @@ fi
 | The sea is missing | Sea needs a coastline that crosses the base. Move or enlarge the area. |
 | The base is flat with `--terrain` | The relief is small. Try `--terrain-scale 2`. |
 | The map server is busy | The tool retries and then asks a second server. Wait a few minutes and run it again. |
-| Recent map edits do not appear | Use `--no-cache` for one run, or delete the cache folder to refresh it for good. |
+| `Data file ... belongs to another area` | Use another `--data` file for this model, or delete the old one. |
+| Recent map edits do not appear | If you use a `--data` file, delete it and build once with `--no-cache`. Otherwise use `--no-cache` for one run, or delete the cache folder to refresh it for good. |
 
 If a command ends with a Python traceback, it is a bug. Please [report it](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose) with the full command.

@@ -25,6 +25,18 @@ FALLBACK_OVERPASS_URL = "https://overpass.private.coffee/api/interpreter"
 # Pauses before the second attempt at the main server and before the fallback server.
 RETRY_DELAYS_S = (10.0, 1.0)
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "skyline-3d"
+_ROAD_HIGHWAY_VALUES = (
+    "motorway",
+    "trunk",
+    "primary",
+    "secondary",
+    "tertiary",
+    "residential",
+    "unclassified",
+    "living_street",
+    "pedestrian",
+)
+_RAILWAY_VALUES = ("rail", "light_rail", "subway", "tram", "narrow_gauge", "funicular")
 USER_AGENT = f"skyline-3d/{__version__} (+https://github.com/AtaCanYmc/skyline-3d)"
 
 
@@ -55,6 +67,8 @@ class RawFeature:
     outer_rings: list[list[tuple[float, float]]]
     inner_rings: list[list[tuple[float, float]]]
     tags: dict[str, str]
+    # Streets are lines, but a square is mapped as an area.
+    is_area: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,8 +120,9 @@ def build_overpass_query(
                 '  relation["leisure"="park"];',
                 '  way["landuse"~"^(grass|forest|recreation_ground|meadow)$"];',
                 '  relation["landuse"~"^(grass|forest|recreation_ground|meadow)$"];',
-                '  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|'
-                'residential|unclassified)$"];',
+                f'  way["highway"~"^({"|".join(_ROAD_HIGHWAY_VALUES)})$"];',
+                '  relation["highway"="pedestrian"];',
+                f'  way["railway"~"^({"|".join(_RAILWAY_VALUES)})$"];',
             ]
         )
     lines.extend([");", "out body;", ">;", "out skel qt;", ""])
@@ -357,15 +372,17 @@ def _is_building_tags(tags: dict[str, Any]) -> bool:
 
 
 _PARK_LANDUSE_VALUES = {"grass", "forest", "recreation_ground", "meadow"}
-_ROAD_HIGHWAY_VALUES = {
-    "motorway",
-    "trunk",
-    "primary",
-    "secondary",
-    "tertiary",
-    "residential",
-    "unclassified",
-}
+
+
+def _is_multipolygon(tags: dict[str, Any]) -> bool:
+    return bool(tags.get("type") == "multipolygon")
+
+
+def _is_underground(tags: dict[str, Any]) -> bool:
+    # A passage through a building starts and ends on the surface.
+    if tags.get("tunnel", "no") not in ("no", "building_passage"):
+        return True
+    return tags.get("location") == "underground"
 
 
 def _is_part_tags(tags: dict[str, Any]) -> bool:
@@ -379,8 +396,8 @@ def _classify_context_layer(tags: dict[str, Any]) -> str | None:
         return "water"
     if tags.get("leisure") == "park" or tags.get("landuse") in _PARK_LANDUSE_VALUES:
         return "parks"
-    if tags.get("highway") in _ROAD_HIGHWAY_VALUES:
-        return "roads"
+    if tags.get("highway") in _ROAD_HIGHWAY_VALUES or tags.get("railway") in _RAILWAY_VALUES:
+        return None if _is_underground(tags) else "roads"
     return None
 
 
@@ -440,7 +457,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
     # Outer ways repeat their relation's own feature. Inner ways, and ways of another kind
     # (a building inside a park relation), are features in their own right.
     relation_outline_ids: dict[str, set[int]] = {
-        kind: set() for kind in ("buildings", "parts", "water", "parks", "decks")
+        kind: set() for kind in ("buildings", "parts", "water", "parks", "roads", "decks")
     }
 
     for elem in elements:
@@ -452,7 +469,10 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
         elif elem_type == "way" and "id" in elem:
             ways_by_id[int(elem["id"])] = elem
         elif elem_type == "relation":
-            outline_ids = relation_outline_ids.get(_feature_kind(elem.get("tags") or {}) or "")
+            relation_tags = elem.get("tags") or {}
+            outline_ids = relation_outline_ids.get(_feature_kind(relation_tags) or "")
+            if outline_ids is relation_outline_ids["roads"] and not _is_multipolygon(relation_tags):
+                continue
             if outline_ids is not None:
                 for member in elem.get("members", []):
                     if (
@@ -532,12 +552,16 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
 
         if elem_type == "way":
             way_id = int(elem["id"])
-            if way_id in relation_outline_ids.get(layer, ()):
+            # A street along the edge of a square is not a copy of the square.
+            is_copy = layer != "roads" or tags.get("area") == "yes"
+            if is_copy and way_id in relation_outline_ids.get(layer, ()):
                 continue
             coords = _way_coords(elem, nodes_by_id)
             # Most piers are mapped as a line. A closed pier is an area.
-            is_line = layer == "decks" and len(coords) >= 2 and coords[0] != coords[-1]
-            if layer == "roads" or is_line:
+            is_open = len(coords) < 4 or coords[0] != coords[-1]
+            # A closed street is a loop unless it is marked as an area.
+            is_square = layer == "roads" and tags.get("area") == "yes" and not is_open
+            if (layer == "roads" and not is_square) or (layer == "decks" and is_open):
                 if len(coords) >= 2:
                     layer_buckets[layer].append(
                         RawFeature(
@@ -561,9 +585,10 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                             outer_rings=[coords],
                             inner_rings=[],
                             tags=str_tags,
+                            is_area=True,
                         )
                     )
-        elif elem_type == "relation" and layer != "roads":
+        elif elem_type == "relation" and (layer != "roads" or _is_multipolygon(tags)):
             outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
             if outer_rings:
                 layer_buckets[layer].append(
@@ -573,6 +598,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                         outer_rings=outer_rings,
                         inner_rings=inner_rings,
                         tags=str_tags,
+                        is_area=True,
                     )
                 )
 
