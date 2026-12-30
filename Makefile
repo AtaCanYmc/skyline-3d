@@ -11,7 +11,7 @@ SKYLINE := $(BIN)skyline-3d
 
 OUT_DIR ?= out
 CACHE_DIR ?= $(HOME)/.cache/skyline-3d
-COV_MIN ?= 80
+COV_MIN ?= 85
 PORT ?= 8000
 SMOKE_DIR := build/dist-check
 

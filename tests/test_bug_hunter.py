@@ -14,16 +14,20 @@ import pytest
 import trimesh
 from shapely.geometry import Polygon, box
 
-from skyline_3d.cli import main
+from skyline_3d import recipe as recipe_mod
+from skyline_3d.cli import _add_build_options, main
 from skyline_3d.core import (
+    area,
     coastline,
     palette,
     pipeline,
+    places,
     plate,
     preview,
     print_report,
     render,
     roofs,
+    tiles,
 )
 from skyline_3d.core import terrain as terrain_mod
 from skyline_3d.core.export import MeshReport
@@ -244,3 +248,85 @@ def test_cli_inspect_omits_blank_line_when_no_checks(
     assert code == 0
     out = capsys.readouterr().out
     assert not out.endswith("\n\n")
+
+
+def test_places_endpoint_query_merging_and_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(ValueError, match="Invalid geocoder URL"):
+        places.find_place("Izmir", endpoint="https://", cache_dir=tmp_path)
+
+    seen_urls: list[str] = []
+
+    def fake_request(url: str, timeout: float) -> bytes:
+        seen_urls.append(url)
+        return (
+            b'[{"display_name": "Izmir, TR", "lat": "38.42", "lon": "27.14", '
+            b'"osm_type": "relation", "osm_id": 1}]'
+        )
+
+    monkeypatch.setattr(places, "_request", fake_request)
+    res = places.find_place(
+        "Izmir",
+        endpoint="https://geo.example/search?email=test@example.com",
+        cache_dir=tmp_path,
+        use_cache=False,
+    )
+    assert res.name == "Izmir, TR"
+    assert len(seen_urls) == 1
+    assert seen_urls[0].count("?") == 1
+    assert "&q=Izmir" in seen_urls[0]
+
+
+def test_places_request_http_network_and_cache_write_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(places, "MIN_INTERVAL_S", 0.0)
+
+    def raise_http(req: object, timeout: float) -> object:
+        raise urllib.error.HTTPError("https://geo.example", 503, "Busy", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_http)
+    with pytest.raises(places.PlaceError, match="HTTP 503"):
+        places._request("https://geo.example/search?q=x", 5.0)
+
+    def raise_os(req: object, timeout: float) -> object:
+        raise OSError("network unreachable")
+
+    monkeypatch.setattr(urllib.request, "urlopen", raise_os)
+    with pytest.raises(places.PlaceError, match="network unreachable"):
+        places._request("https://geo.example/search?q=x", 5.0)
+
+    monkeypatch.setattr(
+        places,
+        "_request",
+        lambda url, timeout: b'[{"display_name": "Konak", "lat": "38.4", "lon": "27.1"}]',
+    )
+
+    def fail_write(path: Path, payload: dict[str, object]) -> None:
+        raise OSError("read-only")
+
+    monkeypatch.setattr(places, "_write_cache", fail_write)
+    p = places.find_place("Konak", cache_dir=tmp_path, use_cache=True)
+    assert p.name == "Konak"
+
+
+def test_tiles_empty_meshes_and_non_finite_base() -> None:
+    layout = tiles.parse_tiles("2x2", "4x2")
+    with pytest.raises(ValueError, match="need a base"):
+        tiles.validate_tiles(layout, base_mm=math.nan)
+    with pytest.raises(ValueError, match="empty model"):
+        tiles.split_tiles({}, tiles.parse_tiles("2x2"), footprint=box(0, 0, 100, 100), base_mm=2.5)
+
+
+def test_area_outline_rejects_invalid_radius() -> None:
+    bad_area = area.Area(lat=38.4, lon=27.1, radius_m=0.0, outline_m=box(-10.0, -10.0, 10.0, 10.0))
+    with pytest.raises(ValueError, match="area radius"):
+        area.area_outline(bad_area, 160.0)
+
+
+def test_recipe_rejects_duplicate_underscore_and_hyphen_keys(tmp_path: Path) -> None:
+    dup = tmp_path / "dup.toml"
+    dup.write_text('base_mm = 3.0\nbase-mm = 4.0\nout = "city.stl"\n', encoding="utf-8")
+    with pytest.raises(recipe_mod.RecipeError, match="duplicate option"):
+        recipe_mod.read_recipe(dup, _add_build_options)
