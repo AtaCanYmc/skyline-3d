@@ -279,9 +279,16 @@ def _street_width_m(tags: dict[str, str]) -> float:
 
 def _close_gaps(geom: Polygon | MultiPolygon, min_wall_mm: float) -> Polygon | MultiPolygon:
     """Fill gaps that would leave ground too thin to print, such as between parallel tracks."""
+    if min_wall_mm <= 0.0:
+        return geom
     half = min_wall_mm / 2.0
-    grown = geom.buffer(half, join_style="mitre").buffer(-half, join_style="mitre")
-    closed = extract_polygonal(union_all([geom, clean_geometry(grown)], grid_size=GRID_MM))
+    grown = geom.buffer(half, join_style="mitre", mitre_limit=2.0).buffer(
+        -half, join_style="mitre", mitre_limit=2.0
+    )
+    cleaned_grown = clean_geometry(grown)
+    if cleaned_grown is None:
+        return geom
+    closed = extract_polygonal(union_all([geom, cleaned_grown], grid_size=GRID_MM))
     return geom if closed is None else closed
 
 

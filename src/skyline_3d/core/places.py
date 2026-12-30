@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
-from skyline_3d.core.data_file import DataFile
+from skyline_3d.core.data_file import DataFile, DataFileError
 from skyline_3d.core.osm import DEFAULT_CACHE_DIR, USER_AGENT, _write_cache
 from skyline_3d.core.projection import validate_coordinates
 
@@ -140,7 +140,11 @@ def _look_up(
             )
             return asdict(match)
 
-        return load(data.get(prefix, {"name": query}, look_up, wait=True))
+        saved_value = data.get(prefix, {"name": query}, look_up, wait=True)
+        try:
+            return load(saved_value)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DataFileError(f"Data file has a damaged {prefix!r} entry: {exc}") from exc
     parameters = urllib.parse.urlencode({"q": query, "format": "jsonv2", **options})
     separator = "&" if parts.query else "?"
     url = f"{endpoint}{separator}{parameters}"

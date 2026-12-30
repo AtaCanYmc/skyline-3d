@@ -184,5 +184,7 @@ def completion_script(
     shell: str, parser: argparse.ArgumentParser, suggestions: Mapping[str, Collection[str]]
 ) -> str:
     """Return a script that completes the commands, flags and choices of a parser."""
-    write = {"bash": _bash, "zsh": _zsh, "fish": _fish}[shell]
-    return "\n".join(write(parser, suggestions))
+    writers = {"bash": _bash, "zsh": _zsh, "fish": _fish}
+    if shell not in writers:
+        raise ValueError(f"Unsupported shell {shell!r}: expected one of {', '.join(SHELLS)}.")
+    return "\n".join(writers[shell](parser, suggestions))

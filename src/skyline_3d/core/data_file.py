@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -51,9 +52,23 @@ class DataFile:
         self._entries = {FORMAT_KEY: FORMAT_VERSION, **self._read(), **entries}
         # Replaced in one step, so that an interrupted run leaves no damaged file.
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        partial = self._path.with_suffix(".json.tmp")
-        partial.write_text(json.dumps(self._entries, separators=(",", ":")), encoding="utf-8")
-        partial.replace(self._path)
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=self._path.parent,
+                prefix=f"{self._path.stem}.",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp:
+                tmp_path = Path(tmp.name)
+                json.dump(self._entries, tmp, separators=(",", ":"))
+            tmp_path.replace(self._path)
+        except Exception:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            raise
 
     def save_pending(self) -> None:
         """Save the values that were requested with ``wait``."""
@@ -76,6 +91,8 @@ class DataFile:
         """
         entry = self._entries.get(name)
         if entry is not None:
+            if not isinstance(entry, dict) or "request" not in entry or "value" not in entry:
+                raise DataFileError(f"Data file {self._path} has a damaged {name!r} entry.")
             if entry["request"] != request:
                 raise DataFileError(
                     f"Data file {self._path} belongs to another area. Use another file for this "
