@@ -12,8 +12,9 @@
 | `skyline_3d/wizard.py` | Questions of `skyline-3d new`. The answers become a recipe. |
 | `skyline_3d/completion.py` | Shell completion scripts, generated from the argument parser. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
+| `skyline_3d/api.py` | HTTP API with background jobs. Requires the optional `fastapi` package. |
 
-Dependencies point one way: `cli.py` and `mcp.py` use the `core` package and never import each other. Only the CLI uses `recipe.py` and `wizard.py`. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
+Dependencies point one way: `cli.py`, `mcp.py` and `api.py` use the `core` package and never import each other. Only the CLI uses `recipe.py` and `wizard.py`. `core` does not import the interfaces either. All interfaces do the same work through `build_model()` in `core/pipeline.py`.
 
 ## Data Flow
 
@@ -156,4 +157,4 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 
 ## Error Behavior
 
-`EXPECTED_ERRORS` in `core/pipeline.py` lists the failures that are shown to the user as a message. The CLI turns them into exit code `1`, and the MCP server into a `ToolError` response. Any exception outside this list is a bug and appears as a traceback.
+`EXPECTED_ERRORS` in `core/pipeline.py` lists the failures that are shown to the user as a message. The CLI turns them into exit code `1`, the MCP server into a `ToolError` response, and the HTTP API into a status code or a failed job. Any exception outside this list is a bug and appears as a traceback.

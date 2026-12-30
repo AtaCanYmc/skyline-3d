@@ -31,7 +31,7 @@ skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
 
 ## Architecture
 
-`core/` holds everything that does not depend on an interface. `cli.py` and `mcp.py` are thin adapters that import `core`, never each other. `recipe.py` and `wizard.py` belong to the CLI. Both call `core.build_model()` in `core/pipeline.py`, so new build options belong there first.
+`core/` holds everything that does not depend on an interface. `cli.py`, `mcp.py` and `api.py` are thin adapters that import `core`, never each other. `recipe.py` and `wizard.py` belong to the CLI. Both call `core.build_model()` in `core/pipeline.py`, so new build options belong there first.
 
 The pipeline is linear; each stage hands a frozen dataclass or mesh to the next (paths are relative to `core/`):
 
@@ -72,6 +72,7 @@ Details that span modules:
 - **Height priority**: `height` tag (m or ft), then `building:levels` * 3.2 m, then the default (9 m, optionally varied). Unparseable or non-positive values fall through to the next source.
 - **Cache**: keyed by a hash of the full Overpass query text, so changing the query misses the old entries in `~/.cache/skyline-3d`. The endpoint is not part of the key. `_download` retries and then asks `FALLBACK_OVERPASS_URL`; tests that make it fail must patch `osm.time.sleep`. Responses with a `remark` are partial and are not cached. Entries never expire; use `--no-cache` to force fresh data.
 - **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
+- **HTTP API**: `fastapi` is an optional extra like `mcp`. `ModelRequest` must offer every option of `build_model()`, or a test fails. Clients never send a path. Options are checked by a dry run that stops at its first progress step, so nothing may be downloaded or reported before the last check in `build_model()`. `make api-test` runs the Bruno collection against `tests/offline_api.py`.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
 `--mode horizon` replaces stage 3 with `mesh_horizon.py` and takes no plate options except `label`. Open milestones are in `docs/ROADMAP.md`.
@@ -80,7 +81,7 @@ Details that span modules:
 
 - Changes to mesh generation or fusion need a test asserting `is_watertight` and positive volume.
 - Tests must not call the live Overpass API. Use `tests/fixtures/`, or monkeypatch `osm._post_overpass`.
-- When adding or changing a CLI flag, update both READMEs and `docs/CLI.md`. New MCP parameters go into `docs/MCP.md`. `tests/test_guides.py` fails if an option or a default is missing there.
+- When adding or changing a CLI flag, update both READMEs and `docs/CLI.md`. New MCP parameters go into `docs/MCP.md`, new API fields into `docs/API.md`. `tests/test_guides.py` fails if an option or a default is missing there.
 - `README.md` and `README.tr.md`, and `site/en/index.html` and `site/index.html`, are English and Turkish translations of each other. Change both.
 - Docs, code, comments, CLI output and commit messages are in English. The only Turkish files are `README.tr.md`, `site/index.html`, and the issue and PR templates.
 - Commits follow Conventional Commits with a scope, e.g. `fix(normalize): ...`. Branches are `feat/...`, `fix/...`, `docs/...`, `refactor/...`.

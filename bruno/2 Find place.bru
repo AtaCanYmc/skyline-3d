@@ -1,0 +1,26 @@
+meta {
+  name: Find place
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/places?name=Konak, Izmir
+  body: none
+  auth: none
+}
+
+params:query {
+  name: Konak, Izmir
+}
+
+assert {
+  res.status: eq 200
+  res.body.name: isString
+  res.body.lat: isNumber
+  res.body.lon: isNumber
+}
+
+docs {
+  Sends the name to the public Nominatim server of OpenStreetMap.
+}

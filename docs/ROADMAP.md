@@ -12,6 +12,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Done |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | In progress |
 | [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Done |
+| [7. HTTP API](#7-http-api) | Models from a web application or any programming language. | In progress |
 
 ## What the Data Supports
 
@@ -129,10 +130,29 @@ For people who build on it:
 - [x] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish. The Fish script has not been tried in a real shell yet.
 - [x] **Tests on macOS and Windows.** CI runs the test suite on all three systems, and one sample model must have the same measurements on each.
 
+## 7. HTTP API
+
+A small server on top of `build_model()`, for programs that are not written in Python. It is a tool to run yourself, not a hosted service.
+
+Decisions:
+
+- **Optional.** FastAPI is installed with `skyline-3d[api]` only. `api.py` is a thin adapter like `cli.py` and `mcp.py`.
+- **Jobs.** A build can take minutes, so a request returns a job at once. One build runs at a time, and a limited number wait.
+- **No paths.** Clients send the content of `GPX` and `GeoJSON` files and download results. They never name a file on the server.
+- **Local by default.** The server has no login, listens on the own computer and checks the host name of each request.
+
+Steps:
+
+- [x] **Build, watch, download (`skyline-3d-api`).** All model options, place lookup, tiles and previews. *Done when* wrong options are refused before the first download, and a test fails if an option of `build_model()` is missing.
+- [x] **Bruno collection.** Requests for the whole path from a place to a file, and for the common errors. CI runs it against a server with sample data.
+- [ ] **Quick check.** The answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
+- [ ] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
+- [ ] **Container image.** *Done when* one command starts the server on Linux, and the image is built and tested in CI.
+
 ## Requirements for 1.0
 
 - Milestones 1 to 3 are complete.
-- CLI flags, `build_model()` and the MCP tools follow a documented deprecation policy.
+- CLI flags, `build_model()`, the MCP tools and the HTTP API follow a documented deprecation policy.
 - The same input data and options produce the same model on every supported platform.
 - At least three cities have been printed, and the photos and settings are published.
 

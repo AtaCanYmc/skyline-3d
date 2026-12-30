@@ -1,0 +1,24 @@
+meta {
+  name: Options that do not fit
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/models
+  body: json
+  auth: none
+}
+
+body:json {
+  { "lat": 38.4237, "lon": 27.1428, "label": "Konak" }
+}
+
+assert {
+  res.status: eq 422
+  res.body.detail: isString
+}
+
+docs {
+  A label needs a frame. The options are checked before anything is downloaded.
+}

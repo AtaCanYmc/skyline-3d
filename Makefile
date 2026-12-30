@@ -13,6 +13,7 @@ OUT_DIR ?= out
 CACHE_DIR ?= $(HOME)/.cache/skyline-3d
 COV_MIN ?= 85
 PORT ?= 8000
+API_TEST_PORT ?= 8765
 SMOKE_DIR := build/dist-check
 
 # Build parameters, e.g. `make build LAT=41.0256 LON=28.9742 LAYERS=1 OUT=out/galata.3mf`
@@ -33,7 +34,7 @@ FIXTURE := --lat 38.4237 --lon 27.1428 --radius 200 --input-osm tests/fixtures/s
 .PHONY: help setup hooks install install-dev install-mcp install-all \
         lint format format-check fix typecheck check test test-cov pre-commit ci \
         demo demo-layers build inspect izmir-konak izmir-bayrakli istanbul-galata \
-        site site-models mcp version dist dist-check clean clean-out clean-cache
+        site site-models mcp api api-test version dist dist-check clean clean-out clean-cache
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} \
@@ -61,8 +62,8 @@ install-dev: ## Install with development tools
 install-mcp: ## Install with the optional MCP server
 	$(PYTHON) -m pip install -e ".[mcp]"
 
-install-all: ## Install with development tools and the MCP server
-	$(PYTHON) -m pip install -e ".[dev,mcp]"
+install-all: ## Install with development tools, the MCP server and the HTTP API
+	$(PYTHON) -m pip install -e ".[dev,mcp,api]"
 
 ## --- Quality ---
 
@@ -141,7 +142,7 @@ izmir-bayrakli: ## Izmir Bayrakli from live OSM data (STL, 3MF, SVG)
 istanbul-galata: ## Istanbul Galata Tower from live OSM data (STL, 3MF, SVG)
 	$(call city,istanbul-galata,41.0256,28.9742,250)
 
-## --- Site and MCP ---
+## --- Site and servers ---
 
 site: ## Serve the website locally (PORT=8000)
 	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory site
@@ -151,6 +152,16 @@ site-models: ## Regenerate the models shown on the website
 
 mcp: ## Start the MCP server over stdio
 	$(BIN)skyline-3d-mcp
+
+api: ## Start the HTTP API (PORT=8000)
+	$(BIN)skyline-3d-api --port $(PORT)
+
+api-test: ## Run the Bruno collection against the API with sample data (needs bru)
+	@$(PYTHON) tests/offline_api.py $(API_TEST_PORT) & server=$$!; \
+	trap 'kill $$server' EXIT; \
+	curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused \
+		http://localhost:$(API_TEST_PORT)/health && \
+	cd bruno && bru run . -r --env local --env-var baseUrl=http://localhost:$(API_TEST_PORT)
 
 ## --- Packaging ---
 

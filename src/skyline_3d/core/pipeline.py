@@ -115,6 +115,17 @@ class BuildResult:
             return 0.0
         return 100.0 * self.city.missing_height_count / self.city.building_count
 
+    def facts(self) -> dict[str, Any]:
+        """Return the building counts and the origin of the data, for a JSON answer."""
+        return {
+            "building_count": self.city.building_count,
+            "filtered_count": self.city.filtered_count,
+            "default_height_percent": round(self.default_height_percent, 1),
+            "map_data_timestamp": self.map_timestamp,
+            "terrain_relief_mm": 0.0 if self.ground is None else round(self.ground.relief_mm, 1),
+            "terrain_credit": None if self.ground is None else TERRAIN_CREDIT,
+        }
+
     def map_age_days(self, now: datetime | None = None) -> int | None:
         """Days since the server state that the map data comes from, or None if unknown."""
         try:

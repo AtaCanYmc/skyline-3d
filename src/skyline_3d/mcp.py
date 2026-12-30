@@ -15,7 +15,6 @@ except ImportError as exc:
 
 from skyline_3d import __version__, core
 from skyline_3d.core.print_report import parse_bed
-from skyline_3d.core.terrain import TERRAIN_CREDIT
 
 server = MCPServer("skyline-3d", version=__version__)
 
@@ -136,12 +135,7 @@ def build_model(
         **result.report.to_dict(),
         "area_place": None if match is None else asdict(match.place),
         "tile_paths": [tile.path for tile in result.tiles],
-        "building_count": result.city.building_count,
-        "filtered_count": result.city.filtered_count,
-        "default_height_percent": round(result.default_height_percent, 1),
-        "map_data_timestamp": result.map_timestamp,
-        "terrain_relief_mm": 0.0 if result.ground is None else round(result.ground.relief_mm, 1),
-        "terrain_credit": None if result.ground is None else TERRAIN_CREDIT,
+        **result.facts(),
     }
 
 
