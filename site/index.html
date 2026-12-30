@@ -108,6 +108,7 @@
       <div class="intro">
         <h2>Kur ve ilk modelini üret</h2>
         <p>Python 3.11 veya üzeri gerekir. Paket PyPI’dan kurulur.</p>
+        <p class="note">Tepeler, GPX rotası, kaide olarak ilçe sınırı ve karolara bölünmüş modeller <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md">README</a> dosyasında anlatılıyor.</p>
       </div>
       <div class="steps">
         <div><h3>Kur</h3><div class="code"><button type="button" data-copy="step-1" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-1">python -m venv .venv
@@ -116,7 +117,7 @@ pip install skyline-3d</code></pre></div></div>
         <div><h3>Çerçeve ve yazı ekle</h3><div class="code"><button type="button" data-copy="step-2" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
   --layers --frame --label "Izmir 38.419N 27.129E" \
   --out konak.3mf</code></pre></div></div>
-        <div><h3>Kendi şehrini üret</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
+        <div><h3>Kendi şehrini üret</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
   --layers --preview galata.html --out galata.3mf</code></pre></div></div>
       </div>
     </section>
@@ -171,7 +172,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
         <li><h3>Açık deniz</h3><p>Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı denizde kalan kaide kuru kalır.</p></li>
         <li><h3>Arazi</h3><p>Zemin varsayılan olarak düzdür. <code>--terrain</code> tepeleri <code>30 m</code> aralıklı yükseklik verisinden ekler, küçük eğimler yumuşar.</p></li>
         <li><h3>Köprüler</h3><p>Köprü yüzeyi zemin hizasındadır, altı doludur.</p></li>
-        <li><h3>Geniş alanlar</h3><p>Model tek parçadır. Şehri karolara bölmek yol haritasında.</p></li>
+        <li><h3>Yazılar</h3><p>Çerçevedeki yazıda Latin harfleri, rakamlar ve yaygın noktalama kullanılır, harfler büyük yazılır.</p></li>
       </ul>
     </section>
   </main>

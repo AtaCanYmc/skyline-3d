@@ -10,7 +10,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | In progress |
-| [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Planned |
+| [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | In progress |
 
 ## What the Data Supports
 
@@ -80,12 +80,17 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Rotation (`--rotate`).** Turns the city on the base, to align a street grid or a shoreline with the frame.
 - [x] **Free outline (`--area district.geojson`).** Uses a district or an island as the shape of the base.
 - [x] **Richer labels.** A second line (`--sublabel`), a north arrow (`--north-arrow`) and a scale bar (`--scale-bar`) on the frame.
+- [ ] **Areas by name.** Use the boundary of a district or an island straight from OpenStreetMap, without a `GeoJSON` file. *Done when* a neighborhood in Istanbul and an island build from their names, and a place without a boundary gives a clear error. Bereketzade and Île de la Cité have one, Alsancak is only a point.
+- [ ] **Text on the skyline.** `--mode horizon` takes no text today. Put the label on the front of its foot. *Done when* the letters print without supports and take their own color in a `3MF`.
+- [ ] **Labels in other scripts.** The built-in font covers Latin letters only. Add Greek and Cyrillic first, so Athens and Sofia can be labeled in their own script.
 
 ## 5. Series and Large Formats
 
 - [x] **Recipes (`--config izmir.toml`).** Keeps every option of a model in one file. Flags override the file.
 - [x] **Batch builds (`skyline-3d batch`).** Builds several recipes in one run, with a summary and exit code `1` when some fail.
 - [x] **Tiles (`--tiles 3x3`).** Splits a large city into parts with holes for pins or magnets. Neighbouring tiles share the same cut, so buildings, roads and terrain continue without a step.
+- [ ] **Tiles that fit the printer.** Choose the number of tiles from the bed size, as `inspect --bed` already reads it. *Done when* every tile fits the bed, including the frame.
+- [ ] **Whole labels on tiles.** With an even number of columns, the cut runs through the label. *Done when* the label, the arrow and the scale bar each stay on one tile.
 - [ ] **Size presets.** Named sets for a coaster, a desk piece, a wall medallion and a keychain, each with tested wall and frame values.
 
 ## Requirements for 1.0
