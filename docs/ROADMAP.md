@@ -158,8 +158,9 @@ Steps:
 - [x] **Limits.** Areas above `--max-radius` are refused, and a running build can be stopped, so one request cannot block the queue for hours.
 - [x] **Quick check.** `dry_run` gives the answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
 - [x] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
-- [ ] **Container image.** *Done when* one command starts the server on Linux, and the image is built and tested in CI.
-- [ ] **Safe on a network.** Run each build in its own process with limits for memory and time, and limit the size of a request. *Done when* a build that exceeds them fails alone and the server goes on. Login stays the job of a proxy.
+- [x] **Container image.** [One command](API.md#run-it-in-a-container) builds the image and starts the server. CI builds it and runs the Bruno collection against it.
+- [x] **Safe on a network.** Each build runs in its own process with limits for time and memory, and the size of a request is limited. A build that exceeds them fails alone. Login stays the job of a proxy.
+- [ ] **Published image.** Push the image to a public registry with each release. *Done when* the command to start the server builds nothing.
 - [ ] **Map page.** A page of the local server to choose the area on a map, build it, turn the model and download it. It comes after the steps above, because it depends on them.
 
 ## Requirements for 1.0

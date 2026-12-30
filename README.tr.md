@@ -449,7 +449,7 @@ Sunucu `http://localhost:8000` adresini dinler ve oturum açma istemez. Üretim 
 | `GET /places?name=` | Yer adını arar. |
 | `POST /inspect` | `STL` veya `3MF` dosyasını denetler. |
 
-[API kılavuzu (İngilizce)](docs/API.md) bütün seçenekleri, hataları ve sınırları anlatır. [`bruno/`](bruno) klasöründe [Bruno](https://www.usebruno.com/) için hazır istekler var.
+Her üretim kendi sürecinde, süre ve bellek sınırıyla çalışır. [API kılavuzu (İngilizce)](docs/API.md) bütün seçenekleri, hataları ve sınırları, sunucunun [konteynerde](docs/API.md#run-it-in-a-container) nasıl çalıştırılacağını anlatır. [`bruno/`](bruno) klasöründe [Bruno](https://www.usebruno.com/) için hazır istekler var.
 
 ## Nasıl Çalışır
 
@@ -503,6 +503,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 │   ├── completion.py     kabuk tamamlama betikleri
 │   ├── mcp.py            MCP sunucusu
 │   ├── api.py            HTTP API
+│   ├── worker.py         HTTP API süreçleri
 │   └── core/             arayüzden bağımsız veri ve geometri hattı
 └── tests/                çevrimdışı testler ve örnek veri
 ```

@@ -13,6 +13,7 @@
 | `skyline_3d/completion.py` | Shell completion scripts, generated from the argument parser. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
 | `skyline_3d/api.py` | HTTP API with background jobs. Requires the optional `fastapi` package. |
+| `skyline_3d/worker.py` | Runs each build of the HTTP API in its own process, with limits for time and memory. |
 
 Dependencies point one way: `cli.py`, `mcp.py` and `api.py` use the `core` package and never import each other. Only the CLI uses `recipe.py` and `wizard.py`. `core` does not import the interfaces either. All interfaces do the same work through `build_model()` in `core/pipeline.py`.
 

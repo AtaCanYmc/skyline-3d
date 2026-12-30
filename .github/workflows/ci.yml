@@ -82,3 +82,6 @@ jobs:
           python -m pip install -e ".[api]"
           npm install --global @usebruno/cli@4.0.0
           make api-test
+
+      - name: Build the container and run the collection against it
+        run: make docker-test

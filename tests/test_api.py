@@ -8,10 +8,10 @@ import json
 import shutil
 import subprocess
 import sys
-import threading
 import time
 import zipfile
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,18 +20,25 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from skyline_3d import api, core
-from skyline_3d.core import osm, pipeline, places
+import api_builds
+from skyline_3d import api, core, worker
+from skyline_3d.core import osm, places
+from skyline_3d.worker import Limits
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sample_overpass.json"
+FIXTURE = api_builds.FIXTURE
 CENTER = {"lat": 38.4237, "lon": 27.1428, "radius_m": 200}
 
 
+@contextmanager
+def _serve(**options: Any) -> Iterator[TestClient]:
+    app = api.create_app(**{"build": api_builds.offline, **options})
+    with TestClient(app, base_url="http://localhost") as client:
+        yield client
+
+
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    monkeypatch.setattr(osm, "fetch_overpass_payload", lambda *args, **kwargs: payload)
-    with TestClient(api.create_app(), base_url="http://localhost") as client:
+def client() -> Iterator[TestClient]:
+    with _serve() as client:
         yield client
 
 
@@ -101,16 +108,11 @@ def test_files_can_disappear_while_they_are_requested(
     assert client.get(url).status_code == 404
 
 
-def test_dry_run_reports_the_plan_without_files(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def no_mesh(*args: object, **kwargs: object) -> Any:
-        pytest.fail("A mesh was built.")
-
-    monkeypatch.setattr(pipeline, "build_blocks_mesh", no_mesh)
+def test_dry_run_reports_the_plan_without_files() -> None:
     options = CENTER | {"dry_run": True, "format": "stl", "tiles": "auto", "bed": "100x100x250"}
-    job = _finish(client, client.post("/models", json=options))
-    assert (job["status"], job["files"]) == ("done", [])
+    with _serve(build=api_builds.without_mesh) as client:
+        job = _finish(client, client.post("/models", json=options))
+    assert (job["status"], job["files"]) == ("done", []), job["error"]
     result = job["result"]
     assert result["building_count"] == 4
     assert (result["scale"], result["size_mm"]) == (2500.0, [160.0, 160.0])
@@ -218,22 +220,61 @@ def test_errors_do_not_show_the_folder_of_the_server(client: TestClient) -> None
     assert "skyline-3d-api-" not in detail
 
 
-def test_failed_builds_say_why(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(error: Exception) -> None:
-        def fetch(*args: object, **kwargs: object) -> Any:
-            raise error
+def test_failed_builds_say_why() -> None:
+    expected = {
+        "busy": "The map server is busy.",
+        "bug": "Unexpected error. The log of the server has the details.",
+        "crash": "The process ended early",
+        "memory": "Not enough memory.",
+    }
+    # Each build fails alone, and the server goes on.
+    with _serve(build=api_builds.by_label) as client:
+        for label, text in expected.items():
+            options = CENTER | {"label": label, "frame_mm": 5.0}
+            job = _finish(client, client.post("/models", json=options))
+            assert (job["status"], job["files"]) == ("failed", [])
+            assert job["error"].startswith(text)
 
-        monkeypatch.setattr(osm, "fetch_overpass_payload", fetch)
 
-    fail(osm.OverpassError("The map server is busy."))
+def test_slow_builds_are_ended() -> None:
+    with _serve(build=api_builds.slow, limits=Limits(seconds=1.0)) as client:
+        job = _finish(client, client.post("/models", json=CENTER))
+        assert job["status"] == "failed"
+        assert "Stopped after 1 seconds" in job["error"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux limits the memory")
+def test_hungry_builds_are_ended() -> None:
+    options = CENTER | {"label": "hungry", "frame_mm": 5.0}
+    with _serve(build=api_builds.by_label, limits=Limits(memory_mb=2048)) as client:
+        job = _finish(client, client.post("/models", json=options))
+        assert job["status"] == "failed"
+        assert "This server allows 2048 MB" in job["error"]
+
+
+def test_wrong_limits_are_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        api.main(["--max-minutes", "0"])
+    assert "time limit" in capsys.readouterr().err
+    monkeypatch.setattr(worker, "MEMORY_LIMIT_SUPPORTED", False)
+    with pytest.raises(ValueError, match="needs Linux"):
+        Limits(memory_mb=1024)
+    monkeypatch.setattr(worker, "MEMORY_LIMIT_SUPPORTED", True)
+    with pytest.raises(ValueError, match="1024 MB or more"):
+        Limits(memory_mb=10)
+
+
+def test_large_requests_are_refused(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(api, "MAX_REQUEST_BYTES", 1_000)
+    answer = client.post("/models", json=CENTER | {"route": "x" * 2_000})
+    assert answer.status_code == 413
+    assert "larger than" in answer.json()["detail"]
+    # Files to check have their own, higher limit.
     assert (
-        _finish(client, client.post("/models", json=CENTER))["error"] == "The map server is busy."
+        client.post("/inspect?format=stl", content=b"x" * 2_000, headers=BINARY).status_code == 422
     )
-    fail(KeyError("secret detail"))
-    job = _finish(client, client.post("/models", json=CENTER))
-    assert job["status"] == "failed"
-    assert "secret" not in job["error"]
-    assert job["files"] == []
 
 
 def test_place_errors_have_their_own_status(
@@ -252,23 +293,24 @@ def test_place_errors_have_their_own_status(
     assert client.get("/places", params={"name": "Konak"}).status_code == 502
 
 
-def test_waiting_builds_are_limited_and_can_be_deleted(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    started, release = threading.Event(), threading.Event()
-    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+def _started(client: TestClient, answer: Any) -> Any:
+    """Wait until the process of a slow build runs, and return the job."""
+    assert answer.status_code == 202, answer.text
+    number = answer.headers["Location"].rsplit("/", 1)[1]
+    job = client.app.state.jobs.get(number)  # type: ignore[attr-defined]
+    for _ in range(600):
+        if (job.folder / "started").exists():
+            return job
+        time.sleep(0.05)
+    pytest.fail("The build did not start.")
 
-    def slow(*args: object, **kwargs: object) -> Any:
-        started.set()
-        release.wait(30)
-        return payload
 
-    monkeypatch.setattr(osm, "fetch_overpass_payload", slow)
+def test_waiting_builds_are_limited_and_can_be_deleted(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api, "MAX_WAITING", 1)
     monkeypatch.setattr(api, "MAX_FINISHED", 1)
-    try:
+    with _serve(build=api_builds.slow) as client:
         first = client.post("/models", json=CENTER)
-        assert started.wait(30)
+        running = _started(client, first)
         second = client.post("/models", json=CENTER)
         assert client.get(second.headers["Location"]).json()["status"] == "queued"
         full = client.post("/models", json=CENTER)
@@ -276,44 +318,25 @@ def test_waiting_builds_are_limited_and_can_be_deleted(
         assert full.headers["Retry-After"]
         assert client.delete(second.headers["Location"]).status_code == 204
         third = client.post("/models", json=CENTER)
-    finally:
-        release.set()
-    assert _finish(client, third)["status"] == "done"
-    # Only the latest finished build is kept.
-    assert client.get(first.headers["Location"]).status_code == 404
+        (running.folder / "go").touch()
+        (_started(client, third).folder / "go").touch()
+        assert _finish(client, third)["status"] == "done"
+        # Only the latest finished build is kept.
+        assert client.get(first.headers["Location"]).status_code == 404
 
 
-def test_running_build_can_be_stopped(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    started, release = threading.Event(), threading.Event()
-    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-
-    def slow(*args: object, **kwargs: object) -> Any:
-        started.set()
-        release.wait(30)
-        return payload
-
-    def no_mesh(*args: object, **kwargs: object) -> Any:
-        pytest.fail("The build went on.")
-
-    monkeypatch.setattr(osm, "fetch_overpass_payload", slow)
-    try:
-        url = client.post("/models", json=CENTER).headers["Location"]
-        assert started.wait(30)
-        jobs = client.app.state.jobs  # type: ignore[attr-defined]
-        job = jobs.get(url.rsplit("/", 1)[1])
-        with monkeypatch.context() as patch:
-            patch.setattr(pipeline, "build_blocks_layers", no_mesh)
-            patch.setattr(pipeline, "build_blocks_mesh", no_mesh)
-            assert client.delete(url).status_code == 204
-            assert client.get(url).status_code == 404
-            release.set()
-            # The only worker is free again once this has run.
-            jobs._worker.submit(lambda: None).result(30)
-    finally:
-        release.set()
-    assert job.error == "The server was stopped."
-    assert not job.folder.exists()
-    assert _finish(client, client.post("/models", json=CENTER))["status"] == "done"
+def test_running_build_can_be_stopped() -> None:
+    with _serve(build=api_builds.slow) as client:
+        answer = client.post("/models", json=CENTER)
+        job = _started(client, answer)
+        assert client.delete(answer.headers["Location"]).status_code == 204
+        assert client.get(answer.headers["Location"]).status_code == 404
+        # The only worker is free again once this has run. The build itself would never end.
+        client.app.state.jobs._worker.submit(lambda: None).result(30)  # type: ignore[attr-defined]
+        assert job.error == "The server was stopped."
+        assert not job.folder.exists()
+        # Leaving the server stops this one too.
+        _started(client, client.post("/models", json=CENTER))
 
 
 def test_large_areas_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:

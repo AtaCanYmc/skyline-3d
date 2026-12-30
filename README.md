@@ -449,7 +449,7 @@ The server listens on `http://localhost:8000` and has no login. A build runs as 
 | `GET /places?name=` | Looks up a place name. |
 | `POST /inspect` | Checks an `STL` or `3MF` file. |
 
-The [API guide](docs/API.md) lists every option, the errors and the limits. The folder [`bruno/`](bruno) has ready requests for [Bruno](https://www.usebruno.com/).
+Each build runs in its own process with limits for time and memory. The [API guide](docs/API.md) lists every option, the errors and the limits, and shows how to run the server [in a container](docs/API.md#run-it-in-a-container). The folder [`bruno/`](bruno) has ready requests for [Bruno](https://www.usebruno.com/).
 
 ## How It Works
 
@@ -503,6 +503,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 │   ├── completion.py     shell completion scripts
 │   ├── mcp.py            MCP server
 │   ├── api.py            HTTP API
+│   ├── worker.py         processes of the HTTP API
 │   └── core/             interface-independent data and geometry pipeline
 └── tests/                offline tests and sample data
 ```
