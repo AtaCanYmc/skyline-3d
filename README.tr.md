@@ -24,6 +24,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.
 - [CLI Kullanımı](#cli-kullanımı)
 - [Python Kütüphanesi](#python-kütüphanesi)
 - [MCP Sunucusu](#mcp-sunucusu)
+- [HTTP API](#http-api)
 - [Nasıl Çalışır](#nasıl-çalışır)
 - [Sınırlar](#sınırlar)
 - [Geliştirme](#geliştirme)
@@ -427,6 +428,26 @@ MCP istemcisine eklenecek yapılandırma:
 
 [MCP kılavuzu (İngilizce)](docs/MCP.md) yaygın istemcilerin kurulumunu, bütün parametreleri, sonuçları ve güvenliği anlatır.
 
+## HTTP API
+
+Başka programlar modeli HTTP üzerinden üretebilir. Destek isteğe bağlı bir pakettir:
+
+```bash
+pip install "skyline-3d[api]"
+skyline-3d-api
+```
+
+Sunucu `http://localhost:8000` adresini dinler ve oturum açma istemez. Üretim arka planda bir iş olarak çalışır:
+
+| İstek | Açıklama |
+| :--- | :--- |
+| `POST /models` | Seçenekleri denetler ve üretimi sıraya alır. |
+| `GET /models/{id}` | Durumunu, dosyalarını ve ölçülerini döndürür. |
+| `GET /models/{id}/files/{name}` | Bir dosyayı indirir. |
+| `GET /places?name=` | Yer adını arar. |
+
+[API kılavuzu (İngilizce)](docs/API.md) bütün seçenekleri, hataları ve sınırları anlatır. [`bruno/`](bruno) klasöründe [Bruno](https://www.usebruno.com/) için hazır istekler var.
+
 ## Nasıl Çalışır
 
 ```mermaid
@@ -468,6 +489,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 
 ```text
 .
+├── bruno/                HTTP API için istekler
 ├── docs/                 mimari, baskı kılavuzu, yol haritası, ADR
 ├── scripts/              web sitesi modellerini üreten betik
 ├── site/                 GitHub Pages sitesi
@@ -477,6 +499,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 │   ├── wizard.py         skyline-3d new komutunun soruları
 │   ├── completion.py     kabuk tamamlama betikleri
 │   ├── mcp.py            MCP sunucusu
+│   ├── api.py            HTTP API
 │   └── core/             arayüzden bağımsız veri ve geometri hattı
 └── tests/                çevrimdışı testler ve örnek veri
 ```
@@ -489,6 +512,7 @@ Ayrıntılı dokümanlar İngilizcedir.
 
 - [Komut Satırı Kılavuzu](docs/CLI.md)
 - [MCP Sunucusu Kılavuzu](docs/MCP.md)
+- [HTTP API Kılavuzu](docs/API.md)
 - [Mimari ve Veri Hattı](docs/ARCHITECTURE.md)
 - [3D Baskı Kılavuzu](docs/PRINTING.md)
 - [Yol Haritası](docs/ROADMAP.md)

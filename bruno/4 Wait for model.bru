@@ -1,0 +1,39 @@
+meta {
+  name: Wait for model
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/models/{{modelId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: neq failed
+}
+
+script:post-response {
+  const job = res.getBody();
+  if (job.status === "queued" || job.status === "running") {
+    await bru.sleep(1000);
+    bru.runner.setNextRequest("Wait for model");
+  }
+}
+
+tests {
+  const job = res.getBody();
+  if (job.status === "done") {
+    test("the finished model is watertight and has its files", function () {
+      expect(job.result.is_watertight).to.equal(true);
+      expect(job.result.building_count).to.be.above(0);
+      expect(job.files.map((file) => file.name)).to.eql(["city.3mf", "preview.html"]);
+    });
+  }
+}
+
+docs {
+  Repeats itself in the collection runner until the build has finished.
+}

@@ -24,6 +24,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.
 - [CLI Usage](#cli-usage)
 - [Python Library](#python-library)
 - [MCP Server](#mcp-server)
+- [HTTP API](#http-api)
 - [How It Works](#how-it-works)
 - [Limits](#limits)
 - [Development](#development)
@@ -427,6 +428,26 @@ Add this to your MCP client configuration:
 
 The [MCP guide](docs/MCP.md) covers the setup of common clients, every parameter, the results and security.
 
+## HTTP API
+
+Other programs can build models over HTTP. Support is an optional extra:
+
+```bash
+pip install "skyline-3d[api]"
+skyline-3d-api
+```
+
+The server listens on `http://localhost:8000` and has no login. A build runs as a job:
+
+| Request | Description |
+| :--- | :--- |
+| `POST /models` | Checks the options and queues a build. |
+| `GET /models/{id}` | Returns its state, files and metrics. |
+| `GET /models/{id}/files/{name}` | Downloads a file. |
+| `GET /places?name=` | Looks up a place name. |
+
+The [API guide](docs/API.md) lists every option, the errors and the limits. The folder [`bruno/`](bruno) has ready requests for [Bruno](https://www.usebruno.com/).
+
 ## How It Works
 
 ```mermaid
@@ -468,6 +489,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 
 ```text
 .
+├── bruno/                requests for the HTTP API
 ├── docs/                 architecture, printing guide, roadmap, ADR
 ├── scripts/              generates the models on the website
 ├── site/                 GitHub Pages site
@@ -477,6 +499,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 │   ├── wizard.py         questions of skyline-3d new
 │   ├── completion.py     shell completion scripts
 │   ├── mcp.py            MCP server
+│   ├── api.py            HTTP API
 │   └── core/             interface-independent data and geometry pipeline
 └── tests/                offline tests and sample data
 ```
@@ -487,6 +510,7 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - [Command line guide](docs/CLI.md)
 - [MCP server guide](docs/MCP.md)
+- [HTTP API guide](docs/API.md)
 - [Architecture and data pipeline](docs/ARCHITECTURE.md)
 - [3D printing guide](docs/PRINTING.md)
 - [Roadmap](docs/ROADMAP.md)

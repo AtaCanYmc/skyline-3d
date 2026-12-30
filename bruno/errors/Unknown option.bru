@@ -1,0 +1,20 @@
+meta {
+  name: Unknown option
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/models
+  body: json
+  auth: none
+}
+
+body:json {
+  { "lat": 38.4237, "lon": 27.1428, "colour": "red" }
+}
+
+assert {
+  res.status: eq 422
+  res.body.detail[0].type: eq extra_forbidden
+}

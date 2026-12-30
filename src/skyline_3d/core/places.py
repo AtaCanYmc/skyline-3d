@@ -40,6 +40,10 @@ class PlaceError(RuntimeError):
     """Raised when a place cannot be looked up."""
 
 
+class PlaceNotFoundError(PlaceError):
+    """Raised when the server knows no place, or no border, for a name."""
+
+
 @dataclass(frozen=True, slots=True)
 class Place:
     """The best match for a place name."""
@@ -161,7 +165,7 @@ def _look_up(
         if not isinstance(matches, list):
             raise TypeError("expected a list")
         if not matches:
-            raise PlaceError(f"No place found for {query!r}. Try a more complete name.")
+            raise PlaceNotFoundError(f"No place found for {query!r}. Try a more complete name.")
         result = choose(matches, query)
     except (ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         raise PlaceError(f"The place server returned an unexpected answer: {exc}") from exc
@@ -213,7 +217,7 @@ def _is_area(match: dict[str, Any]) -> bool:
 def _first_area(matches: list[Any], query: str) -> NamedArea:
     match = next(filter(_is_area, matches), None)
     if match is None:
-        raise PlaceError(
+        raise PlaceNotFoundError(
             f"OpenStreetMap has no border for {query!r}. Try a more complete name, "
             "use a GeoJSON file with --area, or center on the place with --place."
         )

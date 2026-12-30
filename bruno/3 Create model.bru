@@ -1,0 +1,33 @@
+meta {
+  name: Create model
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/models
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "lat": 38.4237,
+    "lon": 27.1428,
+    "radius_m": 200,
+    "layers": true,
+    "frame_mm": 5,
+    "label": "Konak",
+    "format": "3mf",
+    "preview": "html"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.id: isString
+}
+
+script:post-response {
+  bru.setVar("modelId", res.getBody().id);
+}

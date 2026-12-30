@@ -1,0 +1,16 @@
+meta {
+  name: Download model
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/models/{{modelId}}/files/city.3mf
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.headers['content-disposition']: contains city.3mf
+}

@@ -1,0 +1,424 @@
+"""HTTP API that builds models as background jobs, for scripts and web applications."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import shutil
+import tempfile
+import threading
+import uuid
+from collections.abc import AsyncIterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+try:
+    import uvicorn
+    from fastapi import FastAPI, HTTPException, Request, Response
+    from fastapi.responses import FileResponse
+    from pydantic import BaseModel, ConfigDict, Field
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+except ImportError as exc:
+    raise SystemExit("API support is not installed. Run: pip install 'skyline-3d[api]'") from exc
+
+from skyline_3d import __version__, core
+from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
+from skyline_3d.core.pipeline import OSM_CREDIT
+from skyline_3d.core.places import PlaceNotFoundError
+
+logger = logging.getLogger(__name__)
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+# A build can need more than a gigabyte of memory, so only one runs at a time.
+MAX_WAITING = 10
+MAX_FINISHED = 20
+
+Status = Literal["queued", "running", "done", "failed"]
+
+
+class ModelRequest(BaseModel):
+    """Options of a model. The names and defaults are those of ``core.build_model``."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    format: Literal["stl", "3mf"] = Field("3mf", description="File type of the model.")
+    preview: Literal["html", "png", "svg"] | None = Field(
+        None, description="Also write an offline 3D page, a picture or a plan."
+    )
+    lat: float | None = Field(None, description="Latitude of the center, WGS84.")
+    lon: float | None = Field(None, description="Longitude of the center, WGS84.")
+    radius_m: float | None = Field(
+        None, description="Half the side length of the area in meters, 500 if not set."
+    )
+    area: dict[str, Any] | None = Field(
+        None, description="GeoJSON polygon in WGS84 that becomes the outline of the base."
+    )
+    area_name: str | None = Field(
+        None, description="Name of a district or island. Its border becomes the outline."
+    )
+    width_mm: float = Field(160.0, description="Width of the base without the frame.")
+    base_mm: float = Field(2.5, description="Thickness of the base.")
+    min_wall_mm: float = Field(0.8, description="Thinner building sections are left out.")
+    z_scale: float = Field(1.0, description="Vertical scale of the buildings.")
+    default_height_m: float = Field(
+        DEFAULT_HEIGHT_M, description="Height of buildings without a height tag."
+    )
+    vary_default_height: bool = Field(False, description="Vary the default height by up to 20%.")
+    min_tower_mm: float = Field(0.0, description="Widen thin towers to this width.")
+    layers: bool = Field(False, description="Add sea, water, parks, and roads with rails.")
+    palette: str | None = Field(
+        None, description="Colors of a layered 3MF: classic, night, terracotta or water=#0F5C78."
+    )
+    shape: Literal["square", "circle", "octagon"] = Field("square", description="Outline.")
+    frame_mm: float = Field(0.0, description="Width of the frame.")
+    label: str | None = Field(None, description="Raised text on the frame.")
+    sublabel: str | None = Field(None, description="Second line of text, needs a 9 mm frame.")
+    north_arrow: bool = Field(False, description="North arrow on the frame.")
+    scale_bar: bool = Field(False, description="Scale bar on the frame.")
+    terrain: bool = Field(False, description="Shape the ground from elevation data.")
+    terrain_scale: float = Field(1.0, description="Vertical scale of the ground.")
+    terrain_style: Literal["smooth", "steps"] = Field("smooth", description="Slopes or steps.")
+    terrain_step_mm: float = Field(1.0, description="Height of one step.")
+    wall_mount: bool = Field(False, description="Keyhole on the back, needs a 5 mm base.")
+    engrave_credit: bool = Field(False, description="Engrave the map credit into the underside.")
+    rotate_deg: float = Field(0.0, description="Turn the city clockwise on the base.")
+    highlight: list[str] = Field([], description='OSM ids such as "way/123" to set apart.')
+    route: str | None = Field(None, description="Content of a GPX file, raised on the ground.")
+    route_mm: float = Field(DEFAULT_ROUTE_MM, description="Width of the route.")
+    mode: Literal["blocks", "horizon"] = Field("blocks", description="City plate or skyline.")
+    bearing_deg: float = Field(0.0, description="Viewing direction of the skyline.")
+    depth_mm: float = Field(6.0, description="Thickness of the skyline.")
+    tiles: str | None = Field(None, description='Columns x rows such as "3x2", or "auto".')
+    tile_holes: str | None = Field(None, description='Holes between tiles, such as "6.2x2.2".')
+    bed: str | None = Field(None, description='Printer size for "auto", such as "220x220x250".')
+    use_cache: bool = Field(True, description="False requests fresh map data.")
+
+
+class PlaceMatch(BaseModel):
+    """Match for a place name."""
+
+    name: str
+    lat: float
+    lon: float
+    osm_id: str | None
+
+
+class ModelFile(BaseModel):
+    """File that a job has written."""
+
+    name: str
+    size_bytes: int
+    url: str
+
+
+class ModelJob(BaseModel):
+    """State of a build."""
+
+    id: str
+    status: Status
+    step: str | None = Field(description="What a running build is doing.")
+    error: str | None = Field(description="Why a build failed.")
+    area_place: PlaceMatch | None = Field(description="The place that matched area_name.")
+    files: list[ModelFile]
+    result: dict[str, Any] | None = Field(description="Mesh metrics and building counts.")
+
+
+class Health(BaseModel):
+    """State of the server."""
+
+    status: Literal["ok"] = "ok"
+    version: str = __version__
+
+
+class _ValidError(Exception):
+    """Ends a check once every option has been accepted."""
+
+
+class _ClosedError(Exception):
+    """Ends a build because the server stops."""
+
+
+class _QueueFullError(Exception):
+    """Raised when too many builds are waiting."""
+
+
+@dataclass(slots=True)
+class _Job:
+    id: str
+    folder: Path
+    options: dict[str, Any]
+    place: core.Place | None
+    status: Status = "queued"
+    step: str | None = None
+    error: str | None = None
+    files: dict[str, Path] = field(default_factory=dict)
+    result: dict[str, Any] | None = None
+
+
+class _Jobs:
+    """Runs builds one after another and keeps the files of the latest ones."""
+
+    def __init__(self) -> None:
+        self._root = Path(tempfile.mkdtemp(prefix="skyline-3d-api-"))
+        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="build")
+        self._lock = threading.Lock()
+        self._jobs: dict[str, _Job] = {}
+        self._closing = False
+
+    def close(self) -> None:
+        """Stop after the current step and delete every file."""
+        self._closing = True
+        self._worker.shutdown(wait=True, cancel_futures=True)
+        shutil.rmtree(self._root, ignore_errors=True)
+
+    def add(self, request: ModelRequest) -> _Job:
+        """Check the options and queue a build. Raises an expected error if they are wrong."""
+        number = uuid.uuid4().hex
+        folder = self._root / number
+        (folder / "files").mkdir(parents=True)
+        try:
+            place, options = _build_options(request, folder)
+            _check(options)
+            job = _Job(number, folder, options, place)
+            with self._lock:
+                waiting = [other for other in self._jobs.values() if other.status == "queued"]
+                if len(waiting) >= MAX_WAITING:
+                    raise _QueueFullError
+                self._jobs[number] = job
+                self._worker.submit(self._run, job)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return job
+
+    def get(self, number: str) -> _Job | None:
+        return self._jobs.get(number)
+
+    def remove(self, job: _Job) -> bool:
+        """Delete a job and its files. A running build cannot be deleted."""
+        with self._lock:
+            if job.status == "running":
+                return False
+            self._jobs.pop(job.id, None)
+        shutil.rmtree(job.folder, ignore_errors=True)
+        return True
+
+    def _run(self, job: _Job) -> None:
+        with self._lock:
+            # The job was deleted while it was waiting.
+            if job.id not in self._jobs:
+                return
+            job.status = "running"
+
+        def step(text: str) -> None:
+            if self._closing:
+                raise _ClosedError
+            job.step = text
+
+        status: Status = "failed"
+        try:
+            job.result = _facts(core.build_model(**job.options, progress=step))
+            written = sorted((job.folder / "files").iterdir())
+            job.files = {path.name: path for path in written}
+            status = "done"
+        except _ClosedError:
+            job.error = "The server was stopped."
+        except core.EXPECTED_ERRORS as exc:
+            job.error = _message(exc, job.options)
+        except Exception:
+            logger.exception("Build %s failed unexpectedly", job.id)
+            job.error = "Unexpected error. The log of the server has the details."
+        job.step = None
+        with self._lock:
+            job.status = status
+            finished = [
+                other for other in self._jobs.values() if other.status in ("done", "failed")
+            ]
+            expired = finished[:-MAX_FINISHED]
+            for old in expired:
+                del self._jobs[old.id]
+        for old in expired:
+            shutil.rmtree(old.folder, ignore_errors=True)
+
+
+def _build_options(request: ModelRequest, folder: Path) -> tuple[core.Place | None, dict[str, Any]]:
+    """Turn a request into the arguments of build_model(), with every path inside the folder."""
+    options = request.model_dump(exclude={"format", "preview", "area_name", "route"})
+    options["out"] = folder / "files" / f"city.{request.format}"
+    if request.preview is not None:
+        options["preview"] = folder / "files" / f"preview.{request.preview}"
+    if request.route is not None:
+        options["route"] = folder / "route.gpx"
+        options["route"].write_text(request.route, encoding="utf-8")
+    if request.area_name is None:
+        return None, options
+    if request.area is not None:
+        raise ValueError("Use either area or area_name, not both.")
+    match = core.find_area(request.area_name)
+    options["area"] = match.outline
+    return match.place, options
+
+
+def _check(options: dict[str, Any]) -> None:
+    """Raise a ValueError if a build would refuse the options. Downloads nothing."""
+
+    def stop(text: str) -> None:
+        raise _ValidError
+
+    # build_model() checks every option before it reports its first step.
+    try:
+        core.build_model(**options, dry_run=True, progress=stop)
+    except _ValidError:
+        return
+    except core.EXPECTED_ERRORS as exc:
+        raise ValueError(_message(exc, options)) from exc
+
+
+def _message(exc: Exception, options: dict[str, Any]) -> str:
+    """Text of an error without the folder of the job, which is no business of a client."""
+    return str(exc).replace(f"{options['out'].parent.parent}{os.sep}", "")
+
+
+def _facts(result: core.BuildResult) -> dict[str, Any]:
+    tiles = [_metrics(tile) | {"file": Path(tile.path or "").name} for tile in result.tiles]
+    return {**_metrics(result.report), **result.facts(), "tiles": tiles, "map_credit": OSM_CREDIT}
+
+
+def _metrics(report: core.MeshReport) -> dict[str, Any]:
+    """Metrics of a mesh without its path, which means nothing to a client."""
+    return {name: value for name, value in report.to_dict().items() if name != "path"}
+
+
+def _http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, PlaceNotFoundError):
+        return HTTPException(404, str(exc))
+    # The project raises ValueError for wrong input. Everything else comes from another server.
+    return HTTPException(422 if isinstance(exc, ValueError) else 502, str(exc))
+
+
+def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
+    """Return the application. It answers only requests that name one of the hosts."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.jobs = _Jobs()
+        try:
+            yield
+        finally:
+            app.state.jobs.close()
+
+    app = FastAPI(
+        title="skyline-3d",
+        version=__version__,
+        summary="Build 3D printable city models from OpenStreetMap.",
+        lifespan=lifespan,
+    )
+    # Without this check, a website could reach the local server through its own host name.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
+
+    def find_job(request: Request, model_id: str) -> _Job:
+        job: _Job | None = request.app.state.jobs.get(model_id)
+        if job is None:
+            raise HTTPException(404, "Model not found. Only the latest models are kept.")
+        return job
+
+    def describe(request: Request, job: _Job) -> ModelJob:
+        # The status is read first, because files and result are complete once it is "done".
+        status = job.status
+        files = [
+            ModelFile(
+                name=name,
+                size_bytes=path.stat().st_size,
+                url=str(request.url_for("download_file", model_id=job.id, name=name)),
+            )
+            for name, path in (job.files.items() if status == "done" else ())
+        ]
+        return ModelJob(
+            id=job.id,
+            status=status,
+            step=job.step,
+            error=job.error,
+            area_place=None if job.place is None else PlaceMatch(**asdict(job.place)),
+            files=files,
+            result=job.result if status == "done" else None,
+        )
+
+    @app.get("/health")
+    def health() -> Health:
+        """Tell whether the server runs."""
+        return Health()
+
+    @app.get("/places")
+    def find_place(name: str) -> PlaceMatch:
+        """Look up a place name. Sends it to the public Nominatim server of OpenStreetMap."""
+        try:
+            return PlaceMatch(**asdict(core.find_place(name)))
+        except core.EXPECTED_ERRORS as exc:
+            raise _http_error(exc) from exc
+
+    @app.post("/models", status_code=202)
+    def create_model(options: ModelRequest, request: Request, response: Response) -> ModelJob:
+        """Check the options and queue a build. Ask for its state until it is done or failed."""
+        try:
+            job = request.app.state.jobs.add(options)
+        except _QueueFullError:
+            raise HTTPException(
+                503, "Too many builds are waiting. Try again later.", {"Retry-After": "60"}
+            ) from None
+        except core.EXPECTED_ERRORS as exc:
+            raise _http_error(exc) from exc
+        response.headers["Location"] = str(request.url_for("read_model", model_id=job.id))
+        return describe(request, job)
+
+    @app.get("/models/{model_id}")
+    def read_model(model_id: str, request: Request) -> ModelJob:
+        """Return the state of a build, and its files and metrics once it is done."""
+        return describe(request, find_job(request, model_id))
+
+    @app.get("/models/{model_id}/files/{name}", response_class=FileResponse)
+    def download_file(model_id: str, name: str, request: Request) -> FileResponse:
+        """Download a file of a finished build."""
+        job = find_job(request, model_id)
+        path = job.files.get(name) if job.status == "done" else None
+        if path is None:
+            raise HTTPException(404, "File not found.")
+        return FileResponse(path, filename=name)
+
+    @app.delete("/models/{model_id}", status_code=204)
+    def delete_model(model_id: str, request: Request) -> None:
+        """Delete a waiting or finished build together with its files."""
+        if not request.app.state.jobs.remove(find_job(request, model_id)):
+            raise HTTPException(409, "The model is being built. Delete it when it is finished.")
+
+    return app
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run the server, or print its OpenAPI description."""
+    parser = argparse.ArgumentParser(
+        prog="skyline-3d-api", description="Serve the skyline-3d HTTP API."
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="Address to listen on.")
+    parser.add_argument("--port", type=int, default=8000, help="Port to listen on.")
+    parser.add_argument(
+        "--allowed-host",
+        action="append",
+        metavar="NAME",
+        help="Host name that clients use in the URL, repeatable (default: localhost, 127.0.0.1).",
+    )
+    parser.add_argument("--openapi", action="store_true", help="Print the OpenAPI JSON and exit.")
+    args = parser.parse_args(argv)
+    app = create_app(args.allowed_host or LOCAL_HOSTS)
+    if args.openapi:
+        print(json.dumps(app.openapi(), indent=2))
+        return
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

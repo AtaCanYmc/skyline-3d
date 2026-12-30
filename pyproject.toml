@@ -51,8 +51,13 @@ dependencies = [
 mcp = [
   "mcp>=2.0",
 ]
+api = [
+  "fastapi>=0.132",
+  "uvicorn>=0.30",
+]
 dev = [
   "build>=1.2",
+  "fastapi>=0.132",
   "mcp>=2.0",
   "mypy>=1.13",
   "pre-commit>=3.7",
@@ -60,11 +65,13 @@ dev = [
   "pytest-cov>=5.0",
   "ruff>=0.8",
   "twine>=6.1",
+  "uvicorn>=0.30",
 ]
 
 [project.scripts]
 skyline-3d = "skyline_3d.cli:main"
 skyline-3d-mcp = "skyline_3d.mcp:main"
+skyline-3d-api = "skyline_3d.api:main"
 
 [project.urls]
 Homepage = "https://atacanymc.com.tr/skyline-3d/en/"

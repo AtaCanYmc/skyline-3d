@@ -82,3 +82,18 @@ def test_mcp_guide_lists_every_parameter() -> None:
                     else json.dumps(default)
                 )
                 assert rows[name][1].strip("`") == expected, name
+
+
+def test_api_guide_lists_every_option() -> None:
+    pytest.importorskip("fastapi")
+    import json
+
+    from skyline_3d.api import ModelRequest
+
+    rows = _rows(_section("API.md", "Options", "Job"), 4)
+    fields = ModelRequest.model_fields
+    assert set(rows) == set(fields)
+    for name, field in fields.items():
+        default = field.default
+        expected = default if isinstance(default, str) else json.dumps(default)
+        assert rows[name][1].strip("`") == expected, name
