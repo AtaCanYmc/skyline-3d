@@ -76,7 +76,7 @@ Fixes what is wrong or missing in the models of today.
 - [x] **Pedestrian streets and squares.** Pedestrian and living streets are part of the roads, including mapped areas. Buildings, fountains and lawns on a square stay visible.
 - [x] **Rail and tram lines.** Surface tracks are drawn with the roads, so the built-in palettes stay within four filaments. Parallel tracks merge where the ground between them is too thin to print.
 - [x] **Default height from the neighbourhood (`--estimate-heights`).** Buildings without a height get the median of the known heights on the model, if there are at least 20. On held-out buildings in Ankara, the mean error falls [from `12.5 m` to `4.3 m`](adr/0002-building-height-sources.md).
-- [ ] **External heights.** [Overture Maps adds no height](adr/0002-building-height-sources.md) in Ankara, Istanbul and Izmir. GHS-OBAT is still open. *Done when* it is measured against tagged buildings in Ankara, and license and credit are settled.
+- [ ] **External heights.** [Overture Maps adds no height](adr/0002-building-height-sources.md) in Ankara, Istanbul and Izmir. GlobalBuildingAtlas has heights, but its license forbids commercial use. GHS-OBAT is still open, because its server is unavailable. *Done when* it is measured against tagged buildings in Ankara, and license and credit are settled.
 - [x] **Estimated heights in the 3D preview.** `model.html` tells how many buildings have no height in the map, and can mark them.
 
 ## 2. Real Ground
@@ -166,7 +166,7 @@ Steps:
 ## Requirements for 1.0
 
 - Milestones 1 to 3 are complete.
-- CLI flags, `build_model()`, the MCP tools and the HTTP API follow a documented deprecation policy.
+- CLI flags, `build_model()`, the MCP tools and the HTTP API follow the [deprecation policy](STABILITY.md). It is written, and a test records the public names.
 - The same input data and options produce the same model on every supported platform.
 - At least three cities have been printed, and the photos and settings are published.
 

@@ -1,0 +1,498 @@
+{
+  "cli": {
+    "build": {
+      "--config": {
+        "default": null
+      },
+      "--dry-run": {
+        "default": false
+      },
+      "-q --quiet": {
+        "default": false
+      },
+      "--lat": {
+        "default": null
+      },
+      "--lon": {
+        "default": null
+      },
+      "--place": {
+        "default": null
+      },
+      "--geocoder-url": {
+        "default": "https://nominatim.openstreetmap.org/search"
+      },
+      "--rotate": {
+        "default": 0.0
+      },
+      "--route": {
+        "default": null
+      },
+      "--route-mm": {
+        "default": 1.2
+      },
+      "--highlight": {
+        "default": "[]"
+      },
+      "--radius": {
+        "default": null
+      },
+      "--area": {
+        "default": null
+      },
+      "--area-name": {
+        "default": null
+      },
+      "--mode": {
+        "default": "blocks",
+        "choices": [
+          "blocks",
+          "horizon"
+        ]
+      },
+      "--palette": {
+        "default": null
+      },
+      "--bearing": {
+        "default": 0.0
+      },
+      "--depth-mm": {
+        "default": 6.0
+      },
+      "--tiles": {
+        "default": null
+      },
+      "--bed": {
+        "default": null
+      },
+      "--tile-holes": {
+        "default": null
+      },
+      "--inlay-gap-mm": {
+        "default": 0.0
+      },
+      "--shape": {
+        "default": "square",
+        "choices": [
+          "square",
+          "circle",
+          "octagon"
+        ]
+      },
+      "--frame": {
+        "default": 0.0
+      },
+      "--label": {
+        "default": null
+      },
+      "--sublabel": {
+        "default": null
+      },
+      "--north-arrow --no-north-arrow": {
+        "default": false
+      },
+      "--scale-bar --no-scale-bar": {
+        "default": false
+      },
+      "--terrain --no-terrain": {
+        "default": false
+      },
+      "--terrain-scale": {
+        "default": 1.0
+      },
+      "--terrain-style": {
+        "default": "smooth",
+        "choices": [
+          "smooth",
+          "steps"
+        ]
+      },
+      "--terrain-step-mm": {
+        "default": 1.0
+      },
+      "--wall-mount --no-wall-mount": {
+        "default": false
+      },
+      "--engrave-credit --no-engrave-credit": {
+        "default": false
+      },
+      "--width-mm": {
+        "default": 160.0
+      },
+      "--base-mm": {
+        "default": 2.5
+      },
+      "--min-wall-mm": {
+        "default": 0.8
+      },
+      "--z-scale": {
+        "default": 1.0
+      },
+      "--default-height-m": {
+        "default": 9.0
+      },
+      "--estimate-heights --no-estimate-heights": {
+        "default": false
+      },
+      "--vary-default-height --no-vary-default-height": {
+        "default": false
+      },
+      "--min-tower-mm": {
+        "default": 0.0
+      },
+      "--cache-dir": {
+        "default": null
+      },
+      "--no-cache": {
+        "default": false
+      },
+      "--data": {
+        "default": null
+      },
+      "--input-osm": {
+        "default": null
+      },
+      "--layers --no-layers": {
+        "default": false
+      },
+      "--preview": {
+        "default": null
+      },
+      "--allow-non-manifold": {
+        "default": false
+      },
+      "--out": {
+        "default": null
+      }
+    },
+    "new": {
+      "-q --quiet": {
+        "default": false
+      }
+    },
+    "batch": {
+      "recipes": {
+        "default": null
+      },
+      "-q --quiet": {
+        "default": false
+      }
+    },
+    "schema": {},
+    "completion": {
+      "shell": {
+        "default": null,
+        "choices": [
+          "bash",
+          "zsh",
+          "fish"
+        ]
+      }
+    },
+    "inspect": {
+      "path": {
+        "default": null
+      },
+      "--allow-non-manifold": {
+        "default": false
+      },
+      "--bed": {
+        "default": null
+      },
+      "--json": {
+        "default": false
+      }
+    }
+  },
+  "python": {
+    "EXPECTED_ERRORS": "exported",
+    "BuildResult": [
+      "built",
+      "city",
+      "map_timestamp",
+      "ground",
+      "area",
+      "tiles",
+      "inlays",
+      "split_text",
+      "size_mm",
+      "scale",
+      "layout"
+    ],
+    "BuildingOptions": [
+      "z_scale",
+      "min_wall_mm",
+      "min_tower_mm",
+      "default_height_m",
+      "estimate_heights",
+      "vary_default_height",
+      "highlight"
+    ],
+    "DataFile": "exported",
+    "DataOptions": [
+      "data",
+      "input_osm",
+      "cache_dir",
+      "use_cache"
+    ],
+    "MeshReport": [
+      "path",
+      "is_watertight",
+      "volume_mm3",
+      "bounds_min_mm",
+      "bounds_max_mm",
+      "extents_mm",
+      "triangle_count",
+      "vertex_count"
+    ],
+    "ModelOptions": "exported",
+    "NamedArea": [
+      "place",
+      "outline"
+    ],
+    "Place": [
+      "name",
+      "lat",
+      "lon",
+      "osm_id"
+    ],
+    "PlateOptions": [
+      "width_mm",
+      "base_mm",
+      "shape",
+      "frame_mm",
+      "label",
+      "sublabel",
+      "north_arrow",
+      "scale_bar",
+      "wall_mount",
+      "engrave_credit",
+      "inlay_gap_mm"
+    ],
+    "PrintReport": [
+      "part_volumes_mm3",
+      "flat_levels",
+      "thinnest_wall_mm",
+      "thinnest_wall_at_mm",
+      "fits_bed"
+    ],
+    "SkylineOptions": [
+      "mode",
+      "bearing_deg",
+      "depth_mm"
+    ],
+    "TerrainOptions": [
+      "terrain",
+      "terrain_scale",
+      "terrain_style",
+      "terrain_step_mm"
+    ],
+    "TileOptions": [
+      "tiles",
+      "bed",
+      "tile_holes"
+    ],
+    "build_model": {
+      "lat": "required",
+      "lon": "required",
+      "out": "required",
+      "*groups": "required",
+      "radius_m": null,
+      "area": null,
+      "width_mm": 160.0,
+      "base_mm": 2.5,
+      "min_wall_mm": 0.8,
+      "z_scale": 1.0,
+      "default_height_m": 9.0,
+      "estimate_heights": false,
+      "vary_default_height": false,
+      "min_tower_mm": 0.0,
+      "layers": false,
+      "palette": null,
+      "inlay_gap_mm": 0.0,
+      "shape": "square",
+      "frame_mm": 0.0,
+      "label": null,
+      "sublabel": null,
+      "north_arrow": false,
+      "scale_bar": false,
+      "terrain": false,
+      "terrain_scale": 1.0,
+      "terrain_style": "smooth",
+      "terrain_step_mm": 1.0,
+      "wall_mount": false,
+      "engrave_credit": false,
+      "rotate_deg": 0.0,
+      "highlight": "()",
+      "route": null,
+      "route_mm": 1.2,
+      "mode": "blocks",
+      "bearing_deg": 0.0,
+      "depth_mm": 6.0,
+      "tiles": null,
+      "tile_holes": null,
+      "bed": null,
+      "preview": null,
+      "data": null,
+      "input_osm": null,
+      "cache_dir": null,
+      "use_cache": true,
+      "allow_non_manifold": false,
+      "dry_run": false,
+      "progress": null
+    },
+    "find_area": {
+      "query": "required",
+      "data": null,
+      "cache_dir": null,
+      "use_cache": true,
+      "endpoint": "https://nominatim.openstreetmap.org/search",
+      "timeout": 30.0
+    },
+    "find_place": {
+      "query": "required",
+      "data": null,
+      "cache_dir": null,
+      "use_cache": true,
+      "endpoint": "https://nominatim.openstreetmap.org/search",
+      "timeout": 30.0
+    },
+    "inspect_mesh": {
+      "path": "required",
+      "allow_non_manifold": false
+    },
+    "inspect_print": {
+      "path": "required",
+      "allow_non_manifold": false,
+      "bed": null
+    }
+  },
+  "mcp": {
+    "build_model": {
+      "out": "required",
+      "lat": null,
+      "lon": null,
+      "radius_m": null,
+      "area": null,
+      "area_name": null,
+      "width_mm": 160.0,
+      "base_mm": 2.5,
+      "z_scale": 1.0,
+      "layers": false,
+      "palette": null,
+      "shape": "square",
+      "frame_mm": 0.0,
+      "label": null,
+      "sublabel": null,
+      "north_arrow": false,
+      "scale_bar": false,
+      "wall_mount": false,
+      "engrave_credit": false,
+      "terrain": false,
+      "terrain_scale": 1.0,
+      "terrain_style": "smooth",
+      "estimate_heights": false,
+      "vary_default_height": false,
+      "min_tower_mm": 0.0,
+      "mode": "blocks",
+      "bearing_deg": 0.0,
+      "preview": null,
+      "rotate_deg": 0.0,
+      "route": null,
+      "highlight": null,
+      "tiles": null,
+      "tile_holes": null,
+      "inlay_gap_mm": 0.0,
+      "bed": null
+    },
+    "find_place": {
+      "name": "required"
+    },
+    "inspect_model": {
+      "path": "required",
+      "bed": null
+    }
+  },
+  "api": {
+    "endpoints": [
+      "DELETE /models/{model_id}",
+      "GET /health",
+      "GET /models/{model_id}",
+      "GET /models/{model_id}/files/{name}",
+      "GET /places",
+      "POST /inspect",
+      "POST /models"
+    ],
+    "fields": {
+      "Health": {
+        "status": "optional",
+        "version": "optional",
+        "max_radius_m": "required"
+      },
+      "ModelFile": {
+        "name": "required",
+        "size_bytes": "required",
+        "url": "required"
+      },
+      "ModelJob": {
+        "id": "required",
+        "status": "required",
+        "step": "required",
+        "error": "required",
+        "area_place": "required",
+        "files": "required",
+        "result": "required"
+      },
+      "ModelRequest": {
+        "format": "optional",
+        "preview": "optional",
+        "lat": "optional",
+        "lon": "optional",
+        "radius_m": "optional",
+        "area": "optional",
+        "area_name": "optional",
+        "width_mm": "optional",
+        "base_mm": "optional",
+        "min_wall_mm": "optional",
+        "z_scale": "optional",
+        "default_height_m": "optional",
+        "estimate_heights": "optional",
+        "vary_default_height": "optional",
+        "min_tower_mm": "optional",
+        "layers": "optional",
+        "palette": "optional",
+        "shape": "optional",
+        "frame_mm": "optional",
+        "label": "optional",
+        "sublabel": "optional",
+        "north_arrow": "optional",
+        "scale_bar": "optional",
+        "terrain": "optional",
+        "terrain_scale": "optional",
+        "terrain_style": "optional",
+        "terrain_step_mm": "optional",
+        "wall_mount": "optional",
+        "engrave_credit": "optional",
+        "rotate_deg": "optional",
+        "highlight": "optional",
+        "route": "optional",
+        "route_mm": "optional",
+        "mode": "optional",
+        "bearing_deg": "optional",
+        "depth_mm": "optional",
+        "tiles": "optional",
+        "tile_holes": "optional",
+        "inlay_gap_mm": "optional",
+        "bed": "optional",
+        "use_cache": "optional",
+        "dry_run": "optional"
+      },
+      "PlaceMatch": {
+        "name": "required",
+        "lat": "required",
+        "lon": "required",
+        "osm_id": "required"
+      }
+    }
+  }
+}

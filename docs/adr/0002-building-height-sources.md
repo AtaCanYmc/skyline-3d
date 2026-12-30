@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | Median of the known heights accepted. Overture Maps rejected. GHS-OBAT open until it can be measured |
+| **Status** | Median of the known heights accepted. Overture Maps and GlobalBuildingAtlas rejected. GHS-OBAT open until it can be measured |
 | **Date** | 2026-12-30 |
 | **Decision owner** | AtaCanYmc |
 
@@ -61,9 +61,10 @@ In Konak, 68 of the 87 known heights belong to buildings that are not printed. W
 ## Decision
 
 1. Overture Maps is not added. It would cost a large dependency for reading its files and give no new height in the areas that need it most. Other countries, where it includes measured heights, were not checked.
-2. GHS-OBAT is not added yet. Its server was unavailable on the day of the measurement. The [catalog entry](https://gee-community-catalog.org/projects/ghs_obat/) states a mean error of `2.89 m` with a tendency to be too low, taken from a height grid and not from single buildings. It is published as one file per country, which does not suit a tool that downloads small areas.
-3. `--estimate-heights` uses the median of the tagged buildings that are printed. It needs no other source, license or download. The nearest buildings were not clearly better, so the simpler rule was chosen. It needs 20 known heights.
-4. The option is off by default. It does not help in every city, as Konak shows, and existing commands should keep their models.
+2. GHS-OBAT is not added yet. Its server was unavailable on the day of the measurement, also on a second try after release `0.1.6`: every address of the data leads to a page about unavailable services. The catalog names `CC BY 4.0` as its license. The [catalog entry](https://gee-community-catalog.org/projects/ghs_obat/) states a mean error of `2.89 m` with a tendency to be too low, taken from a height grid and not from single buildings. It is published as one file per country, which does not suit a tool that downloads small areas.
+3. GlobalBuildingAtlas is not added. It has heights for single buildings, but the [catalog](https://gee-community-catalog.org/projects/gba/) and a [copy of the data](https://huggingface.co/datasets/vitrobot/GBA.LoD1) name `CC BY-NC 4.0` as its license. Models are often sold or printed for customers, which that license does not allow. Its accuracy was not measured.
+4. `--estimate-heights` uses the median of the tagged buildings that are printed. It needs no other source, license or download. The nearest buildings were not clearly better, so the simpler rule was chosen. It needs 20 known heights.
+5. The option is off by default. It does not help in every city, as Konak shows, and existing commands should keep their models.
 
 ## Consequences
 
