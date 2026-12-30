@@ -60,6 +60,7 @@ Documentation is written in English. Two items also have a Turkish version, and 
 ## Geometry and Output Rules
 
 - For new mesh generation or union changes, add a unit test asserting that the output is `is_watertight` and has a positive volume.
+- If `tests/test_reference_models.py` fails after an intended geometry change, run `python tests/reference_models.py` and explain the new measurements in the pull request.
 - Do not run tests that make real network requests to the Overpass API. Use the sample responses under `tests/fixtures/`.
 - When you add or change a CLI flag, update both READMEs and the relevant files in `docs/`.
 
