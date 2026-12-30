@@ -18,10 +18,9 @@ Milestones have names instead of version numbers, because Release Please sets th
 
 In this order:
 
-1. **Height source.** Measure Overture Maps and GHS-OBAT against tagged buildings before any code uses them. See [Complete City](#1-complete-city).
+1. **Default height from the neighbourhood.** See [Complete City](#1-complete-city).
 2. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
-3. **Quick check and file check over HTTP.** See [HTTP API](#7-http-api).
-4. **Size presets and print profiles.** They need the results of the test prints.
+3. **Size presets and print profiles.** They need the results of the test prints.
 
 ## What the Data Supports
 
@@ -77,8 +76,9 @@ Fixes what is wrong or missing in the models of today.
 - [x] **No tunnels on the surface.** Streets and tracks in tunnels are left out. Bridges and passages through buildings stay.
 - [x] **Pedestrian streets and squares.** Pedestrian and living streets are part of the roads, including mapped areas. Buildings, fountains and lawns on a square stay visible.
 - [x] **Rail and tram lines.** Surface tracks are drawn with the roads, so the built-in palettes stay within four filaments. Parallel tracks merge where the ground between them is too thin to print.
-- [ ] **Better heights where tags are missing.** Evaluate Overture Maps and GHS-OBAT as an opt-in source, and record the decision in an ADR. *Done when* accuracy is checked against tagged buildings in Ankara, and license and credit are settled. The output must keep tagged, external and default heights apart.
-- [ ] **Estimated heights in the 3D preview.** Mark buildings without a height tag in `model.html`, as the `.svg` preview does today. *Done when* the page tells how many heights are real before anyone prints it.
+- [ ] **Default height from the neighbourhood.** Use the median of the tagged buildings in the area instead of `9 m`, as an option. In Ankara this halves the mean error, from `10.2 m` to `5.2 m`. *Done when* the option needs a minimum number of tagged buildings, is tested on buildings that were left out of the median, and the output names the value.
+- [ ] **External heights.** [Overture Maps adds no height](adr/0002-building-height-sources.md) in Ankara, Istanbul and Izmir. GHS-OBAT is still open. *Done when* it is measured against tagged buildings in Ankara, and license and credit are settled.
+- [x] **Estimated heights in the 3D preview.** `model.html` tells how many buildings have no height in the map, and can mark them.
 
 ## 2. Real Ground
 
@@ -157,8 +157,8 @@ Steps:
 - [x] **Build, watch, download (`skyline-3d-api`).** All model options, place lookup, tiles and previews. *Done when* wrong options are refused before the first download, and a test fails if an option of `build_model()` is missing.
 - [x] **Bruno collection.** Requests for the whole path from a place to a file, and for the common errors. CI runs it against a server with sample data.
 - [x] **Limits.** Areas above `--max-radius` are refused, and a running build can be stopped, so one request cannot block the queue for hours.
-- [ ] **Quick check.** The answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
-- [ ] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
+- [x] **Quick check.** `dry_run` gives the answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
+- [x] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
 - [ ] **Container image.** *Done when* one command starts the server on Linux, and the image is built and tested in CI.
 - [ ] **Safe on a network.** Run each build in its own process with limits for memory and time, and limit the size of a request. *Done when* a build that exceeds them fails alone and the server goes on. Login stays the job of a proxy.
 - [ ] **Map page.** A page of the local server to choose the area on a map, build it, turn the model and download it. It comes after the steps above, because it depends on them.

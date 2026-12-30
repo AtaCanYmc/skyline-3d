@@ -253,6 +253,7 @@ While a build runs in a terminal, the current step and its elapsed time appear o
 | ![Browser page with a 3D model of Konak, switches for its parts, a palette menu and a slider for print layers](docs/assets/preview-html.png) | ![Shaded picture of Galata on its hill](docs/assets/preview-png.png) |
 | One file that opens in any current browser, without a network. Turn, zoom, step through the print layers, hide parts and try the palettes. | A `1600 x 1200` picture in the colors of `--palette`. |
 
+- The `.html` page tells how many buildings have no height in the map, and can mark them.
 - `--preview city.svg` draws a top-down plan. Buildings with a tagged height are blue in it.
 - `inspect` lists the volume of each part, the thinnest wall, and the flat levels that suit a filament change. Add `--bed 220x220x250` to check the size against your printer.
 - `--engrave-credit` puts the map credit, the scale and the coordinates on the underside, so they stay with the object.
@@ -445,6 +446,7 @@ The server listens on `http://localhost:8000` and has no login. A build runs as 
 | `GET /models/{id}` | Returns its state, files and metrics. |
 | `GET /models/{id}/files/{name}` | Downloads a file. |
 | `GET /places?name=` | Looks up a place name. |
+| `POST /inspect` | Checks an `STL` or `3MF` file. |
 
 The [API guide](docs/API.md) lists every option, the errors and the limits. The folder [`bruno/`](bruno) has ready requests for [Bruno](https://www.usebruno.com/).
 
@@ -515,6 +517,7 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [3D printing guide](docs/PRINTING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [ADR-0001: Manifold geometry and boolean union](docs/adr/0001-geometry-engine.md)
+- [ADR-0002: Sources for missing building heights](docs/adr/0002-building-height-sources.md)
 - [Security policy](SECURITY.md)
 
 ## License and Data Credit
