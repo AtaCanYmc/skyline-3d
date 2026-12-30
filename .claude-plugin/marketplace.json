@@ -1,0 +1,16 @@
+{
+  "name": "skyline-3d",
+  "description": "Skills for 3D printable city models from OpenStreetMap",
+  "owner": {
+    "name": "AtaCanYmc"
+  },
+  "plugins": [
+    {
+      "name": "skyline-3d",
+      "description": "Build 3D printable city models with skyline-3d and prepare them for the printer.",
+      "source": "./plugins/skyline-3d",
+      "category": "design",
+      "homepage": "https://atacanymc.com.tr/skyline-3d/"
+    }
+  ]
+}

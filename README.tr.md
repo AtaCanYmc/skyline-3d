@@ -99,7 +99,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 
 - [Başlangıç](docs/GETTING_STARTED.md) ve [örnekler](docs/EXAMPLES.md)
 - [Baskı kılavuzu](docs/PRINTING.md)
-- Başvuru: [komut satırı](docs/CLI.md), [Python kütüphanesi](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP sunucusu](docs/MCP.md)
+- Başvuru: [komut satırı](docs/CLI.md), [Python kütüphanesi](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP sunucusu](docs/MCP.md), [yapay zeka skill'leri](docs/SKILLS.md)
 - Proje: [mimari](docs/ARCHITECTURE.md), [yol haritası](docs/ROADMAP.md), [değişiklik günlüğü](CHANGELOG.md), [güvenlik politikası](SECURITY.md)
 
 ## Topluluk
@@ -125,6 +125,7 @@ Bu sayfaların dili İngilizcedir.
 .
 ├── bruno/                HTTP API için istekler
 ├── docs/                 kılavuzlar, mkdocs.yml ve docs-theme/ ile yayımlanır
+├── plugins/              yapay zeka araçları için skill'ler
 ├── scripts/              web sitesi modellerini üreten betik
 ├── site/                 GitHub Pages sitesi
 ├── src/skyline_3d/

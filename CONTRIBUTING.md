@@ -81,6 +81,7 @@ Documentation is written in English. Two items also have a Turkish version, and 
 - Do not run tests that make real network requests to the Overpass API. Use the sample responses under `tests/fixtures/`.
 - If `tests/test_public_interface.py` fails, check the [deprecation policy](docs/STABILITY.md). Adding something is fine. Removing or changing something needs a deprecation first. Then run `python tests/public_interface.py` to record it.
 - When you add or change a CLI flag, update the relevant files in `docs/`. Update both READMEs only if their examples or limits change.
+- If you change how an option works, check whether a skill in `plugins/` or `.claude/skills/` explains it. See [AI skills](docs/SKILLS.md).
 - A new page in `docs/` needs an entry and a description in `mkdocs.yml`. `make site` shows the result, and `make site-build` fails on broken links.
 
 ## Branch and Commit Standard
