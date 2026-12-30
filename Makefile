@@ -14,6 +14,7 @@ CACHE_DIR ?= $(HOME)/.cache/skyline-3d
 COV_MIN ?= 85
 PORT ?= 8000
 API_TEST_PORT ?= 8765
+IMAGE ?= skyline-3d-api
 SMOKE_DIR := build/dist-check
 
 # Build parameters, e.g. `make build LAT=41.0256 LON=28.9742 LAYERS=1 OUT=out/galata.3mf`
@@ -34,7 +35,7 @@ FIXTURE := --lat 38.4237 --lon 27.1428 --radius 200 --input-osm tests/fixtures/s
 .PHONY: help setup hooks install install-dev install-mcp install-all \
         lint format format-check fix typecheck check test test-cov pre-commit ci \
         demo demo-layers build inspect izmir-konak izmir-bayrakli istanbul-galata \
-        site site-models mcp api api-test version dist dist-check clean clean-out clean-cache
+        site site-models mcp api api-test docker docker-test version dist dist-check clean clean-out clean-cache
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} \
@@ -160,6 +161,18 @@ api-test: ## Run the Bruno collection against the API with sample data (needs br
 	@$(PYTHON) tests/offline_api.py $(API_TEST_PORT) & server=$$!; \
 	trap 'kill $$server' EXIT; \
 	curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused \
+		http://localhost:$(API_TEST_PORT)/health && \
+	cd bruno && bru run . -r --env local --env-var baseUrl=http://localhost:$(API_TEST_PORT)
+
+docker: ## Build the container image of the API
+	docker build --tag $(IMAGE) .
+
+docker-test: docker ## Run the Bruno collection against the container (needs bru)
+	@container=$$(docker run --rm --detach --publish 127.0.0.1:$(API_TEST_PORT):8000 \
+		--volume "$(CURDIR)/tests:/tests:ro" --entrypoint python \
+		$(IMAGE) /tests/offline_api.py 8000 0.0.0.0) || exit 1; \
+	trap 'docker stop --time 5 $$container >/dev/null' EXIT; \
+	curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors \
 		http://localhost:$(API_TEST_PORT)/health && \
 	cd bruno && bru run . -r --env local --env-var baseUrl=http://localhost:$(API_TEST_PORT)
 
