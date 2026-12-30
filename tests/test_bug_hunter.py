@@ -314,7 +314,9 @@ def test_places_request_http_network_and_cache_write_errors(
 def test_tiles_empty_meshes_and_non_finite_base() -> None:
     layout = tiles.parse_tiles("2x2", "4x2")
     with pytest.raises(ValueError, match="need a base"):
-        tiles.validate_tiles(layout, base_mm=math.nan)
+        tiles.validate_tiles(
+            layout, size=(100.0, 100.0), footprint=box(0, 0, 100, 100), base_mm=math.nan
+        )
     with pytest.raises(ValueError, match="empty model"):
         tiles.split_tiles({}, tiles.parse_tiles("2x2"), footprint=box(0, 0, 100, 100), base_mm=2.5)
 

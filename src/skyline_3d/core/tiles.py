@@ -112,14 +112,25 @@ def fit_tiles(
     return TileLayout(columns, rows, *hole)
 
 
-def validate_tiles(layout: TileLayout, *, base_mm: float) -> None:
-    """Check that the holes fit into the thickness of the base."""
+def validate_tiles(
+    layout: TileLayout, *, size: tuple[float, float], footprint: Polygon, base_mm: float
+) -> None:
+    """Check the size of the tiles, and that the holes fit into the base."""
+    width, depth = size
+    if min(width / layout.columns, depth / layout.rows) < MIN_TILE_MM:
+        raise ValueError(
+            f"Tiles of {width / layout.columns:.0f} x {depth / layout.rows:.0f} mm are too small. "
+            f"Each side needs {MIN_TILE_MM:g} mm or more."
+        )
     needed = layout.hole_mm + 2.0 * HOLE_MARGIN_MM + RECESS_MM
     if layout.hole_mm and (not math.isfinite(base_mm) or base_mm < needed):
         raise ValueError(
             f"Holes of {layout.hole_mm:g} mm need a base of {needed:.1f} mm. "
             "Increase --base-mm or use smaller --tile-holes."
         )
+    if layout.hole_mm:
+        xs, ys = tile_cuts(0.0, width, layout.columns), tile_cuts(0.0, depth, layout.rows)
+        _holes(layout, xs, ys, footprint, base_mm)
 
 
 def tile_path(out: Path, row: int, column: int) -> Path:
@@ -243,17 +254,12 @@ def split_tiles(
     The whole model is finished before the cut, so buildings, roads and terrain continue in the
     next tile without a step. The footprint is the solid area of the base in model coordinates.
     """
-    validate_tiles(layout, base_mm=base_mm)
     if not meshes:
         raise ValueError("Cannot split an empty model into tiles.")
     low = np.min([mesh.bounds[0] for mesh in meshes.values()], axis=0)
     high = np.max([mesh.bounds[1] for mesh in meshes.values()], axis=0)
     width, depth = (high - low)[:2]
-    if min(width / layout.columns, depth / layout.rows) < MIN_TILE_MM:
-        raise ValueError(
-            f"Tiles of {width / layout.columns:.0f} x {depth / layout.rows:.0f} mm are too small. "
-            f"Each side needs {MIN_TILE_MM:g} mm or more."
-        )
+    validate_tiles(layout, size=(width, depth), footprint=footprint, base_mm=base_mm)
     solids = {name: _to_manifold(mesh) for name, mesh in meshes.items()}
     for shift in CUT_SHIFTS_MM:
         xs = tile_cuts(low[0], high[0], layout.columns, shift)

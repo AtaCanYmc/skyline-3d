@@ -23,13 +23,11 @@ from skyline_3d.core.plate import (
     LABEL_RISE_MM,
     PlateStyle,
     Shape,
-    back_text_geometry,
+    back_layout,
     build_frame_body,
     build_keyhole,
     city_area,
     frame_text,
-    keyhole_area,
-    keyhole_place,
     plate_outline,
     route_area,
     validate_plate_style,
@@ -324,8 +322,6 @@ def _survives_file_roundtrip(mesh: trimesh.Trimesh) -> bool:
 def _checked_style(
     normalized: NormalizationResult, *, base_mm: float, style: PlateStyle | None
 ) -> PlateStyle:
-    if not math.isfinite(base_mm) or base_mm <= 0.0:
-        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
     if not normalized.buildings:
         raise ValueError("Cannot build mesh from an empty building set.")
     style = style or PlateStyle()
@@ -350,16 +346,10 @@ def _build_plate(
                 outline, z_bottom=-1.0, height=base_mm + ground.relief_mm + 2.0
             )
             plate = surface ^ column
-    if style.wall_mount:
-        keyhole = keyhole_place(normalized.shape, normalized.width_mm)
+    keyhole, text = back_layout(style, shape=normalized.shape, width_mm=normalized.width_mm)
+    if keyhole is not None:
         plate = plate - build_keyhole(keyhole)
-    if style.back_text:
-        room = None
-        if isinstance(normalized.shape, Polygon):
-            room = outline
-            if style.wall_mount:
-                room = room.difference(keyhole_area(keyhole))
-        text = back_text_geometry(style.back_text, normalized.width_mm, room=room)
+    if text is not None:
         letters = [
             extrude_polygon(poly, z_bottom=-1.0, height=BACK_TEXT_DEPTH_MM + 1.0)
             for poly in _iter_polygons(text)

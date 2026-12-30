@@ -131,7 +131,7 @@ skyline-3d inspect galata.3mf
 
 ### Before You Slice
 
-`--preview model.html` shows the finished model with a layer slider. For a top-down check, add `--preview preview.svg` when building. Buildings with a tagged height are blue, and buildings at the default height are dark grey.
+`--preview model.html` shows the finished model with a layer slider. In a layered model you can also hide parts, for example to look at the roads below the buildings, and compare the palettes. For a top-down check, add `--preview preview.svg` when building. Buildings with a tagged height are blue, and buildings at the default height are dark grey.
 
 ## Sharing
 

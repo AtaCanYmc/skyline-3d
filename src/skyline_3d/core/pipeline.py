@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import math
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,24 +20,45 @@ from skyline_3d.core.export import (
     validate_parts,
 )
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
-from skyline_3d.core.mesh_horizon import build_horizon_layers, build_horizon_mesh
+from skyline_3d.core.mesh_horizon import (
+    FOOT_DEPTH_FACTOR,
+    build_horizon_layers,
+    build_horizon_mesh,
+    validate_horizon_options,
+)
 from skyline_3d.core.normalize import (
     DEFAULT_HEIGHT_M,
     DEFAULT_ROUTE_MM,
     NormalizationResult,
     normalize_buildings,
+    validate_city_options,
 )
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
-from skyline_3d.core.plate import PlateStyle, Shape, frame_text, plate_outline, solid_area
+from skyline_3d.core.plate import (
+    PlateStyle,
+    Shape,
+    back_layout,
+    frame_text,
+    plate_outline,
+    solid_area,
+    validate_plate_style,
+)
 from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
 from skyline_3d.core.print_report import parse_bed
-from skyline_3d.core.projection import CityGrid
+from skyline_3d.core.projection import CityGrid, validate_coordinates
 from skyline_3d.core.render import render_preview_png
 from skyline_3d.core.route import read_gpx
-from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
+from skyline_3d.core.terrain import (
+    TERRAIN_CREDIT,
+    Ground,
+    build_ground,
+    fetch_elevation,
+    validate_terrain_options,
+)
 from skyline_3d.core.tiles import (
     AUTO,
+    TileLayout,
     fit_tiles,
     parse_tiles,
     split_tiles,
@@ -60,7 +80,8 @@ OSM_CREDIT = "© OpenStreetMap contributors"
 class BuildResult:
     """Exported mesh metrics together with the city they were built from."""
 
-    report: MeshReport
+    # None after a dry run, which stops before the mesh.
+    report: MeshReport | None
     city: NormalizationResult
     map_timestamp: str | None = None
     ground: Ground | None = None
@@ -69,6 +90,11 @@ class BuildResult:
     tiles: tuple[MeshReport, ...] = ()
     # Whether text on the frame is longer than a tile, so that a cut runs through it.
     split_text: bool = False
+    # Width and depth of the whole model, with its frame.
+    size_mm: tuple[float, float] = (0.0, 0.0)
+    # The model is this many times smaller than the city.
+    scale: float = 0.0
+    layout: TileLayout | None = None
 
     @property
     def default_height_percent(self) -> float:
@@ -136,6 +162,8 @@ def build_model(
     cache_dir: Path | None = None,
     use_cache: bool = True,
     allow_non_manifold: bool = False,
+    dry_run: bool = False,
+    progress: Callable[[str], None] | None = None,
 ) -> BuildResult:
     """Fetch OSM data around a point and export a printable STL or 3MF model.
 
@@ -143,7 +171,10 @@ def build_model(
     lat, lon, radius_m and shape. Pass None as lat and lon with it.
     With tiles, out is the pattern for one file per tile, such as city-r1c2.stl. The value "auto"
     cuts the model into as few tiles as fit the bed, or writes out itself if it fits whole.
+    A dry run downloads the data and prepares the city, but builds no mesh and writes no file.
+    Progress is called with a short text at the start of each step.
     """
+    step = progress or (lambda text: None)
     file_type = validate_output_path(out)
     if mode not in MODES:
         raise ValueError(f"Invalid mode {mode!r}: expected one of {', '.join(MODES)}.")
@@ -169,10 +200,17 @@ def build_model(
         raise ValueError("Set the center with lat and lon, or use an area.")
     if radius_m is None:
         radius_m = DEFAULT_RADIUS_M
-    if not math.isfinite(radius_m) or radius_m <= 0.0:
-        raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
-    if not math.isfinite(width_mm) or width_mm <= 0.0:
-        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
+    # Every option is checked before the first download, which can take minutes.
+    validate_coordinates(lat, lon, radius_m)
+    grid = CityGrid(lat, lon, rotate_deg)
+    validate_city_options(
+        width_mm=width_mm,
+        min_wall_mm=min_wall_mm,
+        z_scale=z_scale,
+        default_height_m=default_height_m,
+        min_tower_mm=min_tower_mm,
+        route_mm=route_mm,
+    )
     preview_type = None if preview is None else validate_preview_path(preview)
     back_text: tuple[str, ...] = ()
     if engrave_credit:
@@ -185,7 +223,7 @@ def build_model(
         wall_mount=wall_mount,
         back_text=back_text,
         sublabel=sublabel,
-        north_deg=CityGrid(lat, lon, rotate_deg).north_deg if north_arrow else None,
+        north_deg=grid.north_deg if north_arrow else None,
         bar_mm_per_m=width_mm / (2.0 * radius_m) if scale_bar else None,
     )
     if mode == "horizon" and (
@@ -206,6 +244,19 @@ def build_model(
         raise ValueError(
             "A highlighted building is a separate object. Use --highlight with --layers and .3mf."
         )
+    if mode == "horizon":
+        validate_horizon_options(
+            bearing_deg=bearing_deg,
+            base_mm=base_mm,
+            depth_mm=depth_mm,
+            width_mm=width_mm,
+            label=label,
+        )
+        size = (width_mm, depth_mm * FOOT_DEPTH_FACTOR)
+    else:
+        validate_plate_style(style, width_mm=width_mm, base_mm=base_mm)
+        west, south, east, north = plate_outline(outline, width_mm).bounds
+        size = (east - west + 2.0 * frame_mm, north - south + 2.0 * frame_mm)
     if tile_holes is not None and tiles is None:
         raise ValueError("Holes join neighbouring tiles. Add --tiles to use --tile-holes.")
     if (tiles == AUTO) != (bed is not None):
@@ -219,20 +270,28 @@ def build_model(
         if bed is None:
             layout = parse_tiles(tiles, tile_holes)
         else:
-            west, south, east, north = plate_outline(outline, width_mm).bounds
-            size = (east - west + 2.0 * frame_mm, north - south + 2.0 * frame_mm)
             layout = fit_tiles(size, parse_bed(bed), tile_holes)
     if layout is not None:
-        validate_tiles(layout, base_mm=base_mm)
+        footprint = solid_area(outline, width_mm, frame_mm)
+        validate_tiles(layout, size=size, footprint=footprint, base_mm=base_mm)
         style = replace(style, tile_grid=(layout.columns, layout.rows))
+    split_text = False
+    if mode != "horizon":
+        back_layout(style, shape=outline, width_mm=width_mm)
+        if isinstance(outline, str):
+            _, split_text = frame_text(style, shape=outline, width_mm=width_mm)
     route_lines = None if route is None else read_gpx(route)
 
     if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
         raise ValueError("Terrain options have no effect on a flat base. Add --terrain.")
+    validate_terrain_options(
+        style=terrain_style, vertical_scale=z_scale * terrain_scale, step_mm=terrain_step_mm
+    )
     if palette is not None and not (layers and file_type == "3mf"):
         raise ValueError("Colors need separate objects. Use --palette with --layers and .3mf.")
     colors = parse_palette(palette)
 
+    step("Loading map data")
     map_data = fetch_map_data(
         lat,
         lon,
@@ -245,9 +304,11 @@ def build_model(
     )
     elevation = None
     if terrain:
+        step("Loading elevation data")
         elevation = fetch_elevation(
             lat, lon, radius_m, rotate_deg=rotate_deg, cache_dir=cache_dir, use_cache=use_cache
         )
+    step(f"Preparing {len(map_data.buildings)} buildings")
     # A local input file can contain context features even when layers are off.
     city = normalize_buildings(
         map_data.buildings,
@@ -287,10 +348,25 @@ def build_model(
             outline=None if site is None else outline,
         )
 
+    result = BuildResult(
+        report=None,
+        city=city,
+        map_timestamp=map_data.timestamp,
+        ground=ground,
+        area=site,
+        split_text=split_text,
+        size_mm=size,
+        scale=2000.0 * radius_m / width_mm,
+        layout=layout,
+    )
+    if dry_run:
+        return result
+
     if preview is not None and preview_type == "svg":
         render_preview_svg(city, preview)
 
     layered = layers and file_type == "3mf"
+    step("Building the model")
     if mode == "horizon":
         options: dict[str, Any] = {
             "bearing_deg": bearing_deg,
@@ -329,35 +405,24 @@ def build_model(
         return export_mesh(parts["buildings"], path, allow_non_manifold=allow_non_manifold)
 
     tile_reports: tuple[MeshReport, ...] = ()
-    split_text = False
     if layout is None:
+        step("Writing the model")
         report = write(meshes, out)
     else:
-        if style.has_text and isinstance(outline, str):
-            _, split_text = frame_text(style, shape=outline, width_mm=width_mm)
-        pieces = split_tiles(
-            meshes,
-            layout,
-            footprint=solid_area(outline, width_mm, frame_mm),
-            base_mm=base_mm,
-        )
+        step(f"Cutting {layout.columns}x{layout.rows} tiles")
+        pieces = split_tiles(meshes, layout, footprint=footprint, base_mm=base_mm)
+        step("Writing the tiles")
         tile_reports = tuple(
             write(tile.parts, tile_path(out, tile.row, tile.column)) for tile in pieces
         )
         report = validate_parts(
             list(meshes.values()), path=None, allow_non_manifold=allow_non_manifold
         )
+    if preview is not None and preview_type != "svg":
+        step("Rendering the preview")
     if preview is not None and preview_type == "png":
         render_preview_png(meshes, preview, colors=colors)
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
         render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
-    return BuildResult(
-        report=report,
-        city=city,
-        map_timestamp=map_data.timestamp,
-        ground=ground,
-        area=site,
-        tiles=tile_reports,
-        split_text=split_text,
-    )
+    return replace(result, report=report, tiles=tile_reports)

@@ -405,6 +405,35 @@ def _mark_highlights(
     ]
 
 
+def validate_city_options(
+    *,
+    width_mm: float,
+    min_wall_mm: float,
+    z_scale: float,
+    default_height_m: float,
+    min_tower_mm: float,
+    route_mm: float,
+    level_height_m: float = DEFAULT_LEVEL_HEIGHT_M,
+) -> None:
+    """Reject numbers that no city can be built with."""
+    if not math.isfinite(width_mm) or width_mm <= 0.0:
+        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
+    if not math.isfinite(min_wall_mm) or min_wall_mm < 0.0:
+        raise ValueError(f"Invalid min_wall_mm {min_wall_mm!r}: expected finite value >= 0.")
+    if not math.isfinite(z_scale) or z_scale <= 0.0:
+        raise ValueError(f"Invalid z_scale {z_scale!r}: expected finite value > 0.")
+    if not math.isfinite(default_height_m) or default_height_m <= 0.0:
+        raise ValueError(
+            f"Invalid default_height_m {default_height_m!r}: expected finite value > 0."
+        )
+    if not math.isfinite(level_height_m) or level_height_m <= 0.0:
+        raise ValueError(f"Invalid level_height_m {level_height_m!r}: expected finite value > 0.")
+    if not math.isfinite(min_tower_mm) or min_tower_mm < 0.0:
+        raise ValueError(f"Invalid min_tower_mm {min_tower_mm!r}: expected finite value >= 0.")
+    if not math.isfinite(route_mm) or route_mm < MIN_ROUTE_MM:
+        raise ValueError(f"Invalid route_mm {route_mm!r}: expected {MIN_ROUTE_MM} mm or more.")
+
+
 def normalize_buildings(
     raw_buildings: list[RawBuilding],
     *,
@@ -433,22 +462,15 @@ def normalize_buildings(
 ) -> NormalizationResult:
     """Project, clip, scale, filter, and resolve overlapping OSM building footprints."""
     validate_coordinates(lat, lon, radius_m)
-    if not math.isfinite(width_mm) or width_mm <= 0.0:
-        raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
-    if not math.isfinite(min_wall_mm) or min_wall_mm < 0.0:
-        raise ValueError(f"Invalid min_wall_mm {min_wall_mm!r}: expected finite value >= 0.")
-    if not math.isfinite(z_scale) or z_scale <= 0.0:
-        raise ValueError(f"Invalid z_scale {z_scale!r}: expected finite value > 0.")
-    if not math.isfinite(default_height_m) or default_height_m <= 0.0:
-        raise ValueError(
-            f"Invalid default_height_m {default_height_m!r}: expected finite value > 0."
-        )
-    if not math.isfinite(level_height_m) or level_height_m <= 0.0:
-        raise ValueError(f"Invalid level_height_m {level_height_m!r}: expected finite value > 0.")
-    if not math.isfinite(min_tower_mm) or min_tower_mm < 0.0:
-        raise ValueError(f"Invalid min_tower_mm {min_tower_mm!r}: expected finite value >= 0.")
-    if not math.isfinite(route_mm) or route_mm < MIN_ROUTE_MM:
-        raise ValueError(f"Invalid route_mm {route_mm!r}: expected {MIN_ROUTE_MM} mm or more.")
+    validate_city_options(
+        width_mm=width_mm,
+        min_wall_mm=min_wall_mm,
+        z_scale=z_scale,
+        default_height_m=default_height_m,
+        level_height_m=level_height_m,
+        min_tower_mm=min_tower_mm,
+        route_mm=route_mm,
+    )
     clip_box = city_area(shape, width_mm)
     if not raw_buildings and not part_features:
         raise NormalizationError(

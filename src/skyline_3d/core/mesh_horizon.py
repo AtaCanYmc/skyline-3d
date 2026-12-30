@@ -12,6 +12,8 @@ from shapely.geometry import Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM
 from skyline_3d.core.mesh_blocks import (
+    SEAMS_MM,
+    _survives_file_roundtrip,
     building_solids,
     extrude_polygon,
     raised_text,
@@ -88,6 +90,20 @@ def horizon_profile(
     return union_all(boxes, grid_size=GRID_MM)
 
 
+def validate_horizon_options(
+    *, bearing_deg: float, base_mm: float, depth_mm: float, width_mm: float, label: str | None
+) -> None:
+    """Reject options that no skyline can be built with."""
+    if not math.isfinite(bearing_deg):
+        raise ValueError(f"Invalid bearing {bearing_deg!r}: expected a finite angle in degrees.")
+    if not math.isfinite(base_mm) or base_mm <= 0.0:
+        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
+    if not math.isfinite(depth_mm) or depth_mm <= 0.0:
+        raise ValueError(f"Invalid depth_mm {depth_mm!r}: expected finite value > 0.")
+    if label is not None:
+        foot_label_geometry(label, width_mm=width_mm, depth_mm=depth_mm)
+
+
 def _horizon_solids(
     city: NormalizationResult,
     *,
@@ -102,12 +118,13 @@ def _horizon_solids(
 
     The label lies on the foot in front of the strip, so it prints without supports.
     """
-    if not math.isfinite(bearing_deg):
-        raise ValueError(f"Invalid bearing {bearing_deg!r}: expected a finite angle in degrees.")
-    if not math.isfinite(base_mm) or base_mm <= 0.0:
-        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
-    if not math.isfinite(depth_mm) or depth_mm <= 0.0:
-        raise ValueError(f"Invalid depth_mm {depth_mm!r}: expected finite value > 0.")
+    validate_horizon_options(
+        bearing_deg=bearing_deg,
+        base_mm=base_mm,
+        depth_mm=depth_mm,
+        width_mm=city.width_mm,
+        label=label,
+    )
     if not city.buildings:
         raise ValueError("Cannot build a horizon from an empty building set.")
 
@@ -171,5 +188,12 @@ def build_horizon_layers(
         label=label,
         fused=False,
     )
-    solids["buildings"] -= solids["frame"]
-    return {name: to_trimesh(solid) for name, solid in solids.items()}
+    strip = solids["buildings"]
+    # Ground that is level with the foot in one point leaves two pieces that touch in a line.
+    # A slightly higher cut separates them.
+    for lift_mm in (0.0, *SEAMS_MM):
+        solids["buildings"] = strip.trim_by_plane((0.0, 0.0, 1.0), base_mm + lift_mm)
+        layers = {name: to_trimesh(solid) for name, solid in solids.items()}
+        if _survives_file_roundtrip(layers["buildings"]):
+            break
+    return layers

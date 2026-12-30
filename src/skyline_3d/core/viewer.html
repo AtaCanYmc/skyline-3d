@@ -18,7 +18,17 @@
   #error[hidden] { display: none; }
   footer { display: grid; gap: .5rem; padding: .75rem 1.25rem 1rem; background: #0a3641; }
   label { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
-  input { flex: 1 1 12rem; min-height: 1.75rem; accent-color: #ffc83d; }
+  input { accent-color: #ffc83d; }
+  #cut { flex: 1 1 12rem; min-height: 1.75rem; }
+  #parts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+  #parts[hidden] { display: none; }
+  #parts label { gap: .4rem; min-height: 1.75rem; }
+  #parts input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; }
+  #names { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; padding: 0; border: 0; }
+  .swatch { width: .9rem; height: .9rem; border: 1px solid #c9dadd; border-radius: 2px; }
+  select, button { min-height: 1.75rem; padding: .1rem .5rem; border: 1px solid #c9dadd; border-radius: 4px; background: #0f4a58; color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  code { user-select: all; }
   output { min-width: 14rem; font-variant-numeric: tabular-nums; }
   p { margin: 0; font-size: .875rem; color: #c9dadd; }
 </style>
@@ -30,7 +40,12 @@
   <div id="error" role="alert" hidden></div>
 </main>
 <footer>
-  <label>Print layer <input type="range" min="1" step="1" disabled><output></output></label>
+  <div id="parts" hidden>
+    <fieldset id="names" aria-label="Visible parts"></fieldset>
+    <label>Palette <select></select></label>
+    <span id="flag" hidden><code></code> <button type="button">Copy</button> <span role="status"></span></span>
+  </div>
+  <label>Print layer <input id="cut" type="range" min="1" step="1" disabled><output></output></label>
   <p>$details</p>
   <p>$credit</p>
 </footer>
@@ -38,7 +53,7 @@
 <script type="module">
 const model = JSON.parse(document.getElementById("model").textContent);
 const canvas = document.querySelector("canvas");
-const slider = document.querySelector("input");
+const slider = document.getElementById("cut");
 const output = document.querySelector("output");
 const LAYER_MM = 0.2;
 const [sizeX, sizeY, sizeZ] = model.size;
@@ -159,10 +174,11 @@ async function start() {
     gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 6, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(buffer, layer.indexOffset, layer.indices), gl.STATIC_DRAW);
-    return { ...layer, vao };
+    return { ...layer, vao, visible: true };
   });
   const drawLayers = (tint) => {
     for (const layer of layers) {
+      if (!layer.visible) continue;
       if (tint) gl.uniform3fv(tint, layer.color);
       gl.bindVertexArray(layer.vao);
       gl.drawElements(gl.TRIANGLES, layer.indices, gl.UNSIGNED_INT, 0);
@@ -176,30 +192,37 @@ async function start() {
     [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
   ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+  const target = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
   const depth = gl.createRenderbuffer();
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 2048, 2048);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-  gl.viewport(0, 0, 2048, 2048);
-  gl.clearColor(0, 0, 0, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(heightProgram.handle);
   const s = 2 / span;
   gl.uniformMatrix4fv(heightProgram.at("camera"), false, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, -1.8 / sizeZ, 0, -1, -1, 0.9, 1]);
   gl.uniform1f(heightProgram.at("unit"), model.step);
   gl.uniform1f(heightProgram.at("top"), sizeZ * 1.01);
-  drawLayers(null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  // Hidden parts throw no shadow, so the heights are drawn again after each change.
+  const drawHeights = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, 2048, 2048);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(heightProgram.handle);
+    drawLayers(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(mainProgram.handle);
+    gl.clearColor(0, 0, 0, 0);
+  };
+  drawHeights();
 
-  gl.useProgram(mainProgram.handle);
   const [camera, tint, cut] = ["camera", "tint", "cut"].map(mainProgram.at);
   gl.uniform1f(mainProgram.at("unit"), model.step);
   gl.uniform1f(mainProgram.at("span"), span);
   gl.uniform1f(mainProgram.at("top"), sizeZ * 1.01);
   gl.uniform1i(mainProgram.at("heights"), 0);
-  gl.clearColor(0, 0, 0, 0);
 
   const draw = () => {
     state.frame = 0;
@@ -214,6 +237,52 @@ async function start() {
     drawLayers(tint);
   };
   const redraw = () => { if (!state.frame) state.frame = requestAnimationFrame(draw); };
+
+  const css = (color) => `rgb($${color.map((part) => Math.round(part * 255)).join(" ")})`;
+  if (layers.length > 1) {
+    document.getElementById("parts").hidden = false;
+    for (const layer of layers) {
+      const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: true });
+      layer.swatch = Object.assign(document.createElement("span"), { className: "swatch" });
+      layer.swatch.style.background = css(layer.color);
+      const label = document.createElement("label");
+      label.append(box, layer.swatch, layer.name);
+      document.getElementById("names").append(label);
+      box.addEventListener("change", () => {
+        layer.visible = box.checked;
+        drawHeights();
+        redraw();
+      });
+    }
+    const built = Object.fromEntries(layers.map((layer) => [layer.name, layer.color]));
+    const same = (colors) => layers.every((layer) => String(colors[layer.name]) === String(built[layer.name]));
+    const select = document.querySelector("select");
+    const flag = document.getElementById("flag");
+    const [code, copy, status] = ["code", "button", "[role=status]"].map((name) => flag.querySelector(name));
+    const palettes = { ...model.palettes };
+    if (!Object.values(palettes).some(same)) palettes["as built"] = built;
+    for (const name of Object.keys(palettes)) select.append(new Option(name, name));
+    select.value = Object.keys(palettes).find((name) => same(palettes[name]));
+    select.addEventListener("change", () => {
+      for (const layer of layers) {
+        layer.color = palettes[select.value][layer.name];
+        layer.swatch.style.background = css(layer.color);
+      }
+      code.textContent = `--palette $${select.value}`;
+      status.textContent = "";
+      flag.hidden = same(palettes[select.value]);
+      redraw();
+    });
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = "Copied";
+      } catch {
+        getSelection().selectAllChildren(code);
+        status.textContent = "Selected, copy it with the keyboard";
+      }
+    });
+  }
 
   const total = Math.max(1, Math.ceil(sizeZ / LAYER_MM - 1e-6));
   const setLayer = () => {

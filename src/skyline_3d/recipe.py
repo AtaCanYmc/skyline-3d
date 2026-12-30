@@ -8,6 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn
 
+# Where the website serves the output of recipe_schema().
+SCHEMA_URL = "https://atacanymc.com.tr/skyline-3d/recipe.schema.json"
 # Options that each set the center. A flag for one of them replaces all of them in the recipe.
 CENTER_OPTIONS = ("lat", "lon", "place", "area", "area_name")
 
@@ -85,3 +87,36 @@ def merge(
     if any(name in flags for name in CENTER_OPTIONS):
         recipe = {name: value for name, value in recipe.items() if name not in CENTER_OPTIONS}
     return argparse.Namespace(**{**defaults, **recipe, **flags})
+
+
+def recipe_schema(add_options: Callable[[argparse.ArgumentParser], None]) -> dict[str, Any]:
+    """Describe every option as a JSON schema, so that editors can complete and check recipes."""
+    parser = argparse.ArgumentParser(add_help=False)
+    add_options(parser)
+    properties: dict[str, dict[str, Any]] = {}
+    for action in parser._actions:
+        kind: str | list[str] = "number" if action.type is float else "string"
+        if action.nargs == 0:
+            kind = "boolean"
+        elif action.nargs == "?":
+            kind = [kind, "boolean"]
+        entry: dict[str, Any] = {
+            "description": (action.help or "").replace("%%", "%"),
+            "type": kind,
+        }
+        if isinstance(action.default, list):
+            entry["type"] = [kind, "array"]
+            entry["items"] = {"type": kind}
+        elif action.default is not None:
+            entry["default"] = action.default
+        if action.choices is not None:
+            entry["enum"] = list(action.choices)
+        properties[action.option_strings[0].removeprefix("--")] = entry
+    return {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": SCHEMA_URL,
+        "title": "skyline-3d recipe",
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+    }
