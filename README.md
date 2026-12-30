@@ -368,7 +368,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 | Command | What it does |
 | :--- | :--- |
 | `make setup` | Creates `.venv` and installs development dependencies. |
-| `make ci` | Runs lint, format check, and tests with at least `80%` coverage. |
+| `make ci` | Runs lint, format check, and tests with at least `85%` coverage. |
 | `make demo-layers` | Builds and checks a layered `3MF` from the sample data. |
 | `make dist-check` | Builds the package and tests the installed wheel. |
 | `make help` | Lists every target. |

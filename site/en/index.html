@@ -108,6 +108,7 @@
       <div class="intro">
         <h2>Install it and build your first model</h2>
         <p>You need Python 3.11 or newer. The package is on PyPI.</p>
+        <p class="note">Hills, a GPX route, a district as the base and models split into tiles are described in the <a href="https://github.com/AtaCanYmc/skyline-3d#readme">README</a>.</p>
       </div>
       <div class="steps">
         <div><h3>Install</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">python -m venv .venv
@@ -116,7 +117,7 @@ pip install skyline-3d</code></pre></div></div>
         <div><h3>Frame it and add a label</h3><div class="code"><button type="button" data-copy="step-2" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
   --layers --frame --label "Izmir 38.419N 27.129E" \
   --out konak.3mf</code></pre></div></div>
-        <div><h3>Build your own city</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 \
+        <div><h3>Build your own city</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
   --layers --preview galata.html --out galata.3mf</code></pre></div></div>
       </div>
     </section>
@@ -171,7 +172,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
         <li><h3>Open water</h3><p>Sea needs a coastline that crosses the base. A base entirely at sea stays dry.</p></li>
         <li><h3>Terrain</h3><p>The ground is flat by default. <code>--terrain</code> adds hills from <code>30 m</code> elevation data, so small slopes are smoothed away.</p></li>
         <li><h3>Bridges</h3><p>Decks lie at ground level and are solid below.</p></li>
-        <li><h3>Large areas</h3><p>A model is one piece. Splitting a city into tiles is on the roadmap.</p></li>
+        <li><h3>Labels</h3><p>Text on the frame uses Latin letters, digits and common punctuation, in capitals.</p></li>
       </ul>
     </section>
   </main>

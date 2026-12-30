@@ -11,7 +11,7 @@
 | `skyline_3d/recipe.py` | Reads the options of a build from a `TOML` file for the CLI. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
 
-Dependencies point one way: `cli.py` and `mcp.py` use only the `core` package and never import each other. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
+Dependencies point one way: `cli.py` and `mcp.py` use the `core` package and never import each other. Only the CLI uses `recipe.py`. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
 
 ## Data Flow
 

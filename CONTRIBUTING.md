@@ -29,7 +29,7 @@ ruff format --check .
 pytest
 ```
 
-`make ci` runs the same checks with a coverage threshold of at least `80%`. CI also runs `make dist-check`, which builds the package, installs the wheel in a clean environment and builds a sample model with it.
+`make ci` runs the same checks with a coverage threshold of at least `85%`. CI also runs `make dist-check`, which builds the package, installs the wheel in a clean environment and builds a sample model with it.
 
 ## Website
 

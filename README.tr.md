@@ -368,7 +368,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 | Komut | Yaptığı iş |
 | :--- | :--- |
 | `make setup` | `.venv` oluşturur, geliştirme bağımlılıklarını kurar. |
-| `make ci` | Lint, biçim kontrolü ve en az `%80` coverage ile testleri çalıştırır. |
+| `make ci` | Lint, biçim kontrolü ve en az `%85` coverage ile testleri çalıştırır. |
 | `make demo-layers` | Örnek veriden katmanlı `3MF` üretir ve denetler. |
 | `make dist-check` | Paketi derler ve kurulan wheel'i dener. |
 | `make help` | Tüm hedefleri listeler. |
