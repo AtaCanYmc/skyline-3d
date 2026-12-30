@@ -48,18 +48,17 @@ The arrow keys move the map, and `+` and `-` change the zoom. The page offers th
 
 ## Run It in a Container
 
-With Docker, one command builds the image from the repository and starts the server:
+Each release from `0.1.6` on has an [image on GitHub Packages](https://github.com/AtaCanYmc/skyline-3d/pkgs/container/skyline-3d) for Intel, AMD and ARM processors. With Docker, one command starts the server:
 
 ```bash
-docker run --rm --publish 127.0.0.1:8000:8000 \
-  "$(docker build --quiet https://github.com/AtaCanYmc/skyline-3d.git)"
+docker run --rm --publish 127.0.0.1:8000:8000 ghcr.io/atacanymc/skyline-3d
 ```
 
-In a clone of the repository, `make docker` builds the image `skyline-3d-api`. Options of the server follow the name of the image:
+Options of the server follow the name of the image:
 
 ```bash
 docker run --rm --publish 127.0.0.1:8000:8000 \
-  --volume skyline-3d-cache:/home/app/.cache skyline-3d-api --max-radius 1000
+  --volume skyline-3d-cache:/home/app/.cache ghcr.io/atacanymc/skyline-3d --max-radius 1000
 ```
 
 - `127.0.0.1` in `--publish` keeps the server on your own computer. Without it, other computers can reach the port.
@@ -67,7 +66,8 @@ docker run --rm --publish 127.0.0.1:8000:8000 \
 - The server runs as a user without rights on the system. It writes only to `/tmp` and its cache.
 - The computer needs about the memory of the [command line](CLI.md#system-requirements).
 - Give the container more memory than `--max-memory`, or the system ends the whole server instead of one build.
-- There is no published image yet.
+- Without a tag, Docker takes `latest` and keeps the copy it has. `docker pull ghcr.io/atacanymc/skyline-3d` gets the newest one. To stay on one version, add it as a tag, such as `ghcr.io/atacanymc/skyline-3d:0.1.6`.
+- In a clone of the repository, `make docker` builds the image `skyline-3d-api` from the source.
 
 ## Build a Model
 

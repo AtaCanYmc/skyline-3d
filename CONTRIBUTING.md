@@ -90,7 +90,7 @@ Releases are automated in `.github/workflows/release-please.yml`:
 
 1. Release Please keeps a release PR open with the next version and changelog, based on the commit messages.
 2. Merging that PR creates the tag and the GitHub release.
-3. The same run builds the tagged commit, runs `make dist-check` and publishes to PyPI.
+3. The same run builds the tagged commit, runs `make dist-check` and publishes to PyPI. It also pushes the container image to `ghcr.io/atacanymc/skyline-3d`, with the version and `latest` as tags.
 
 Publishing uses [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored. It needs this publisher on PyPI, set up once by the project owner:
 

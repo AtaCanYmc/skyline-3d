@@ -6,6 +6,10 @@ COPY src ./src
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /dist .
 
 FROM python:3.15-slim
+# The source connects the published image with the repository.
+LABEL org.opencontainers.image.source="https://github.com/AtaCanYmc/skyline-3d" \
+    org.opencontainers.image.description="HTTP API and map page of skyline-3d, 3D printable city models" \
+    org.opencontainers.image.licenses="MIT"
 RUN --mount=type=bind,from=build,source=/dist,target=/dist \
     pip install --no-cache-dir "$(ls /dist/*.whl)[api]"
 RUN useradd --create-home --uid 10001 app \

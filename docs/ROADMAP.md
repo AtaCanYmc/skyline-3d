@@ -158,9 +158,9 @@ Steps:
 - [x] **Limits.** Areas above `--max-radius` are refused, and a running build can be stopped, so one request cannot block the queue for hours.
 - [x] **Quick check.** `dry_run` gives the answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
 - [x] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
-- [x] **Container image.** [One command](API.md#run-it-in-a-container) builds the image and starts the server. CI builds it and runs the Bruno collection against it.
+- [x] **Container image.** [One command](API.md#run-it-in-a-container) starts the server. CI builds the image and runs the Bruno collection against it.
 - [x] **Safe on a network.** Each build runs in its own process with limits for time and memory, and the size of a request is limited. A build that exceeds them fails alone. Login stays the job of a proxy.
-- [ ] **Published image.** Push the image to a public registry with each release. *Done when* the command to start the server builds nothing.
+- [x] **Published image.** Each release pushes the image to GitHub Packages, for Intel, AMD and ARM processors.
 - [x] **[Map page](API.md#map-page).** A page of the local server to choose the area on a map, build it, turn the model and download it.
 
 ## Requirements for 1.0
