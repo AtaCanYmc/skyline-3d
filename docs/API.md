@@ -3,6 +3,7 @@
 `skyline-3d-api` offers the model builder over HTTP, for scripts, web applications and tools in other languages. It runs on your own computer or server and has no accounts.
 
 - [Start the Server](#start-the-server)
+- [Run It in a Container](#run-it-in-a-container)
 - [Build a Model](#build-a-model)
 - [Endpoints](#endpoints)
 - [Options](#options)
@@ -28,9 +29,33 @@ skyline-3d-api
 | `--port` | Port to listen on. | `8000` |
 | `--allowed-host` | Host name that clients use in the URL. Repeatable. | `localhost`, `127.0.0.1` |
 | `--max-radius` | Refuses areas with a larger radius, in meters. | `5000` |
+| `--max-minutes` | Stops a build that takes longer. | `30` |
+| `--max-memory` | Stops a build that needs more memory, in MB, at least 1024. Works on Linux only. | `4096` on Linux, else off |
 | `--openapi` | Prints the OpenAPI description as JSON and exits. | Off |
 
 Interactive documentation is at `http://localhost:8000/docs`. The page loads its scripts from a public CDN. The description at `/openapi.json` needs no network.
+
+## Run It in a Container
+
+With Docker, one command builds the image from the repository and starts the server:
+
+```bash
+docker run --rm --publish 127.0.0.1:8000:8000 \
+  "$(docker build --quiet https://github.com/AtaCanYmc/skyline-3d.git)"
+```
+
+In a clone of the repository, `make docker` builds the image `skyline-3d-api`. Options of the server follow the name of the image:
+
+```bash
+docker run --rm --publish 127.0.0.1:8000:8000 \
+  --volume skyline-3d-cache:/home/app/.cache skyline-3d-api --max-radius 1000
+```
+
+- `127.0.0.1` in `--publish` keeps the server on your own computer. Without it, other computers can reach the port.
+- The volume keeps downloaded map data when the container is replaced.
+- The server runs as a user without rights on the system. It writes only to `/tmp` and its cache.
+- Give the container more memory than `--max-memory`, or the system ends the whole server instead of one build.
+- There is no published image yet.
 
 ## Build a Model
 
@@ -55,7 +80,7 @@ Replace `ID` with the `id` of the first answer.
 | `GET /models/{id}` | `200` | State of a job, and its files and metrics once it is done. |
 | `GET /models/{id}/files/{name}` | `200` | Download of a file. |
 | `POST /inspect?format=stl` | `200` | Checks an `STL` or `3MF` file. See [Check a File](#check-a-file). |
-| `DELETE /models/{id}` | `204` | Deletes a job with its files. A running build stops after its current step. |
+| `DELETE /models/{id}` | `204` | Deletes a job with its files, and stops it if it runs. |
 
 ## Options
 
@@ -180,7 +205,7 @@ The answer has the fields of [`inspect_model`](MCP.md#inspect_model) without the
 | :--- | :--- |
 | `400` | The host name in the URL is not allowed. See `--allowed-host`. |
 | `404` | Unknown job or file, or no match for a place name. |
-| `413` | The file to check is larger than 100 MB. |
+| `413` | The options are larger than 10 MB, or the file to check is larger than 100 MB. |
 | `415` | The file to check was not sent as `application/octet-stream`. |
 | `422` | A file that cannot be read, wrong options, or an area above `--max-radius`. No map data was downloaded. |
 | `502` | The place server did not answer. |
@@ -188,15 +213,18 @@ The answer has the fields of [`inspect_model`](MCP.md#inspect_model) without the
 
 `detail` holds the reason. It is a text, or a list with one entry per field when a field has the wrong name or type. Some texts name the flag of the command line: `--frame` means `frame_mm`, for example.
 
-Problems that appear later, such as a busy map server, end the job with `failed` and a text in `error`.
+Problems that appear later, such as a busy map server or a build above the limits, end the job with `failed` and a text in `error`.
 
 ## Limits
 
-- One build runs at a time, because a large one can need more than a gigabyte of memory. Up to 10 more wait.
-- One file is checked at a time. It can have 100 MB, and a `3MF` can unpack to 1 GB.
+- One build runs at a time, because a large one can need gigabytes of memory. Up to 10 more wait.
+- Each build runs in its own process. One that crashes or exceeds `--max-minutes` or `--max-memory` fails alone, and the server goes on. Galata with `radius_m` 1500, layers and terrain needed about 2 GB.
+- The memory limit works on Linux only, which includes containers on every system.
+- The options of a request can have 10 MB, with the content of `GPX` and `GeoJSON` files.
+- One file is checked at a time, in its own process with the same limits. It can have 100 MB, and a `3MF` can unpack to 1 GB.
 - The files of the latest 20 finished jobs are kept. All files are deleted when the server stops.
 - The radius of an area is at most 5000 m. Change it with `--max-radius`. For `area` and `area_name`, it is half the longer side.
-- A build that is deleted while it runs, or when the server stops, ends after its current step. The step `Building the model` can take minutes for a large city, and the next build starts after it.
+- A build ends at once when it is deleted or the server stops.
 
 ## Security and Privacy
 
@@ -209,4 +237,4 @@ Problems that appear later, such as a busy map server, end the job with `failed`
 
 The folder [`bruno/`](../bruno) is a collection for [Bruno](https://www.usebruno.com/). Open it in the application, choose the environment `local` and start the server. The requests build, check, download and delete a small model of Konak, plan a second one, check a file, and show the common errors.
 
-`make api-test` runs the collection on the command line against a server with sample data. It needs no map server, but `bru` from `npm install -g @usebruno/cli`.
+`make api-test` runs the collection on the command line against a server with sample data. It needs no map server, but `bru` from `npm install -g @usebruno/cli`. `make docker-test` does the same against the container.

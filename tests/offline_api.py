@@ -1,21 +1,19 @@
 """Serve the API with the map data of the tests, so that the Bruno collection needs no network.
 
-Run: python tests/offline_api.py [port]
+Run: python tests/offline_api.py [port] [host]
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
-from typing import Any
 
 import uvicorn
 
+from api_builds import offline
 from skyline_3d.api import create_app
-from skyline_3d.core import osm, places
+from skyline_3d.core import places
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 MATCH = {
     "display_name": "Konak, İzmir",
     "lat": "38.4237",
@@ -25,14 +23,10 @@ MATCH = {
 }
 
 
-def main() -> None:
-    def fetch(*args: Any, **kwargs: Any) -> Any:
-        return json.loads(FIXTURE.read_text(encoding="utf-8"))
-
-    osm.fetch_overpass_payload = fetch
+def main(port: str = "8000", host: str = "127.0.0.1") -> None:
     places._request = lambda *args: json.dumps([MATCH]).encode()
-    uvicorn.run(create_app(), port=int(sys.argv[1]) if len(sys.argv) > 1 else 8000)
+    uvicorn.run(create_app(build=offline), host=host, port=int(port))
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

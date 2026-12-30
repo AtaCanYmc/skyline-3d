@@ -12,7 +12,7 @@ import tempfile
 import threading
 import uuid
 import zipfile
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
@@ -26,15 +26,17 @@ try:
     from fastapi.responses import StreamingResponse
     from pydantic import BaseModel, ConfigDict, Field
     from starlette.middleware.trustedhost import TrustedHostMiddleware
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 except ImportError as exc:
     raise SystemExit("API support is not installed. Run: pip install 'skyline-3d[api]'") from exc
 
-from skyline_3d import __version__, core
+from skyline_3d import __version__, core, worker
 from skyline_3d.core.area import read_area
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M, OSM_CREDIT
 from skyline_3d.core.places import PlaceNotFoundError
 from skyline_3d.core.print_report import parse_bed
+from skyline_3d.worker import MEMORY_LIMIT_SUPPORTED, Limits, StoppedError, TaskError
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +46,10 @@ MAX_WAITING = 10
 # One request for a whole region would block the queue for hours.
 MAX_RADIUS_M = 5000.0
 MAX_FINISHED = 20
+MAX_MINUTES = 30.0
+MAX_MEMORY_MB = 4096 if MEMORY_LIMIT_SUPPORTED else None
+# Options with a long GPX track or a detailed outline. Files to check have a limit of their own.
+MAX_REQUEST_BYTES = 10_000_000
 CHUNK_BYTES = 256 * 1024
 MAX_UPLOAD_BYTES = 100_000_000
 # A small archive can unpack to any size.
@@ -163,10 +169,6 @@ class _ValidError(Exception):
     """Ends a check once every option has been accepted."""
 
 
-class _StoppedError(Exception):
-    """Ends a build because it was deleted or the server stops."""
-
-
 class _QueueFullError(Exception):
     """Raised when too many builds are waiting."""
 
@@ -188,8 +190,10 @@ class _Job:
 class _Jobs:
     """Runs builds one after another and keeps the files of the latest ones."""
 
-    def __init__(self, max_radius_m: float) -> None:
+    def __init__(self, max_radius_m: float, limits: Limits, build: Callable[..., Any]) -> None:
         self._max_radius_m = max_radius_m
+        self._limits = limits
+        self._build = build
         self._root = Path(tempfile.mkdtemp(prefix="skyline-3d-api-")).resolve()
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="build")
         self._lock = threading.Lock()
@@ -197,7 +201,7 @@ class _Jobs:
         self._closing = False
 
     def close(self) -> None:
-        """Stop after the current step and delete every file."""
+        """Stop the running build and delete every file."""
         self._closing = True
         self._worker.shutdown(wait=True, cancel_futures=True)
         shutil.rmtree(self._root, ignore_errors=True)
@@ -213,7 +217,7 @@ class _Jobs:
             job = _Job(number, folder, options, place)
             with self._lock:
                 if self._closing:
-                    raise _StoppedError
+                    raise StoppedError
                 waiting = [other for other in self._jobs.values() if other.status == "queued"]
                 if len(waiting) >= MAX_WAITING:
                     raise _QueueFullError
@@ -229,11 +233,11 @@ class _Jobs:
             return self._jobs.get(number)
 
     def remove(self, job: _Job) -> None:
-        """Delete a job and its files. A running build ends after its current step."""
+        """Delete a job and its files, and stop it if it runs."""
         with self._lock:
             self._jobs.pop(job.id, None)
             running = job.status == "running"
-        # A running build still writes to its folder and deletes it at the end.
+        # The worker ends a running build first and deletes its folder then.
         if not running:
             shutil.rmtree(job.folder, ignore_errors=True)
 
@@ -245,19 +249,24 @@ class _Jobs:
             job.status = "running"
 
         def step(text: str) -> None:
-            if self._closing or job.id not in self._jobs:
-                raise _StoppedError
             job.step = text
 
         status: Status = "failed"
         try:
-            job.result = _facts(core.build_model(**job.options, progress=step))
+            job.result = worker.run(
+                _build_files,
+                self._build,
+                job.options,
+                limits=self._limits,
+                on_step=step,
+                stopped=lambda: self._closing or job.id not in self._jobs,
+            )
             written = sorted((job.folder / "files").iterdir())
             job.files = {path.name: path.stat().st_size for path in written}
             status = "done"
-        except _StoppedError:
+        except StoppedError:
             job.error = "The server was stopped."
-        except core.EXPECTED_ERRORS as exc:
+        except TaskError as exc:
             job.error = _message(exc, job.options)
         except Exception:
             logger.exception("Build %s failed unexpectedly", job.id)
@@ -274,6 +283,15 @@ class _Jobs:
                 del self._jobs[old.id]
         for old in [*expired, job] if deleted else expired:
             shutil.rmtree(old.folder, ignore_errors=True)
+
+
+def _build_files(
+    build: Callable[..., core.BuildResult],
+    options: dict[str, Any],
+    progress: Callable[[str], None],
+) -> dict[str, Any]:
+    """Build a model in the process of a job. The whole result would be large to send back."""
+    return _facts(build(**options, progress=progress))
 
 
 def _build_options(request: ModelRequest, folder: Path) -> tuple[core.Place | None, dict[str, Any]]:
@@ -376,7 +394,7 @@ async def _save_upload(request: Request, path: Path) -> None:
             file.write(chunk)
 
 
-def _inspect(path: Path, bed: str | None) -> dict[str, Any]:
+def _inspect(path: Path, bed: str | None, limits: Limits) -> dict[str, Any]:
     """Measure an uploaded file. Raises a ValueError if it cannot be read."""
     try:
         size = None if bed is None else parse_bed(bed)
@@ -388,10 +406,44 @@ def _inspect(path: Path, bed: str | None) -> dict[str, Any]:
                 raise ValueError(f"Could not read the 3MF file: {exc}") from exc
             if unpacked > MAX_UNPACKED_BYTES:
                 raise ValueError("The 3MF file is too large when it is unpacked.")
-        report, checks = core.inspect_print(path, allow_non_manifold=True, bed=size)
-    except core.EXPECTED_ERRORS as exc:
+        measured: dict[str, Any] = worker.run(_measure_file, path, size, limits=limits)
+    except (TaskError, *core.EXPECTED_ERRORS) as exc:
         raise ValueError(str(exc).replace(f"{path.parent}{os.sep}", "")) from exc
+    return measured
+
+
+def _measure_file(
+    path: Path, bed: tuple[float, float, float] | None, progress: Callable[[str], None]
+) -> dict[str, Any]:
+    """Measure a file in a process of its own, because it can come from anyone."""
+    report, checks = core.inspect_print(path, allow_non_manifold=True, bed=bed)
     return {**_metrics(report), "print": checks.to_dict()}
+
+
+class _BodyLimit:
+    """Refuses requests whose body is too large, before it is kept in memory."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Uploads go to a file and are counted there.
+        if scope["type"] != "http" or scope["path"] == "/inspect":
+            await self._app(scope, receive, send)
+            return
+        size = 0
+
+        async def counted() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_REQUEST_BYTES:
+                raise HTTPException(
+                    413, f"The request is larger than {MAX_REQUEST_BYTES // 1_000_000} MB."
+                )
+            return message
+
+        await self._app(scope, counted, send)
 
 
 def _chunks(file: BinaryIO) -> Iterator[bytes]:
@@ -408,13 +460,21 @@ def _http_error(exc: Exception) -> HTTPException:
 
 
 def create_app(
-    allowed_hosts: Sequence[str] = LOCAL_HOSTS, max_radius_m: float = MAX_RADIUS_M
+    allowed_hosts: Sequence[str] = LOCAL_HOSTS,
+    max_radius_m: float = MAX_RADIUS_M,
+    limits: Limits | None = None,
+    build: Callable[..., core.BuildResult] = core.build_model,
 ) -> FastAPI:
-    """Return the application. It answers only requests that name one of the hosts."""
+    """Return the application. It answers only requests that name one of the hosts.
+
+    Build is called in a new process with the arguments of build_model(), so it must be a
+    function of a module.
+    """
+    limits = limits or Limits(MAX_MINUTES * 60.0, MAX_MEMORY_MB)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.jobs = _Jobs(max_radius_m)
+        app.state.jobs = _Jobs(max_radius_m, limits, build)
         try:
             yield
         finally:
@@ -429,6 +489,7 @@ def create_app(
         lifespan=lifespan,
     )
     # Without this check, a website could reach the local server through its own host name.
+    app.add_middleware(_BodyLimit)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     def find_job(request: Request, model_id: str) -> _Job:
@@ -480,7 +541,7 @@ def create_app(
             raise HTTPException(
                 503, "Too many builds are waiting. Try again later.", {"Retry-After": "60"}
             ) from None
-        except _StoppedError:
+        except StoppedError:
             raise HTTPException(503, "The server is shutting down.") from None
         except core.EXPECTED_ERRORS as exc:
             raise _http_error(exc) from exc
@@ -499,7 +560,7 @@ def create_app(
             path = Path(folder).resolve() / f"model.{format}"
             await _save_upload(request, path)
             try:
-                return await to_thread.run_sync(_inspect, path, bed, limiter=one_at_a_time)
+                return await to_thread.run_sync(_inspect, path, bed, limits, limiter=one_at_a_time)
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from exc
 
@@ -530,7 +591,7 @@ def create_app(
 
     @app.delete("/models/{model_id}", status_code=204)
     def delete_model(model_id: str, request: Request) -> None:
-        """Delete a build together with its files. A running one ends after its current step."""
+        """Delete a build together with its files. A running one is stopped."""
         request.app.state.jobs.remove(find_job(request, model_id))
 
     return app
@@ -556,9 +617,26 @@ def main(argv: list[str] | None = None) -> None:
         metavar="METERS",
         help="Refuse larger areas (default: %(default)g).",
     )
+    parser.add_argument(
+        "--max-minutes",
+        type=float,
+        default=MAX_MINUTES,
+        help="Stop a build that takes longer (default: %(default)g).",
+    )
+    parser.add_argument(
+        "--max-memory",
+        type=int,
+        default=MAX_MEMORY_MB,
+        metavar="MB",
+        help="Stop a build that needs more memory. Linux only (default: 4096 there).",
+    )
     parser.add_argument("--openapi", action="store_true", help="Print the OpenAPI JSON and exit.")
     args = parser.parse_args(argv)
-    app = create_app(args.allowed_host or LOCAL_HOSTS, args.max_radius)
+    try:
+        limits = Limits(args.max_minutes * 60.0, args.max_memory)
+    except ValueError as exc:
+        parser.error(str(exc))
+    app = create_app(args.allowed_host or LOCAL_HOSTS, args.max_radius, limits)
     if args.openapi:
         print(json.dumps(app.openapi(), indent=2))
         return
