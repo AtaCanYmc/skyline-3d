@@ -77,6 +77,7 @@ Details that span modules:
 - **Map page**: `api.html` is served at `/` with a strict `Content-Security-Policy` and loads only OSM map images from elsewhere. Previews contain text of a request, so they stay in a sandbox without `allow-same-origin`.
 - **Public interface**: `docs/STABILITY.md` promises to keep flags, defaults, `core.__all__`, MCP parameters and API fields. After adding one, run `python tests/public_interface.py`, or a test fails. Never record a removal or another default without a deprecation.
 - **Reference cities**: `tests/reference_models.py` holds four real areas with saved data. If a geometry change is intended, run it to record the new measurements and name the difference in the PR.
+- **Skills**: `plugins/skyline-3d/` is a Claude Code plugin for users, listed in `.claude-plugin/marketplace.json`. `.claude/skills/` is for work in this repository. They explain decisions and leave option lists to `--help` and the guides. `tests/test_skills.py` checks the names in them.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
 `--mode horizon` replaces stage 3 with `mesh_horizon.py` and takes no plate options except `label`. Open milestones are in `docs/ROADMAP.md`.

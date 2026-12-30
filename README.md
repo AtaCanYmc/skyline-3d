@@ -99,7 +99,7 @@ The [documentation website](https://atacanymc.com.tr/skyline-3d/docs/) has a sea
 
 - [Getting started](docs/GETTING_STARTED.md) and [examples](docs/EXAMPLES.md)
 - [Printing guide](docs/PRINTING.md)
-- Reference: [command line](docs/CLI.md), [Python library](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP server](docs/MCP.md)
+- Reference: [command line](docs/CLI.md), [Python library](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP server](docs/MCP.md), [AI skills](docs/SKILLS.md)
 - Project: [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md), [security policy](SECURITY.md)
 
 ## Community
@@ -123,6 +123,7 @@ The [documentation website](https://atacanymc.com.tr/skyline-3d/docs/) has a sea
 .
 ├── bruno/                requests for the HTTP API
 ├── docs/                 guides, published with mkdocs.yml and docs-theme/
+├── plugins/              skills for AI assistants
 ├── scripts/              generates the models on the website
 ├── site/                 GitHub Pages site
 ├── src/skyline_3d/

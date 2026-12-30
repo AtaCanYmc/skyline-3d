@@ -1,0 +1,11 @@
+{
+  "name": "skyline-3d",
+  "description": "Build 3D printable city models with skyline-3d and prepare them for the printer.",
+  "author": {
+    "name": "AtaCanYmc"
+  },
+  "homepage": "https://atacanymc.com.tr/skyline-3d/",
+  "repository": "https://github.com/AtaCanYmc/skyline-3d",
+  "license": "MIT",
+  "keywords": ["3d-printing", "openstreetmap", "stl", "3mf", "city"]
+}
