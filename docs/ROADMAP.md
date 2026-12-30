@@ -18,7 +18,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 
 In this order:
 
-1. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
+1. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer, and one city with inlays to find the gap that fits. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
 2. **Size presets and print profiles.** They need the results of the test prints.
 
 ## What the Data Supports
@@ -95,7 +95,7 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Browser preview (`--preview model.html`).** One offline file with a 3D viewer. It can be sent to someone before printing.
 - [x] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
 - [x] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, the volume of each part and the flat levels for a filament change.
-- [ ] **Inlays for printers with one filament.** Export water, parks and roads as separate pieces with a clearance, to print in their own color and press into the base. *Done when* a test print fits without glue or sanding, and the clearance that worked is documented.
+- [ ] **Inlays for printers with one filament (`--inlay-gap-mm`).** Water, parks, roads and the route are written as separate pieces that go into pockets of the base. *Done when* a test print fits without glue or sanding, and the clearance that worked is documented.
 - [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The [printing guide](PRINTING.md) has general values today.
 - [x] **Credit on the back (`--engrave-credit`).** The map credit, scale and coordinates are engraved into the underside, so they stay with the object.
 

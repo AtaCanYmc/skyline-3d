@@ -311,7 +311,7 @@ class _Site:
         return Manifold.batch_boolean(solids, OpType.Add) if solids else None
 
 
-def _survives_file_roundtrip(mesh: trimesh.Trimesh) -> bool:
+def survives_file_roundtrip(mesh: trimesh.Trimesh) -> bool:
     """Check watertightness with coincident vertices merged, as mesh files are read back."""
     merged = mesh.copy()
     merged.merge_vertices()
@@ -399,11 +399,15 @@ def _build_trim(
     return trim
 
 
-def _to_plate_origin(solid: Manifold, style: PlateStyle, shape: Shape) -> Manifold:
-    """Move the corner of a framed or free plate back to the origin."""
+def to_plate_origin(style: PlateStyle, shape: Shape) -> tuple[float, float, float]:
+    """Return the move that puts the corner of a framed or free plate at the origin."""
     west, south = shape.bounds[:2] if isinstance(shape, Polygon) else (0.0, 0.0)
-    x, y = style.frame_mm - west, style.frame_mm - south
-    return solid.translate((x, y, 0.0)) if x or y else solid
+    return (style.frame_mm - west, style.frame_mm - south, 0.0)
+
+
+def _to_plate_origin(solid: Manifold, style: PlateStyle, shape: Shape) -> Manifold:
+    move = to_plate_origin(style, shape)
+    return solid.translate(move) if any(move) else solid
 
 
 def build_blocks_mesh(
@@ -412,8 +416,12 @@ def build_blocks_mesh(
     base_mm: float = 2.5,
     style: PlateStyle | None = None,
     ground: Ground | None = None,
+    recess_mm: float | None = None,
 ) -> trimesh.Trimesh:
-    """Extrude normalized footprints and context layers into one watertight solid."""
+    """Extrude normalized footprints and context layers into one watertight solid.
+
+    Water is carved 0.6 mm deep unless recess_mm sets another depth.
+    """
     style = _checked_style(normalized, base_mm=base_mm, style=style)
     for seam_mm, min_edge_mm in zip(SEAMS_MM, MIN_EDGES_MM, strict=True):
         mesh = _build_mesh(
@@ -423,8 +431,9 @@ def build_blocks_mesh(
             seam_overlap_mm=seam_mm,
             min_edge_mm=min_edge_mm,
             ground=ground,
+            recess_mm=recess_mm,
         )
-        if _survives_file_roundtrip(mesh):
+        if survives_file_roundtrip(mesh):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
     return mesh
@@ -448,7 +457,7 @@ def build_blocks_layers(
             min_edge_mm=min_edge_mm,
             ground=ground,
         )
-        if all(_survives_file_roundtrip(mesh) for mesh in layers.values()):
+        if all(survives_file_roundtrip(mesh) for mesh in layers.values()):
             break
         logger.debug("Pinched edge with %s mm seam, trying the next width", seam_mm)
     return layers
@@ -488,6 +497,7 @@ def _build_mesh(
     seam_overlap_mm: float,
     min_edge_mm: float = MIN_EDGES_MM[0],
     ground: Ground | None = None,
+    recess_mm: float | None = None,
 ) -> trimesh.Trimesh:
     base_plate, surface = _build_plate(normalized, base_mm=base_mm, style=style, ground=ground)
     clip_box = city_area(normalized.shape, normalized.width_mm)
@@ -499,7 +509,8 @@ def _build_mesh(
     # Each layer grows by its own number of seams. With equal growth, the corner of a building
     # and the corner of a recess could end in the same vertical line and pinch it.
     # Carve water and road recesses into the base plate for single-color relief readability.
-    water_cut = site.water_cut(normalized.water, depth=min(0.6, base_mm * 0.4), grow=2.0)
+    water_depth_mm = min(0.6, base_mm * 0.4) if recess_mm is None else recess_mm
+    water_cut = site.water_cut(normalized.water, depth=water_depth_mm, grow=2.0)
     if water_cut is not None:
         base_plate = base_plate - water_cut
 

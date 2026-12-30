@@ -94,6 +94,15 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 - Check the polarity of magnets before you glue them.
 - With an even number of columns, the label moves to the left so that no cut runs through it.
 
+## Inlays
+
+`--inlay-gap-mm` gives a city several colors on a printer with one filament. The gap has not been tested in print yet, so treat these values as a start:
+
+- Begin with `0.15`. Print a small piece and the city around it at a small `--radius` first. If the piece does not go in, raise the gap by `0.05`.
+- Turn on the compensation for the elephant foot. The first layer of a piece is its tightest one.
+- Pieces lie flat in the file and need no supports. Keep their orientation, because parks and the route are thicker than their pocket and stand out at the top.
+- A street network is one large piece with holes for the blocks. Wide streets at a small `--radius` are easier to handle than a whole district.
+
 ## Low Data Areas and Towers
 
 - `--estimate-heights` gives untagged buildings the median of the known heights in the area. It suits cities where at least 20 buildings on the model have a height.

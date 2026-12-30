@@ -204,6 +204,18 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
 - `--tile-holes` ortak kenarların her birine iki delik açar. `1.9x6` pim olarak `1.75 mm` filament parçalarına, `6.2x2.2` ise `6 x 2 mm` mıknatıslara uyar. Kaide, delik çapından `2.2 mm` daha kalın olmalıdır.
 - Önizleme modelin tamamını gösterir.
 
+### Çok Renkli Yazıcı Olmadan Renk
+
+```bash
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 250 --layers \
+  --inlay-gap-mm 0.15 --out konak.stl
+```
+
+- `konak.stl` yuvaları olan şehirdir. `konak-water.stl`, `konak-parks.stl` ve `konak-roads.stl` kendi renginde basılıp yuvalara bastırılacak düz parçaları içerir.
+- `--inlay-gap-mm` parçanın her yanındaki boşluktur. `0.15` henüz baskıda denenmemiş bir başlangıç değeridir, önce küçük bir parçayla dene.
+- `0.8 mm`den dar şeritler ve `10 mm²`den küçük parçalar kaidede kalır.
+- En az `2 mm` kalınlığında düz kaide ister, `--terrain`, `--tiles` ve `--highlight` ile çalışmaz.
+
 ### Tarifler ve Toplu Üretim
 
 Bir modelin seçeneklerini `TOML` dosyasında sakla. Anahtarlar, baştaki çizgiler olmadan bayrakların adlarıdır:
@@ -294,6 +306,7 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 | `--tiles` | Modeli `SÜTUNxSATIR` karoya böler, en çok `10x10`, karo başına bir dosya yazar. `auto`, karoları `--bed` ölçüsüne göre seçer. | Yok |
 | `--bed` | `--tiles auto` için yazıcı ölçüsü, milimetre, örneğin `220x220x250`. | Yok |
 | `--tile-holes` | Karolar arasında pim veya mıknatıs delikleri, milimetre olarak `ÇAPxDERİNLİK`. `--tiles` gerektirir. | Yok |
+| `--inlay-gap-mm` | Su, park, yol ve rotayı kaideye bastırılacak ayrı parçalar olarak yazar. Değer, parçaların çevresindeki boşluktur, `0.05` ile `1` mm arası. `--layers` gerektirir. `0` kapalıdır. | `0` |
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine (`--frame` gerektirir) veya `horizon` ayağına kabartma yazı. | Yok |

@@ -92,6 +92,11 @@
       "description": "Holes for pins or magnets between tiles, diameter x depth in millimeters, for example 1.9x6 or 6.2x2.2. Requires --tiles.",
       "type": "string"
     },
+    "inlay-gap-mm": {
+      "description": "Write water, parks, roads and the route as loose pieces to print in their own color and press into the base, with this gap around them, for example 0.15. Requires --layers (default: 0, off).",
+      "type": "number",
+      "default": 0.0
+    },
     "shape": {
       "description": "Base plate shape (default: square).",
       "type": "string",

@@ -20,9 +20,9 @@ from skyline_3d.core.mesh_blocks import (
     SEAMS_MM,
     _build_layers,
     _build_mesh,
-    _survives_file_roundtrip,
     build_blocks_layers,
     build_blocks_mesh,
+    survives_file_roundtrip,
 )
 from skyline_3d.core.normalize import NormalizationError, NormalizationResult, normalize_buildings
 from skyline_3d.core.osm import RawBuilding, RawFeature
@@ -361,7 +361,7 @@ def test_route_leaves_a_curved_plate_across_water(shape: str) -> None:
         )
         # Without the retries, which can hide a pinched edge at the rim.
         mesh = _build_mesh(result, base_mm=2.5, style=PlateStyle(), seam_overlap_mm=SEAMS_MM[0])
-        pinched += not _survives_file_roundtrip(mesh)
+        pinched += not survives_file_roundtrip(mesh)
     assert pinched == 0
 
 
@@ -402,7 +402,7 @@ def test_highlight_shares_a_corner_with_an_overlapping_neighbour() -> None:
         # Without the retries, which can hide a pinched edge.
         layers = _build_layers(result, base_mm=2.5, style=PlateStyle(), seam_overlap_mm=SEAMS_MM[0])
         assert layers["highlight"].volume > 0.0
-        if not all(_survives_file_roundtrip(mesh) for mesh in layers.values()):
+        if not all(survives_file_roundtrip(mesh) for mesh in layers.values()):
             pinched.append(degrees)
     assert not pinched
 

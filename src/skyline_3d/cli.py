@@ -28,6 +28,7 @@ from skyline_3d.core import (
 )
 from skyline_3d.core.area import read_area
 from skyline_3d.core.data_file import DataFile
+from skyline_3d.core.inlays import inlay_paths
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM, MIN_KNOWN_HEIGHTS
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M
@@ -157,6 +158,15 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
         metavar="DxDEPTH",
         help="Holes for pins or magnets between tiles, diameter x depth in millimeters, "
         "for example 1.9x6 or 6.2x2.2. Requires --tiles.",
+    )
+    parser.add_argument(
+        "--inlay-gap-mm",
+        type=float,
+        default=0.0,
+        metavar="MM",
+        help="Write water, parks, roads and the route as loose pieces to print in their own color "
+        "and press into the base, with this gap around them, for example 0.15. Requires --layers "
+        "(default: 0, off).",
     )
     parser.add_argument(
         "--shape",
@@ -510,6 +520,8 @@ def _output_paths(args: argparse.Namespace) -> list[Path]:
         layout = TileLayout(MAX_TILES, MAX_TILES) if auto else None
         paths = [args.out] if auto else []
         paths += tile_paths(args.out, layout or parse_tiles(args.tiles, args.tile_holes))
+    if args.inlay_gap_mm:
+        paths += inlay_paths(args.out).values()
     return paths if args.preview is None else [*paths, args.preview]
 
 
@@ -646,6 +658,7 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             depth_mm=args.depth_mm,
             tiles=args.tiles,
             tile_holes=args.tile_holes,
+            inlay_gap_mm=args.inlay_gap_mm,
             bed=args.bed,
             preview=args.preview,
             data=args.data,
@@ -662,6 +675,8 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
     for tile in result.tiles:
         x, y, z = tile.extents_mm
         print(f"Tile:       {tile.path} ({x:.1f} x {y:.1f} x {z:.1f} mm)")
+    for inlay in result.inlays:
+        print(f"Inlay:      {inlay.path} ({inlay.extents_mm[2]:.1f} mm thick)")
     if result.split_text:
         print("Note:       the text on the frame is longer than a tile, so a cut runs through it.")
     if result.area is not None:

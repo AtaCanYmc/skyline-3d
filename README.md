@@ -204,6 +204,18 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
 - `--tile-holes` adds two holes to each shared side. `1.9x6` fits pieces of `1.75 mm` filament as pins, and `6.2x2.2` fits `6 x 2 mm` magnets. The base must be `2.2 mm` thicker than the hole is wide.
 - The preview shows the whole model.
 
+### Colors Without a Multi-Color Printer
+
+```bash
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 250 --layers \
+  --inlay-gap-mm 0.15 --out konak.stl
+```
+
+- `konak.stl` is the city with pockets. `konak-water.stl`, `konak-parks.stl` and `konak-roads.stl` hold flat pieces to print in their own color and press into the pockets.
+- `--inlay-gap-mm` is the gap on every side of a piece. `0.15` is a starting point that has not been tested in print yet, so try one small piece first.
+- Strips narrower than `0.8 mm` and pieces below `10 mm²` stay part of the base.
+- It needs a flat base of `2 mm` or more, and does not work with `--terrain`, `--tiles` or `--highlight`.
+
 ### Recipes and Batch Builds
 
 Keep the options of a model in a `TOML` file. The keys are the flags without the leading dashes:
@@ -294,6 +306,7 @@ The [command line guide](docs/CLI.md) explains the options in groups, the combin
 | `--tiles` | Cuts the model into `COLUMNSxROWS` tiles, up to `10x10`, with one file per tile. `auto` fits them to `--bed`. | None |
 | `--bed` | Printer size for `--tiles auto`, such as `220x220x250` in millimeters. | None |
 | `--tile-holes` | Holes for pins or magnets between tiles, `DIAMETERxDEPTH` in millimeters. Requires `--tiles`. | None |
+| `--inlay-gap-mm` | Writes water, parks, roads and the route as loose pieces to press into the base, with this gap around them, `0.05` to `1` mm. Requires `--layers`. `0` is off. | `0` |
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip, which requires `--frame`, or on the foot of `horizon`. | None |

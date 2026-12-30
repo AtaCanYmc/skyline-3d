@@ -203,6 +203,14 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
 
 `--tiles auto` uses as few tiles as fit the bed, including the frame. A model that fits whole is written to `--out` itself.
 
+### Inlays
+
+| Option | Description | Default |
+| :--- | :--- | :--- |
+| `--inlay-gap-mm` | Gap around loose pieces for water, parks, roads and the route, `0.05` to `1` mm. `0` is off. | `0` |
+
+`--inlay-gap-mm 0.15 --out city.stl` writes the city with pockets to `city.stl`, and up to four files with flat pieces: `city-water.stl`, `city-parks.stl`, `city-roads.stl` and `city-route.stl`. Print each in its own color and press the pieces into the pockets. The pockets are `1.2 mm` deep, or half of a base thinner than `2.4 mm`. Strips narrower than `0.8 mm` and pieces below `10 mm²` stay part of the base. See [the printing guide](PRINTING.md#inlays).
+
 ### Files, Data and Runs
 
 | Option | Description | Default |
@@ -234,6 +242,7 @@ Wrong combinations are reported before the map data is downloaded.
 | `--engrave-credit` | `--base-mm 1.5` or more |
 | `--terrain-scale`, `--terrain-style`, `--terrain-step-mm` | `--terrain` |
 | `--tiles auto` | `--bed` |
+| `--inlay-gap-mm` | `--layers`, and `--base-mm 2` or more |
 | `--bed` | `--tiles auto` |
 | `--tile-holes` | `--tiles`, and a base at least `2.2 mm` thicker than the hole is wide |
 
@@ -243,6 +252,7 @@ The frame widths are the recommended values. Text and marks are accepted from a 
 | :--- | :--- |
 | `--area`, `--area-name` | `--lat`, `--lon`, `--place`, `--radius`, `--shape`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar` |
 | `--tiles` | `--wall-mount` |
+| `--inlay-gap-mm` | `--terrain`, `--tiles`, `--highlight`, `--mode horizon` |
 | `--mode horizon` | `--shape`, `--area`, `--area-name`, `--frame`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight`, `--tiles` |
 
 ## Output

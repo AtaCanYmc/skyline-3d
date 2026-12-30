@@ -23,6 +23,7 @@ class PlateOptions:
     scale_bar: bool = False
     wall_mount: bool = False
     engrave_credit: bool = False
+    inlay_gap_mm: float = 0.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

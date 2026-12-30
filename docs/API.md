@@ -118,6 +118,7 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | `tiles` | string | `null` | Columns x rows such as "3x2", or "auto". |
 | `bed` | string | `null` | Printer size for "auto", such as "220x220x250". |
 | `tile_holes` | string | `null` | Holes between tiles, such as "6.2x2.2". |
+| `inlay_gap_mm` | number | `0.0` | Gap around loose layers to press into the base, such as 0.15. `0` is off. |
 
 ### Buildings
 
@@ -197,6 +198,7 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | `size_mm` | Width and depth of the whole model with its frame. |
 | `tile_grid` | Columns and rows, or `null` for one piece. |
 | `tiles` | Metrics of each tile and the name of its file. |
+| `inlays` | Metrics of each file of loose pieces and its name, such as `city-water.3mf`. |
 | `map_credit` | Credit that must be kept when a model is shared. |
 
 With `dry_run`, the job ends without files, and `result` has no mesh fields.
