@@ -46,8 +46,13 @@ def test_local_files_of_the_page_exist(url: str) -> None:
     links = re.findall(r'(?:src|href)="(?!https?:|#|data:)([^"#]+)', text)
     for sizes in re.findall(r'srcset="([^"]+)"', text):
         links += [part.split()[0] for part in sizes.split(",")]
+    guides = {path.stem.lower().replace("_", "-") for path in (SITE.parent / "docs").glob("*.md")}
     for link in links:
-        assert (page.parent / link).exists(), link
+        # MkDocs publishes docs/CLI.md as docs/cli/, see scripts/mkdocs_hooks.py.
+        if guide := re.fullmatch(r"(?:\.\./)?docs/(?:([\w-]+)/)?", link):
+            assert (guide[1] or "readme") in guides, link
+        else:
+            assert (page.parent / link).exists(), link
 
 
 def test_sitemap_lists_both_pages_with_their_languages() -> None:
@@ -61,3 +66,15 @@ def test_sitemap_lists_both_pages_with_their_languages() -> None:
     for entry in entries:
         links = {link.get("hreflang"): link.get("href") for link in entry.findall("x:link", spaces)}
         assert links == ALTERNATES
+
+
+def test_every_guide_is_on_the_documentation_website() -> None:
+    config = (SITE.parent / "mkdocs.yml").read_text(encoding="utf-8")
+    navigation = config.split("\nnav:\n")[1]
+    docs = SITE.parent / "docs"
+    for path in docs.rglob("*.md"):
+        name = path.relative_to(docs).as_posix()
+        assert f": {name}\n" in navigation, name
+        description = re.findall(rf"^    {re.escape(name)}: (.+)$", config, re.MULTILINE)
+        assert len(description) == 1, name
+        assert len(description[0]) <= 160, name

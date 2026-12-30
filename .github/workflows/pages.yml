@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "docs/**"
+      - "docs-theme/**"
+      - "mkdocs.yml"
+      - "scripts/mkdocs_hooks.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -26,10 +30,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Build the website with the documentation
+        run: |
+          python -m pip install -e ".[dev]"
+          make site-build
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment

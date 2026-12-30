@@ -136,6 +136,8 @@ input[type="range"]::-moz-range-thumb { width: 1.5rem; height: 2.1rem; border: 0
 .gallery li { display: grid; gap: 0.5rem; align-content: start; }
 .gallery img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: var(--water); margin-bottom: 0.4rem; }
 
+.section > img { width: 100%; height: auto; align-self: center; border: 1px solid #c3cbc9; }
+
 /* Command builder */
 .builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .builder fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

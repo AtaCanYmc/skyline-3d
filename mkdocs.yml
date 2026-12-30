@@ -1,0 +1,107 @@
+# Documentation website, published below the landing page. `make site` builds and serves both.
+site_name: skyline-3d
+site_url: https://atacanymc.com.tr/skyline-3d/docs/
+site_description: Guides and reference for skyline-3d, which turns OpenStreetMap data into 3D printable city models.
+repo_url: https://github.com/AtaCanYmc/skyline-3d
+repo_name: AtaCanYmc/skyline-3d
+edit_uri: edit/main/docs/
+copyright: >-
+  Map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL.
+  Terrain pictures use Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+  2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+docs_dir: docs
+hooks:
+  - scripts/mkdocs_hooks.py
+
+theme:
+  name: material
+  custom_dir: docs-theme
+  # Archivo comes from the website, so the pages load nothing from other servers.
+  font: false
+  logo: assets/icon.svg
+  favicon: assets/icon.svg
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - content.action.edit
+    - content.code.copy
+    - navigation.footer
+    - navigation.sections
+    - navigation.tabs
+    - navigation.top
+    - search.highlight
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark colors
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light colors
+
+extra_css:
+  - assets/docs.css
+
+extra:
+  generator: false
+  homepage: https://atacanymc.com.tr/skyline-3d/en/
+  # Search engines and shared links show these. The hook refuses a page without one.
+  descriptions:
+    README.md: Documentation of skyline-3d, the free tool that turns OpenStreetMap data into watertight STL and 3MF city models for 3D printing.
+    GETTING_STARTED.md: Install skyline-3d, build a first 3D printable city model from a place name, and check the file before you print it.
+    EXAMPLES.md: City models with terrain, GPX routes, districts, skylines, tiles and frames. Every picture comes with the command that builds it.
+    PRINTING.md: Slicer settings, scale, multi-color printing and tiles for 3D printing city models made with skyline-3d.
+    CLI.md: Every skyline-3d command and option, with recipes, batch builds, caching, exit codes and troubleshooting.
+    PYTHON.md: Build 3D printable city models from Python with build_model() and its typed option groups.
+    API.md: Run skyline-3d as an HTTP API with a map page, background jobs, limits and a container image.
+    MCP.md: Connect skyline-3d to an AI assistant over the Model Context Protocol, with every tool and parameter.
+    ARCHITECTURE.md: How skyline-3d turns OpenStreetMap data into a watertight mesh, stage by stage.
+    ROADMAP.md: Open work, measured gaps in the map data, and features that are not planned for skyline-3d.
+    adr/0001-geometry-engine.md: Why skyline-3d builds its geometry with Manifold and boolean unions.
+    adr/0002-building-height-sources.md: Measured comparison of sources for missing building heights in OpenStreetMap.
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: README.md
+  - Guides:
+      - Getting started: GETTING_STARTED.md
+      - Examples: EXAMPLES.md
+      - Printing: PRINTING.md
+  - Reference:
+      - Command line: CLI.md
+      - Python library: PYTHON.md
+      - HTTP API: API.md
+      - MCP server: MCP.md
+  - Project:
+      - Architecture: ARCHITECTURE.md
+      - "ADR-0001: Geometry engine": adr/0001-geometry-engine.md
+      - "ADR-0002: Building heights": adr/0002-building-height-sources.md
+      - Roadmap: ROADMAP.md
+      - Changelog: https://github.com/AtaCanYmc/skyline-3d/releases

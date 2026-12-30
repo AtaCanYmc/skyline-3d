@@ -59,6 +59,7 @@ dev = [
   "build>=1.2",
   "fastapi>=0.132",
   "mcp>=2.0",
+  "mkdocs-material>=9.7,<10",
   "mypy>=1.13",
   "pre-commit>=3.7",
   "pytest>=8.0",
@@ -75,7 +76,7 @@ skyline-3d-api = "skyline_3d.api:main"
 
 [project.urls]
 Homepage = "https://atacanymc.com.tr/skyline-3d/en/"
-Documentation = "https://github.com/AtaCanYmc/skyline-3d#documentation"
+Documentation = "https://atacanymc.com.tr/skyline-3d/docs/"
 Repository = "https://github.com/AtaCanYmc/skyline-3d"
 Issues = "https://github.com/AtaCanYmc/skyline-3d/issues"
 Changelog = "https://github.com/AtaCanYmc/skyline-3d/releases"

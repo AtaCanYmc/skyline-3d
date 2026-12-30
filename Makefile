@@ -35,7 +35,7 @@ FIXTURE := --lat 38.4237 --lon 27.1428 --radius 200 --input-osm tests/fixtures/s
 .PHONY: help setup hooks install install-dev install-mcp install-all \
         lint format format-check fix typecheck check test test-cov pre-commit ci \
         demo demo-layers build inspect izmir-konak izmir-bayrakli istanbul-galata \
-        site site-models mcp api api-test docker docker-test version dist dist-check clean clean-out clean-cache
+        site site-build site-models mcp api api-test docker docker-test version dist dist-check clean clean-out clean-cache
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} \
@@ -145,8 +145,14 @@ istanbul-galata: ## Istanbul Galata Tower from live OSM data (STL, 3MF, SVG)
 
 ## --- Site and servers ---
 
-site: ## Serve the website locally (PORT=8000)
-	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory site
+site-build: ## Build the website with the documentation into _site/
+	rm -rf _site
+	cp -R site _site
+	NO_MKDOCS_2_WARNING=1 $(PYTHON) -m mkdocs build --quiet --strict --site-dir _site/docs
+	mv _site/docs/404.html _site/404.html
+
+site: site-build ## Build and serve the website locally (PORT=8000)
+	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory _site
 
 site-models: ## Regenerate the models shown on the website
 	$(PYTHON) scripts/build_site_models.py
