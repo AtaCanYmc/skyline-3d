@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -351,6 +352,30 @@ def test_large_areas_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
             answer = client.post("/models", json=options)
             assert answer.status_code == 422
             assert "400 m is allowed" in answer.json()["detail"]
+
+
+def test_map_page_offers_known_options_and_only_loads_map_images(client: TestClient) -> None:
+    answer = client.get("/")
+    assert answer.headers["content-type"].startswith("text/html")
+    policy = answer.headers["Content-Security-Policy"]
+    assert policy.startswith("default-src 'none'")
+    assert "frame-ancestors 'none'" in policy
+    fields = set(re.findall(r'<(?:input|select) name="(\w+)"', answer.text))
+    assert {"radius_m", "layers", "format"} <= fields <= set(api.ModelRequest.model_fields)
+    # The credit of the map images is required by their terms.
+    assert "openstreetmap.org/copyright" in answer.text
+    assert client.get("/health").json()["max_radius_m"] == api.MAX_RADIUS_M
+
+
+def test_preview_is_shown_without_access_to_the_server(client: TestClient) -> None:
+    job = _finish(client, client.post("/models", json=CENTER | {"preview": "html"}))
+    url = f"/models/{job['id']}/files/preview.html"
+    for query, kind in (("", "attachment"), ("?view=true", "inline")):
+        answer = client.get(url + query)
+        assert answer.headers["Content-Disposition"].startswith(f"{kind};")
+        policy = answer.headers["Content-Security-Policy"]
+        assert "sandbox allow-scripts;" in policy
+        assert "allow-same-origin" not in policy
 
 
 def test_other_websites_cannot_use_a_local_server(client: TestClient) -> None:

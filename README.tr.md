@@ -439,7 +439,9 @@ pip install "skyline-3d[api]"
 skyline-3d-api
 ```
 
-Sunucu `http://localhost:8000` adresini dinler ve oturum açma istemez. Üretim arka planda bir iş olarak çalışır:
+Alanı haritadan seçmek, modeli üretmek, döndürmek ve indirmek için `http://localhost:8000` adresini aç. Sunucu oturum açma istemez.
+
+Programlar da aynı adresi kullanır. Üretim arka planda bir iş olarak çalışır:
 
 | İstek | Açıklama |
 | :--- | :--- |

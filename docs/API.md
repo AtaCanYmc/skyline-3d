@@ -3,6 +3,7 @@
 `skyline-3d-api` offers the model builder over HTTP, for scripts, web applications and tools in other languages. It runs on your own computer or server and has no accounts.
 
 - [Start the Server](#start-the-server)
+- [Map Page](#map-page)
 - [Run It in a Container](#run-it-in-a-container)
 - [Build a Model](#build-a-model)
 - [Endpoints](#endpoints)
@@ -34,6 +35,16 @@ skyline-3d-api
 | `--openapi` | Prints the OpenAPI description as JSON and exits. | Off |
 
 Interactive documentation is at `http://localhost:8000/docs`. The page loads its scripts from a public CDN. The description at `/openapi.json` needs no network.
+
+## Map Page
+
+Open `http://localhost:8000` in a browser to build a model without a command:
+
+1. Search for a place or enter coordinates, then drag the map until the square holds your area. The square is the base of the model.
+2. Set the size of the area and the model, and choose layers, terrain, a label or the size of your printer.
+3. Press **Build model**. The finished model opens in the page, where you can turn it and download the files.
+
+The arrow keys move the map, and `+` and `-` change the zoom. The page offers the most common options. The [endpoints](#endpoints) offer all of them.
 
 ## Run It in a Container
 
@@ -75,11 +86,12 @@ Replace `ID` with the `id` of the first answer.
 
 | Request | Answer | Description |
 | :--- | :--- | :--- |
-| `GET /health` | `200` | State and version of the server. |
+| `GET /` | `200` | The [map page](#map-page). |
+| `GET /health` | `200` | State and version of the server, and the largest radius it accepts. |
 | `GET /places?name=NAME` | `200` | Best match for a place name, with coordinates and OSM id. |
 | `POST /models` | `202` | Checks the options and queues a build. The `Location` header holds the address of the job. |
 | `GET /models/{id}` | `200` | State of a job, and its files and metrics once it is done. |
-| `GET /models/{id}/files/{name}` | `200` | Download of a file. |
+| `GET /models/{id}/files/{name}` | `200` | Download of a file. With `?view=true`, the browser shows it instead. |
 | `POST /inspect?format=stl` | `200` | Checks an `STL` or `3MF` file. See [Check a File](#check-a-file). |
 | `DELETE /models/{id}` | `204` | Deletes a job with its files, and stops it if it runs. |
 
@@ -232,6 +244,7 @@ Problems that appear later, such as a busy map server or a build above the limit
 - **No login:** everyone who reaches the server can use it. It listens on your own computer by default. Put a proxy with a login in front of it before you open it to a network.
 - **Host names:** requests with another host name are refused, so a website cannot reach the local server through a name of its own. Name yours with `--allowed-host`.
 - **Browsers:** the server sends no CORS headers, so pages from other origins cannot call it.
+- **Map page:** the browser loads map images from `tile.openstreetmap.org`, which therefore sees the area you look at. Nothing is loaded until you open the page. Map images are for looking around by hand, under the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 - **Network:** place names go to the public Nominatim server, and the coordinates of the area to Overpass and Copernicus. `GPX` content stays on the server. See [the command line guide](CLI.md#network-cache-and-privacy).
 
 ## Bruno Collection
