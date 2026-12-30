@@ -28,8 +28,9 @@ except ImportError as exc:
     raise SystemExit("API support is not installed. Run: pip install 'skyline-3d[api]'") from exc
 
 from skyline_3d import __version__, core
+from skyline_3d.core.area import read_area
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
-from skyline_3d.core.pipeline import OSM_CREDIT
+from skyline_3d.core.pipeline import DEFAULT_RADIUS_M, OSM_CREDIT
 from skyline_3d.core.places import PlaceNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ logger = logging.getLogger(__name__)
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 # A build can need more than a gigabyte of memory, so only one runs at a time.
 MAX_WAITING = 10
+# One request for a whole region would block the queue for hours.
+MAX_RADIUS_M = 5000.0
 MAX_FINISHED = 20
 CHUNK_BYTES = 256 * 1024
 
@@ -141,8 +144,8 @@ class _ValidError(Exception):
     """Ends a check once every option has been accepted."""
 
 
-class _ClosedError(Exception):
-    """Ends a build because the server stops."""
+class _StoppedError(Exception):
+    """Ends a build because it was deleted or the server stops."""
 
 
 class _QueueFullError(Exception):
@@ -166,7 +169,8 @@ class _Job:
 class _Jobs:
     """Runs builds one after another and keeps the files of the latest ones."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_radius_m: float) -> None:
+        self._max_radius_m = max_radius_m
         self._root = Path(tempfile.mkdtemp(prefix="skyline-3d-api-")).resolve()
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="build")
         self._lock = threading.Lock()
@@ -186,11 +190,11 @@ class _Jobs:
         (folder / "files").mkdir(parents=True)
         try:
             place, options = _build_options(request, folder)
-            _check(options)
+            _check(options, self._max_radius_m)
             job = _Job(number, folder, options, place)
             with self._lock:
                 if self._closing:
-                    raise _ClosedError
+                    raise _StoppedError
                 waiting = [other for other in self._jobs.values() if other.status == "queued"]
                 if len(waiting) >= MAX_WAITING:
                     raise _QueueFullError
@@ -205,14 +209,14 @@ class _Jobs:
         with self._lock:
             return self._jobs.get(number)
 
-    def remove(self, job: _Job) -> bool:
-        """Delete a job and its files. A running build cannot be deleted."""
+    def remove(self, job: _Job) -> None:
+        """Delete a job and its files. A running build ends after its current step."""
         with self._lock:
-            if job.status == "running":
-                return False
             self._jobs.pop(job.id, None)
-        shutil.rmtree(job.folder, ignore_errors=True)
-        return True
+            running = job.status == "running"
+        # A running build still writes to its folder and deletes it at the end.
+        if not running:
+            shutil.rmtree(job.folder, ignore_errors=True)
 
     def _run(self, job: _Job) -> None:
         with self._lock:
@@ -222,8 +226,8 @@ class _Jobs:
             job.status = "running"
 
         def step(text: str) -> None:
-            if self._closing:
-                raise _ClosedError
+            if self._closing or job.id not in self._jobs:
+                raise _StoppedError
             job.step = text
 
         status: Status = "failed"
@@ -232,7 +236,7 @@ class _Jobs:
             written = sorted((job.folder / "files").iterdir())
             job.files = {path.name: path.stat().st_size for path in written}
             status = "done"
-        except _ClosedError:
+        except _StoppedError:
             job.error = "The server was stopped."
         except core.EXPECTED_ERRORS as exc:
             job.error = _message(exc, job.options)
@@ -242,13 +246,14 @@ class _Jobs:
         job.step = None
         with self._lock:
             job.status = status
+            deleted = job.id not in self._jobs
             finished = [
                 other for other in self._jobs.values() if other.status in ("done", "failed")
             ]
             expired = finished[:-MAX_FINISHED] if MAX_FINISHED > 0 else finished
             for old in expired:
                 del self._jobs[old.id]
-        for old in expired:
+        for old in [*expired, job] if deleted else expired:
             shutil.rmtree(old.folder, ignore_errors=True)
 
 
@@ -292,7 +297,7 @@ def _build_options(request: ModelRequest, folder: Path) -> tuple[core.Place | No
     return match.place, options
 
 
-def _check(options: dict[str, Any]) -> None:
+def _check(options: dict[str, Any], max_radius_m: float) -> None:
     """Raise a ValueError if a build would refuse the options. Downloads nothing."""
 
     def stop(text: str) -> None:
@@ -302,9 +307,17 @@ def _check(options: dict[str, Any]) -> None:
     try:
         core.build_model(**options, dry_run=True, progress=stop)
     except _ValidError:
-        return
+        pass
     except core.EXPECTED_ERRORS as exc:
         raise ValueError(_message(exc, options)) from exc
+    radius_m = options["radius_m"] or DEFAULT_RADIUS_M
+    if options["area"] is not None:
+        radius_m = read_area(options["area"], rotate_deg=options["rotate_deg"]).radius_m
+    if radius_m > max_radius_m:
+        raise ValueError(
+            f"The area is too large for this server: its radius is {radius_m:.0f} m, "
+            f"and {max_radius_m:.0f} m is allowed."
+        )
 
 
 def _message(exc: Exception, options: dict[str, Any]) -> str:
@@ -335,12 +348,14 @@ def _http_error(exc: Exception) -> HTTPException:
     return HTTPException(422 if isinstance(exc, ValueError) else 502, str(exc))
 
 
-def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
+def create_app(
+    allowed_hosts: Sequence[str] = LOCAL_HOSTS, max_radius_m: float = MAX_RADIUS_M
+) -> FastAPI:
     """Return the application. It answers only requests that name one of the hosts."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.jobs = _Jobs()
+        app.state.jobs = _Jobs(max_radius_m)
         try:
             yield
         finally:
@@ -404,7 +419,7 @@ def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
             raise HTTPException(
                 503, "Too many builds are waiting. Try again later.", {"Retry-After": "60"}
             ) from None
-        except _ClosedError:
+        except _StoppedError:
             raise HTTPException(503, "The server is shutting down.") from None
         except core.EXPECTED_ERRORS as exc:
             raise _http_error(exc) from exc
@@ -438,9 +453,8 @@ def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
 
     @app.delete("/models/{model_id}", status_code=204)
     def delete_model(model_id: str, request: Request) -> None:
-        """Delete a waiting or finished build together with its files."""
-        if not request.app.state.jobs.remove(find_job(request, model_id)):
-            raise HTTPException(409, "The model is being built. Delete it when it is finished.")
+        """Delete a build together with its files. A running one ends after its current step."""
+        request.app.state.jobs.remove(find_job(request, model_id))
 
     return app
 
@@ -458,9 +472,16 @@ def main(argv: list[str] | None = None) -> None:
         metavar="NAME",
         help="Host name that clients use in the URL, repeatable (default: localhost, 127.0.0.1).",
     )
+    parser.add_argument(
+        "--max-radius",
+        type=float,
+        default=MAX_RADIUS_M,
+        metavar="METERS",
+        help="Refuse larger areas (default: %(default)g).",
+    )
     parser.add_argument("--openapi", action="store_true", help="Print the OpenAPI JSON and exit.")
     args = parser.parse_args(argv)
-    app = create_app(args.allowed_host or LOCAL_HOSTS)
+    app = create_app(args.allowed_host or LOCAL_HOSTS, args.max_radius)
     if args.openapi:
         print(json.dumps(app.openapi(), indent=2))
         return

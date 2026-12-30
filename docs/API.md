@@ -26,6 +26,7 @@ skyline-3d-api
 | `--host` | Address to listen on. | `127.0.0.1` |
 | `--port` | Port to listen on. | `8000` |
 | `--allowed-host` | Host name that clients use in the URL. Repeatable. | `localhost`, `127.0.0.1` |
+| `--max-radius` | Refuses areas with a larger radius, in meters. | `5000` |
 | `--openapi` | Prints the OpenAPI description as JSON and exits. | Off |
 
 Interactive documentation is at `http://localhost:8000/docs`. The page loads its scripts from a public CDN. The description at `/openapi.json` needs no network.
@@ -52,7 +53,7 @@ Replace `ID` with the `id` of the first answer.
 | `POST /models` | `202` | Checks the options and queues a build. The `Location` header holds the address of the job. |
 | `GET /models/{id}` | `200` | State of a job, and its files and metrics once it is done. |
 | `GET /models/{id}/files/{name}` | `200` | Download of a file. |
-| `DELETE /models/{id}` | `204` | Deletes a waiting or finished job with its files. |
+| `DELETE /models/{id}` | `204` | Deletes a job with its files. A running build stops after its current step. |
 
 ## Options
 
@@ -154,8 +155,7 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | :--- | :--- |
 | `400` | The host name in the URL is not allowed. See `--allowed-host`. |
 | `404` | Unknown job or file, or no match for a place name. |
-| `409` | A running build cannot be deleted. |
-| `422` | Wrong options. Nothing was downloaded. |
+| `422` | Wrong options, or an area above `--max-radius`. No map data was downloaded. |
 | `502` | The place server did not answer. |
 | `503` | Too many builds are waiting. |
 
@@ -167,7 +167,8 @@ Problems that appear later, such as a busy map server, end the job with `failed`
 
 - One build runs at a time, because a large one can need more than a gigabyte of memory. Up to 10 more wait.
 - The files of the latest 20 finished jobs are kept. All files are deleted when the server stops.
-- When the server stops, a running build ends after its current step.
+- The radius of an area is at most 5000 m. Change it with `--max-radius`. For `area` and `area_name`, it is half the longer side.
+- A build that is deleted while it runs, or when the server stops, ends after its current step. The step `Building the model` can take minutes for a large city, and the next build starts after it.
 
 ## Security and Privacy
 

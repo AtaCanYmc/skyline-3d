@@ -19,7 +19,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from skyline_3d import api, core
-from skyline_3d.core import osm, places
+from skyline_3d.core import osm, pipeline, places
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 CENTER = {"lat": 38.4237, "lon": 27.1428, "radius_m": 200}
@@ -203,7 +203,6 @@ def test_waiting_builds_are_limited_and_can_be_deleted(
         full = client.post("/models", json=CENTER)
         assert full.status_code == 503
         assert full.headers["Retry-After"]
-        assert client.delete(first.headers["Location"]).status_code == 409
         assert client.delete(second.headers["Location"]).status_code == 204
         third = client.post("/models", json=CENTER)
     finally:
@@ -211,6 +210,53 @@ def test_waiting_builds_are_limited_and_can_be_deleted(
     assert _finish(client, third)["status"] == "done"
     # Only the latest finished build is kept.
     assert client.get(first.headers["Location"]).status_code == 404
+
+
+def test_running_build_can_be_stopped(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    started, release = threading.Event(), threading.Event()
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+    def slow(*args: object, **kwargs: object) -> Any:
+        started.set()
+        release.wait(30)
+        return payload
+
+    def no_mesh(*args: object, **kwargs: object) -> Any:
+        pytest.fail("The build went on.")
+
+    monkeypatch.setattr(osm, "fetch_overpass_payload", slow)
+    try:
+        url = client.post("/models", json=CENTER).headers["Location"]
+        assert started.wait(30)
+        jobs = client.app.state.jobs  # type: ignore[attr-defined]
+        job = jobs.get(url.rsplit("/", 1)[1])
+        with monkeypatch.context() as patch:
+            patch.setattr(pipeline, "build_blocks_layers", no_mesh)
+            patch.setattr(pipeline, "build_blocks_mesh", no_mesh)
+            assert client.delete(url).status_code == 204
+            assert client.get(url).status_code == 404
+            release.set()
+            # The only worker is free again once this has run.
+            jobs._worker.submit(lambda: None).result(30)
+    finally:
+        release.set()
+    assert job.error == "The server was stopped."
+    assert not job.folder.exists()
+    assert _finish(client, client.post("/models", json=CENTER))["status"] == "done"
+
+
+def test_large_areas_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_network(*args: object, **kwargs: object) -> Any:
+        pytest.fail("The network was used.")
+
+    monkeypatch.setattr(osm, "fetch_overpass_payload", no_network)
+    ring = [[27.10, 38.40], [27.20, 38.40], [27.20, 38.45], [27.10, 38.45], [27.10, 38.40]]
+    area = {"type": "Polygon", "coordinates": [ring]}
+    with TestClient(api.create_app(max_radius_m=400), base_url="http://localhost") as client:
+        for options in ({"lat": 38.4, "lon": 27.1}, CENTER | {"radius_m": 401}, {"area": area}):
+            answer = client.post("/models", json=options)
+            assert answer.status_code == 422
+            assert "400 m is allowed" in answer.json()["detail"]
 
 
 def test_other_websites_cannot_use_a_local_server(client: TestClient) -> None:
