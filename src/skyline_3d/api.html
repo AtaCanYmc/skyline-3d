@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skyline-3d</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 22rem 1fr; background: #0a3641; color: #f4f7f6; font: 16px/1.5 system-ui, sans-serif; }
+  :focus-visible { outline: 3px solid #ffc83d; outline-offset: 2px; }
+  aside { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.25rem; overflow-y: auto; }
+  h1 { margin: 0; font-size: 1.25rem; }
+  form { display: grid; gap: 1rem; }
+  label { display: grid; gap: .25rem; }
+  label.check { grid-template-columns: auto 1fr; gap: .6rem; align-items: center; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+  .pair { display: flex; justify-content: space-between; gap: 1rem; }
+  output { font-variant-numeric: tabular-nums; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], select { width: 100%; min-height: 2.5rem; padding: .3rem .6rem; border: 1px solid #7fa3ab; border-radius: 4px; background: #0f4a58; color: inherit; }
+  input::placeholder { color: #a9c3c9; }
+  input[type=range], input[type=checkbox] { accent-color: #ffc83d; }
+  input[type=range] { width: 100%; min-height: 1.75rem; margin: 0; }
+  input[type=checkbox] { width: 1.15rem; height: 1.15rem; margin: 0; }
+  button { min-height: 2.5rem; padding: .3rem .9rem; border: 1px solid #7fa3ab; border-radius: 4px; background: #0f4a58; color: inherit; cursor: pointer; }
+  button:hover { border-color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  #build { background: #ffc83d; border-color: #ffc83d; color: #12292f; font-weight: 650; }
+  small { color: #c9dadd; font-size: .875rem; }
+  p, ul { margin: 0; }
+  #error { padding: .6rem .8rem; border-left: 4px solid #ff8a70; background: #0f4a58; overflow-wrap: anywhere; }
+  #state, #result { display: grid; gap: .6rem; }
+  #result ul { padding: 0; list-style: none; display: grid; gap: .35rem; }
+  a { color: #ffd873; text-underline-offset: .2em; }
+  main { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #d5dcda; }
+  #map { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+  #map:active { cursor: grabbing; }
+  #map:focus-visible { outline-offset: -4px; }
+  #map img { position: absolute; top: 0; left: 0; width: 256px; height: 256px; user-select: none; }
+  /* The shadow dims everything outside the area. */
+  #area { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 3px solid #0f4a58; box-shadow: 0 0 0 200vmax rgb(10 54 65 / .45); pointer-events: none; }
+  .overlay { position: absolute; z-index: 1; display: flex; gap: .4rem; }
+  #zoom { top: 1rem; left: 1rem; flex-direction: column; }
+  #zoom button { width: 2.75rem; height: 2.75rem; padding: 0; font-size: 1.35rem; }
+  #views { top: 1rem; right: 1rem; }
+  #views button[aria-pressed=true] { background: #f4f7f6; color: #12292f; }
+  #credit { right: 0; bottom: 0; padding: .15rem .5rem; background: rgb(255 255 255 / .85); color: #12292f; font-size: .8125rem; }
+  #credit a { color: inherit; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0f4a58; }
+  @media (max-width: 48rem) {
+    body { height: auto; grid-template-columns: 1fr; grid-template-rows: 60dvh auto; }
+    main { grid-row: 1; }
+    body.model { grid-template-rows: 85dvh auto; }
+    #area { box-shadow: 0 0 0 200vmax rgb(10 54 65 / .35); }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>skyline-3d</h1>
+  <form id="search">
+    <label for="place">Place or coordinates</label>
+    <div class="row">
+      <input id="place" type="text" placeholder="Galata Tower, Istanbul" autocomplete="off" required>
+      <button>Find</button>
+    </div>
+    <small id="found" role="status">Drag the map until the square holds your area.</small>
+  </form>
+  <form id="options">
+    <label>
+      <span class="pair"><span>Side of the area</span><output id="side"></output></span>
+      <input name="radius_m" type="range" min="100" max="3000" step="50" value="250">
+    </label>
+    <label>
+      Width of the model in mm
+      <input name="width_mm" type="number" min="40" max="1000" value="160" required>
+    </label>
+    <small id="scale"></small>
+    <label class="check"><input name="layers" type="checkbox" checked> Water, parks and streets</label>
+    <label class="check"><input name="terrain" type="checkbox"> Hills and slopes</label>
+    <label class="check"><input name="estimate_heights" type="checkbox"> Estimate missing heights from the area</label>
+    <label>
+      Text on a frame
+      <input name="label" type="text" placeholder="None" maxlength="60" autocomplete="off">
+    </label>
+    <label>
+      Printer size, to cut large models into tiles
+      <input name="bed" type="text" placeholder="220x220x250" pattern="\s*[0-9.]+\s*x\s*[0-9.]+\s*x\s*[0-9.]+\s*" title="Three numbers in mm, such as 220x220x250" autocomplete="off">
+    </label>
+    <label>
+      File
+      <select name="format">
+        <option value="3mf">3MF, with a color per part</option>
+        <option value="stl">STL, one color</option>
+      </select>
+    </label>
+    <button id="build">Build model</button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+  <div id="state" hidden>
+    <p role="status"></p>
+    <button type="button">Stop</button>
+  </div>
+  <section id="result" aria-label="Finished model" hidden>
+    <p></p>
+    <ul></ul>
+    <small>Keep the credit with the model when you share it: <span></span></small>
+  </section>
+</aside>
+<main>
+  <div id="map" tabindex="0" role="application" aria-label="Map. Move it with the arrow keys, zoom with plus and minus.">
+    <div id="tiles"></div>
+    <div id="area"></div>
+  </div>
+  <iframe title="3D model" sandbox="allow-scripts" hidden></iframe>
+  <div id="zoom" class="overlay">
+    <button type="button" aria-label="Zoom in">+</button>
+    <button type="button" aria-label="Zoom out">&minus;</button>
+  </div>
+  <div id="views" class="overlay" hidden>
+    <button type="button" aria-pressed="true">Map</button>
+    <button type="button" aria-pressed="false">Model</button>
+  </div>
+  <p id="credit" class="overlay"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a></p>
+</main>
+<script type="module">
+const TILE = 256;
+const MAX_ZOOM = 19;
+const EARTH_M = 40075016.686;
+const MAX_LAT = 85;
+const byId = (id) => document.getElementById(id);
+const [map, tiles, area, frame] = [byId("map"), byId("tiles"), byId("area"), document.querySelector("iframe")];
+const options = byId("options");
+const center = { lat: 41.0256, lon: 28.9742, zoom: 16 };
+
+// --- Map. The square stays in the middle and the map moves below it. ---
+
+const worldSize = () => TILE * 2 ** center.zoom;
+const metersPerPixel = () => (EARTH_M * Math.cos((center.lat * Math.PI) / 180)) / worldSize();
+
+function toPixels({ lat, lon }) {
+  const sine = Math.sin((lat * Math.PI) / 180);
+  const y = 0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI);
+  return [((lon + 180) / 360) * worldSize(), y * worldSize()];
+}
+
+function moveBy(dx, dy) {
+  const [x, y] = toPixels(center);
+  const size = worldSize();
+  const lon = ((x + dx) / size) * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + dy)) / size))) * 180) / Math.PI;
+  center.lon = ((((lon + 180) % 360) + 360) % 360) - 180;
+  center.lat = Math.min(MAX_LAT, Math.max(-MAX_LAT, lat));
+  drawMap();
+}
+
+const shown = new Map();
+
+function drawMap() {
+  const [width, height] = [map.clientWidth, map.clientHeight];
+  if (!width || !height) return;
+  const [x, y] = toPixels(center);
+  const [left, top] = [x - width / 2, y - height / 2];
+  const count = 2 ** center.zoom;
+  const wanted = new Set();
+  for (let row = Math.floor(top / TILE); row * TILE < top + height; row++) {
+    if (row < 0 || row >= count) continue;
+    for (let column = Math.floor(left / TILE); column * TILE < left + width; column++) {
+      const key = `${center.zoom}/${((column % count) + count) % count}/${row}`;
+      const place = `${key}@${column}`;
+      wanted.add(place);
+      let image = shown.get(place);
+      if (!image) {
+        image = Object.assign(new Image(), { alt: "", draggable: false, src: `https://tile.openstreetmap.org/${key}.png` });
+        shown.set(place, image);
+        tiles.append(image);
+      }
+      image.style.transform = `translate(${Math.round(column * TILE - left)}px, ${Math.round(row * TILE - top)}px)`;
+    }
+  }
+  for (const [place, image] of shown) {
+    if (wanted.has(place)) continue;
+    image.remove();
+    shown.delete(place);
+  }
+  const side = (2 * Number(options.elements.radius_m.value)) / metersPerPixel();
+  area.style.width = area.style.height = `${side}px`;
+}
+
+function setZoom(zoom) {
+  center.zoom = Math.min(MAX_ZOOM, Math.max(2, zoom));
+  drawMap();
+}
+
+// Zoom so that the whole square is visible, with some of its surroundings.
+function fitArea() {
+  const room = 0.8 * Math.min(map.clientWidth, map.clientHeight);
+  const side = 2 * Number(options.elements.radius_m.value);
+  const pixels = (side * worldSize()) / (EARTH_M * Math.cos((center.lat * Math.PI) / 180));
+  if (room > 0) setZoom(center.zoom + Math.floor(Math.log2(room / pixels)));
+}
+
+const pointers = new Map();
+map.addEventListener("pointerdown", (event) => {
+  map.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, [event.clientX, event.clientY]);
+});
+map.addEventListener("pointermove", (event) => {
+  const last = pointers.get(event.pointerId);
+  if (!last) return;
+  pointers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (pointers.size === 1) moveBy(last[0] - event.clientX, last[1] - event.clientY);
+});
+for (const type of ["pointerup", "pointercancel"]) map.addEventListener(type, (event) => pointers.delete(event.pointerId));
+
+let turned = 0;
+map.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  turned += event.deltaY * (event.deltaMode === 1 ? 30 : 1);
+  if (Math.abs(turned) < 60) return;
+  setZoom(center.zoom - Math.sign(turned));
+  turned = 0;
+}, { passive: false });
+map.addEventListener("keydown", (event) => {
+  const step = event.shiftKey ? 200 : 40;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[event.key]) moveBy(...moves[event.key]);
+  else if (event.key === "+" || event.key === "=") setZoom(center.zoom + 1);
+  else if (event.key === "-") setZoom(center.zoom - 1);
+  else return;
+  event.preventDefault();
+});
+const [zoomIn, zoomOut] = byId("zoom").children;
+zoomIn.addEventListener("click", () => setZoom(center.zoom + 1));
+zoomOut.addEventListener("click", () => setZoom(center.zoom - 1));
+new ResizeObserver(() => {
+  // The window became too small for the square.
+  if (area.offsetWidth > Math.min(map.clientWidth, map.clientHeight)) fitArea();
+  else drawMap();
+}).observe(map);
+
+// --- Server ---
+
+function showError(text) {
+  byId("error").textContent = text;
+  byId("error").hidden = !text;
+}
+
+async function ask(path, init) {
+  let answer;
+  try {
+    answer = await fetch(path, init);
+  } catch {
+    throw new Error("The server does not answer. Check that skyline-3d-api still runs.");
+  }
+  if (answer.status === 204) return null;
+  const body = await answer.json().catch(() => ({}));
+  if (answer.ok) return body;
+  const detail = Array.isArray(body.detail)
+    ? body.detail.map((item) => `${item.loc.at(-1)}: ${item.msg}`).join(". ")
+    : body.detail;
+  throw new Error(detail || `The server answered with status ${answer.status}.`);
+}
+
+byId("search").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = byId("place").value.trim();
+  const button = event.target.querySelector("button");
+  const pair = text.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
+  showError("");
+  button.disabled = true;
+  try {
+    const found = pair ? { lat: Number(pair[1]), lon: Number(pair[2]) } : await ask(`/places?name=${encodeURIComponent(text)}`);
+    if (Math.abs(found.lat) > MAX_LAT || Math.abs(found.lon) > 180) throw new Error("These coordinates are not on the map.");
+    Object.assign(center, { lat: found.lat, lon: found.lon });
+    byId("found").textContent = found.name ?? `${found.lat}, ${found.lon}`;
+    show("map");
+    fitArea();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function describe() {
+  const { radius_m: radius, width_mm: width } = options.elements;
+  const side = 2 * Number(radius.value);
+  byId("side").textContent = side >= 1000 ? `${side / 1000} km` : `${side} m`;
+  const scale = Math.round((side * 1000) / Number(width.value));
+  byId("scale").textContent = Number.isFinite(scale) ? `Scale 1:${scale.toLocaleString("en")}` : "";
+}
+options.addEventListener("input", (event) => {
+  describe();
+  if (event.target.name === "radius_m") fitArea();
+});
+
+function request() {
+  const { elements } = options;
+  const body = {
+    lat: Number(center.lat.toFixed(6)),
+    lon: Number(center.lon.toFixed(6)),
+    radius_m: Number(elements.radius_m.value),
+    width_mm: Number(elements.width_mm.value),
+    layers: elements.layers.checked,
+    terrain: elements.terrain.checked,
+    estimate_heights: elements.estimate_heights.checked,
+    format: elements.format.value,
+    preview: "html",
+  };
+  const [label, bed] = [elements.label.value.trim(), elements.bed.value.replaceAll(/\s/g, "")];
+  if (label) Object.assign(body, { label, frame_mm: 5 });
+  if (bed) Object.assign(body, { bed, tiles: "auto" });
+  return body;
+}
+
+// --- Build ---
+
+const [mapView, modelView] = byId("views").children;
+function show(view) {
+  const model = view === "model";
+  frame.hidden = !model;
+  document.body.classList.toggle("model", model);
+  byId("map").hidden = byId("zoom").hidden = byId("credit").hidden = model;
+  mapView.setAttribute("aria-pressed", String(!model));
+  modelView.setAttribute("aria-pressed", String(model));
+  if (!model) drawMap();
+}
+mapView.addEventListener("click", () => show("map"));
+modelView.addEventListener("click", () => show("model"));
+
+let current = null;
+const [progress, stop] = byId("state").children;
+stop.addEventListener("click", () => {
+  const id = current;
+  current = null;
+  if (id) ask(`/models/${id}`, { method: "DELETE" }).catch((error) => showError(error.message));
+});
+
+function finish(job) {
+  const { result } = job;
+  const [summary, list, note] = byId("result").children;
+  const [x, y, z] = result.extents_mm.map((value) => value.toFixed(0));
+  const guessed = Math.round((result.building_count * result.default_height_percent) / 100);
+  summary.textContent =
+    `${x} x ${y} x ${z} mm, ${result.building_count} buildings. ` +
+    `${guessed} of them have no height in the map and got ${result.default_height_m} m.`;
+  list.replaceChildren(
+    ...job.files.map((file) => {
+      const item = document.createElement("li");
+      const size = file.size_bytes >= 1e6 ? `${(file.size_bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(file.size_bytes / 1e3)} kB`;
+      item.append(Object.assign(document.createElement("a"), { href: `/models/${job.id}/files/${file.name}`, textContent: file.name }), ` ${size}`);
+      return item;
+    }),
+  );
+  note.querySelector("span").textContent = [result.map_credit, result.terrain_credit && `Terrain ${result.terrain_credit}`].filter(Boolean).join(". ");
+  byId("result").hidden = byId("views").hidden = false;
+  frame.src = `/models/${job.id}/files/preview.html?view=true`;
+  show("model");
+  frame.scrollIntoView({ block: "nearest" });
+}
+
+options.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError("");
+  byId("build").disabled = true;
+  byId("result").hidden = true;
+  const start = Date.now();
+  progress.textContent = "Checking the options";
+  stop.hidden = true;
+  byId("state").hidden = false;
+  try {
+    let job = await ask("/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request()),
+    });
+    current = job.id;
+    stop.hidden = false;
+    while (job.status === "queued" || job.status === "running") {
+      const step = job.step ?? (job.status === "queued" ? "Waiting for a free place" : "Starting");
+      progress.textContent = `${step}, ${Math.round((Date.now() - start) / 1000)} s`;
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      if (current !== job.id) return;
+      job = await ask(`/models/${job.id}`);
+    }
+    if (current !== job.id) return;
+    if (job.status === "failed") throw new Error(job.error);
+    finish(job);
+  } catch (error) {
+    // A stopped build is gone, so asking for it fails.
+    if (current !== null || stop.hidden) showError(error.message);
+  } finally {
+    current = null;
+    byId("state").hidden = true;
+    byId("build").disabled = false;
+  }
+});
+
+describe();
+fitArea();
+ask("/health").then(({ max_radius_m: most }) => {
+  options.elements.radius_m.max = Math.max(100, Math.floor(most / 50) * 50);
+  describe();
+  fitArea();
+}).catch((error) => showError(error.message));
+</script>
+</body>
+</html>

@@ -23,7 +23,7 @@ try:
     import uvicorn
     from anyio import CapacityLimiter, to_thread
     from fastapi import FastAPI, HTTPException, Request, Response
-    from fastapi.responses import StreamingResponse
+    from fastapi.responses import HTMLResponse, StreamingResponse
     from pydantic import BaseModel, ConfigDict, Field
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -51,6 +51,15 @@ MAX_MEMORY_MB = 4096 if MEMORY_LIMIT_SUPPORTED else None
 # Options with a long GPX track or a detailed outline. Files to check have a limit of their own.
 MAX_REQUEST_BYTES = 10_000_000
 CHUNK_BYTES = 256 * 1024
+PAGE = Path(__file__).with_name("api.html")
+# Map images are the only thing that the page loads from another server.
+PAGE_POLICY = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src https://tile.openstreetmap.org; connect-src 'self'; frame-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+# A preview runs apart from the page, without access to the server.
+VIEW_POLICY = "sandbox allow-scripts; frame-ancestors 'self'"
 MAX_UPLOAD_BYTES = 100_000_000
 # A small archive can unpack to any size.
 MAX_UNPACKED_BYTES = 1_000_000_000
@@ -163,6 +172,7 @@ class Health(BaseModel):
 
     status: Literal["ok"] = "ok"
     version: str = __version__
+    max_radius_m: float = Field(description="Largest radius that the server accepts.")
 
 
 class _ValidError(Exception):
@@ -519,10 +529,16 @@ def create_app(
             result=job.result if status == "done" else None,
         )
 
+    @app.get("/", include_in_schema=False)
+    def show_page() -> HTMLResponse:
+        """Serve the page to choose an area on a map and build it."""
+        page = PAGE.read_text(encoding="utf-8")
+        return HTMLResponse(page, headers={"Content-Security-Policy": PAGE_POLICY})
+
     @app.get("/health")
     def health() -> Health:
-        """Tell whether the server runs."""
-        return Health()
+        """Tell whether the server runs, and how large an area can be."""
+        return Health(max_radius_m=max_radius_m)
 
     @app.get("/places")
     def find_place(name: str) -> PlaceMatch:
@@ -570,8 +586,10 @@ def create_app(
         return describe(request, find_job(request, model_id))
 
     @app.get("/models/{model_id}/files/{name}", response_class=StreamingResponse)
-    def download_file(model_id: str, name: str, request: Request) -> StreamingResponse:
-        """Download a file of a finished build."""
+    def download_file(
+        model_id: str, name: str, request: Request, view: bool = False
+    ) -> StreamingResponse:
+        """Download a file of a finished build, or view it in the browser."""
         job = find_job(request, model_id)
         if job.status != "done" or name not in job.files:
             raise HTTPException(404, "File not found.")
@@ -584,8 +602,9 @@ def create_app(
             _chunks(file),
             media_type=mimetypes.guess_type(name)[0] or "application/octet-stream",
             headers={
-                "Content-Disposition": f'attachment; filename="{name}"',
+                "Content-Disposition": f'{"inline" if view else "attachment"}; filename="{name}"',
                 "Content-Length": str(job.files[name]),
+                "Content-Security-Policy": VIEW_POLICY,
             },
         )
 

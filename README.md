@@ -439,7 +439,9 @@ pip install "skyline-3d[api]"
 skyline-3d-api
 ```
 
-The server listens on `http://localhost:8000` and has no login. A build runs as a job:
+Open `http://localhost:8000` to choose the area on a map, build the model, turn it and download it. The server has no login.
+
+Programs use the same address. A build runs as a job:
 
 | Request | Description |
 | :--- | :--- |
