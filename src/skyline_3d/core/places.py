@@ -84,10 +84,12 @@ def find_place(
     query = " ".join(query.split())
     if not query:
         raise ValueError("The place name is empty.")
-    if urllib.parse.urlsplit(endpoint).scheme not in ("http", "https"):
+    parts = urllib.parse.urlsplit(endpoint)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ValueError(f"Invalid geocoder URL {endpoint!r}: expected http:// or https://.")
     parameters = urllib.parse.urlencode({"q": query, "format": "jsonv2", "limit": 1})
-    url = f"{endpoint}?{parameters}"
+    separator = "&" if parts.query else "?"
+    url = f"{endpoint}{separator}{parameters}"
     name = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
     cache_file = (cache_dir or DEFAULT_CACHE_DIR) / f"place-{name}.json"
     if use_cache and (cached := _read_cached(cache_file)) is not None:

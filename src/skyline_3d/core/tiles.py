@@ -80,7 +80,7 @@ def parse_tiles(tiles: str, holes: str | None = None) -> TileLayout:
 def validate_tiles(layout: TileLayout, *, base_mm: float) -> None:
     """Check that the holes fit into the thickness of the base."""
     needed = layout.hole_mm + 2.0 * HOLE_MARGIN_MM + RECESS_MM
-    if layout.hole_mm and base_mm < needed:
+    if layout.hole_mm and (not math.isfinite(base_mm) or base_mm < needed):
         raise ValueError(
             f"Holes of {layout.hole_mm:g} mm need a base of {needed:.1f} mm. "
             "Increase --base-mm or use smaller --tile-holes."
@@ -213,6 +213,8 @@ def split_tiles(
     next tile without a step. The footprint is the solid area of the base in model coordinates.
     """
     validate_tiles(layout, base_mm=base_mm)
+    if not meshes:
+        raise ValueError("Cannot split an empty model into tiles.")
     low = np.min([mesh.bounds[0] for mesh in meshes.values()], axis=0)
     high = np.max([mesh.bounds[1] for mesh in meshes.values()], axis=0)
     width, depth = (high - low)[:2]

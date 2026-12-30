@@ -61,9 +61,14 @@ def read_recipe(
     clear_defaults(parser)
     try:
         options = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-        unknown = [key for key in options if key.replace("-", "_") not in known]
-        if unknown:
-            raise RecipeError(f"unknown option {unknown[0]}")
+        seen: set[str] = set()
+        for key in options:
+            normalized = key.replace("-", "_")
+            if normalized not in known:
+                raise RecipeError(f"unknown option {key}")
+            if normalized in seen:
+                raise RecipeError(f"duplicate option {key}")
+            seen.add(normalized)
         values = given(parser.parse_args(_flags(options)))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError, RecipeError) as exc:
         raise RecipeError(f"Recipe {path}: {exc}") from exc

@@ -128,6 +128,8 @@ def area_outline(area: Area, width_mm: float) -> Polygon:
     """Scale an area to the plate, without necks and corners that are too thin to print."""
     if not math.isfinite(width_mm) or width_mm <= 0.0:
         raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
+    if not math.isfinite(area.radius_m) or area.radius_m <= 0.0:
+        raise ValueError(f"Invalid area radius {area.radius_m!r}: expected finite value > 0.")
     scale, half = width_mm / (2.0 * area.radius_m), width_mm / 2.0
     placed = affinity.affine_transform(area.outline_m, [scale, 0.0, 0.0, scale, half, half])
     opened = placed.buffer(-MIN_NECK_MM / 2.0).buffer(MIN_NECK_MM / 2.0)
