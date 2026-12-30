@@ -109,6 +109,12 @@ Ufuk çizgisinin yazısı, önündeki ayağın üzerinde durur. `--layers` ve `.
 
 Görsellerde ayrıca `--vary-default-height` kullanıldı ve web sitesi görüntüleyicisinin renkleri var. Dosyanın kendisi `--palette` renklerini taşır. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
 
+### Sokaklar, Meydanlar ve Raylar
+
+![Hackescher Markt, geniş caddeler ve Spree üzerindeki köprülerle Berlin Mitte](docs/assets/mitte-streets.png)
+
+`roads` katmanı yaşam sokaklarına kadar bütün sokakları, yaya sokaklarını ve meydanları, yüzeydeki tren ve tramvay hatlarını içerir. Meydandaki çimler, havuzlar ve binalar görünür kalır. Tüneller, patikalar ve bisiklet yolları çizilmez. Aralarındaki zemin basılamayacak kadar yakın olan ray ve şeritler birleştirilir.
+
 ### Bina Parçaları, Çatılar ve Köprüler
 
 | Manhattan | Île de la Cité, Paris |
@@ -220,6 +226,7 @@ skyline-3d batch konak.toml galata.toml
 
 - Komut satırındaki bayraklar tariften önceliklidir. Açık bir seçenek kapatılabilir, örneğin `--no-layers` ile.
 - Tarifteki yollar tarif dosyasına göredir.
+- Harita her gün değişir. İlk üretimin harita, yükseklik ve yer verisini saklamak için `data = "konak-data.json"` ekle. Sonraki üretimler bu dosyayı kullanır, ağ gerektirmez ve aynı `skyline-3d` sürümüyle aynı modeli verir.
 - `batch`, biri başarısız olsa da bütün tarifleri üretir ve özetle biter. Herhangi biri başarısızsa çıkış kodu `1` olur.
 - `TOML` için JSON şemasını destekleyen editörler, örneğin Even Better TOML eklentili VS Code, şu satırla başlayan tarifi tamamlar ve denetler:
 
@@ -274,7 +281,7 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 | `--default-height-m` | Yükseklik etiketi olmayan binalara verilen yükseklik, metre. | `9.0` |
 | `--vary-default-height` | Varsayılan yükseklikleri bina başına en çok %20 değiştirir. Etiketli yükseklikler korunur. | Kapalı |
 | `--min-tower-mm` | Etiketi `15 m` veya üzeri olan ve bundan dar kalan kuleleri genişletir, milimetre. `0` kapalıdır. | `0` |
-| `--layers` | Deniz, su, park ve yol katmanlarını ekler. | Kapalı |
+| `--layers` | Deniz, su ve parkları, meydan ve raylarla birlikte yolları ekler. | Kapalı |
 | `--palette` | Katmanlı `3MF` renkleri: `classic`, `night`, `terracotta` veya `night,water=#0F5C78` gibi çiftler. | `classic` |
 | `--rotate` | Şehri kaide üzerinde saat yönünde döndürür, derece. | `0` |
 | `--route` | İzleri ve rotaları zeminde kabartılacak `GPX` dosyası. | Yok |
@@ -296,6 +303,7 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 | `--terrain-step-mm` | Bir basamağın yüksekliği, milimetre, en az `0.2`. | `1.0` |
 | `--engrave-credit` | Harita atfını, ölçeği ve koordinatları alt yüzeye kazır. `--base-mm 1.5` veya üzeri gerektirir. | Kapalı |
 | `--preview` | Önizleme yolu: `.html` sayfa, `.png` görsel veya `.svg` plan. | Yok |
+| `--data` | İndirilen veriyi saklayan `JSON` dosyası. Sonraki üretimler onu okur, ağ gerekmez. | Yok |
 | `--input-osm` | Ağ isteği yerine yerel Overpass JSON dosyası okur. | Yok |
 | `--cache-dir` | Harita ve yükseklik verisi için önbellek dizini. | `~/.cache/skyline-3d` |
 | `--no-cache` | Önbelleği atlar ve güncel veri ister. | Kapalı |
@@ -386,7 +394,7 @@ result = build_model(
 | `TerrainOptions` | Zeminin şekli. Verilmesi araziyi açar. |
 | `SkylineOptions` | Bakış yönü ve kalınlık. Verilmesi `horizon` modunu seçer. |
 | `TileOptions` | Karolar, yazıcı boyutu ve delikler. |
-| `DataOptions` | Yerel girdi dosyası ve önbellek. |
+| `DataOptions` | Saklanan veri, yerel girdi dosyası ve önbellek. |
 
 Paket tip bilgisi içerir, böylece editörler ve tip denetleyicileri bütün seçenekleri tanır.
 

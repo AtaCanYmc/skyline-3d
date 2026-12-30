@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TypeVar
 
+from skyline_3d.core.data_file import DataFile
 from skyline_3d.core.osm import DEFAULT_CACHE_DIR, USER_AGENT, _write_cache
 from skyline_3d.core.projection import validate_coordinates
 
@@ -109,6 +110,7 @@ def _look_up(
     load: Callable[[dict[str, Any]], _Match],
     *,
     prefix: str,
+    data: DataFile | None,
     cache_dir: Path | None,
     use_cache: bool,
     endpoint: str,
@@ -121,6 +123,24 @@ def _look_up(
     parts = urllib.parse.urlsplit(endpoint)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ValueError(f"Invalid geocoder URL {endpoint!r}: expected http:// or https://.")
+    if data is not None:
+
+        def look_up() -> dict[str, Any]:
+            match = _look_up(
+                query,
+                options,
+                choose,
+                load,
+                prefix=prefix,
+                data=None,
+                cache_dir=cache_dir,
+                use_cache=use_cache,
+                endpoint=endpoint,
+                timeout=timeout,
+            )
+            return asdict(match)
+
+        return load(data.get(prefix, {"name": query}, look_up))
     parameters = urllib.parse.urlencode({"q": query, "format": "jsonv2", **options})
     separator = "&" if parts.query else "?"
     url = f"{endpoint}{separator}{parameters}"
@@ -153,6 +173,7 @@ def _look_up(
 def find_place(
     query: str,
     *,
+    data: DataFile | None = None,
     cache_dir: Path | None = None,
     use_cache: bool = True,
     endpoint: str = DEFAULT_NOMINATIM_URL,
@@ -165,6 +186,7 @@ def find_place(
         lambda matches, _: _place_of(matches[0]),
         lambda entry: _place(**entry),
         prefix="place",
+        data=data,
         cache_dir=cache_dir,
         use_cache=use_cache,
         endpoint=endpoint,
@@ -194,6 +216,7 @@ def _first_area(matches: list[Any], query: str) -> NamedArea:
 def find_area(
     query: str,
     *,
+    data: DataFile | None = None,
     cache_dir: Path | None = None,
     use_cache: bool = True,
     endpoint: str = DEFAULT_NOMINATIM_URL,
@@ -206,6 +229,7 @@ def find_area(
         _first_area,
         lambda entry: NamedArea(_place(**entry["place"]), dict(entry["outline"])),
         prefix="area",
+        data=data,
         cache_dir=cache_dir,
         use_cache=use_cache,
         endpoint=endpoint,

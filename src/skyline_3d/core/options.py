@@ -69,6 +69,7 @@ class TileOptions:
 class DataOptions:
     """Where the map data comes from."""
 
+    data: Path | None = None
     input_osm: Path | None = None
     cache_dir: Path | None = None
     use_cache: bool = True

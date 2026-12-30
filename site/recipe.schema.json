@@ -206,6 +206,10 @@
       "type": "boolean",
       "default": false
     },
+    "data": {
+      "description": "JSON file that keeps the downloaded data. Later builds read it and need no network.",
+      "type": "string"
+    },
     "input-osm": {
       "description": "Read Overpass JSON from a local file instead of querying the network.",
       "type": "string"

@@ -39,7 +39,7 @@ A `3MF` built with `--layers` contains one object with up to nine parts. Each pa
 | `label` | Matte white or gold | `0.4 mm` above the frame |
 | `frame` | Black or wood | Around the base, `2 mm` higher than its surface |
 | `parks` | Matte sage green | `0.3 mm` above the base |
-| `roads` | Dark grey | Flush with the base surface, `0.3 mm` thick |
+| `roads` | Dark grey | Flush with the base surface, `0.3 mm` thick. Includes squares and rails |
 | `water` | Dark petrol blue | Flush with the base surface, `0.6 mm` thick |
 | `base` | Light grey | On the plate |
 

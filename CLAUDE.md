@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-# CI runs these four on Python 3.11, 3.12 and 3.13
+# CI runs these four on Python 3.11, 3.12 and 3.13, plus macOS and Windows on 3.13
 ruff check .
 ruff format --check .
 mypy
@@ -44,6 +44,8 @@ Details that span modules:
 
 - **Units and origin**: everything after `normalize.py` is in print millimeters, with the origin at the base plate corner. Scale is `width_mm / (2 * radius_m)`, so the base is always square and `--radius` changes both the area and the scale.
 - **Overlaps**: resolved in 2D before extrusion. Taller buildings win and are subtracted from shorter ones, with ties broken by `osm_id` to keep output deterministic.
+- **Streets**: `RawFeature.is_area` separates squares from street lines. Squares are added after the water is known, because fountains win over squares and the smaller of a square and a park wins. Tunnels are dropped in `osm.py`.
+- **Saved data**: `data_file.py` (`--data`) stores downloads by request, not by query text. New downloads of a build must go through `DataFile.get()`, or a saved model needs the network again.
 - **Building parts**: `normalize.py` assigns each `building:part` to the outline holding at least half of it and subtracts it there. Parts always start at the ground, so `min_height` is ignored on purpose. Count buildings with `building_count`, not `len(buildings)`, which includes parts.
 - **Roofs**: `Roof.points` is a convex envelope relative to the top of the walls. `mesh_blocks.py` intersects the extrusion with its hull, and `mesh_horizon.py` projects it. Build it from the full footprint, before clipping. `height` includes the roof, `building:levels` does not.
 - **Bridges and piers**: "decks" are only subtracted from the water layer. Parks still avoid the water below them.

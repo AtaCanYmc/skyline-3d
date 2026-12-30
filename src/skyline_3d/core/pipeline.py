@@ -9,11 +9,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import trimesh
 from shapely.errors import ShapelyError
 from shapely.geometry import Polygon
 
 from skyline_3d.core.area import Area, area_outline, read_area
+from skyline_3d.core.data_file import DataFile
 from skyline_3d.core.export import (
     MeshReport,
     export_mesh,
@@ -36,7 +38,7 @@ from skyline_3d.core.normalize import (
     validate_city_options,
 )
 from skyline_3d.core.options import ModelOptions
-from skyline_3d.core.osm import fetch_map_data
+from skyline_3d.core.osm import fetch_map_data, fetch_overpass_payload, parse_overpass_map_data
 from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import (
     PlateStyle,
@@ -184,6 +186,7 @@ def build_model(
     tile_holes: str | None = None,
     bed: str | None = None,
     preview: Path | None = None,
+    data: Path | None = None,
     input_osm: Path | None = None,
     cache_dir: Path | None = None,
     use_cache: bool = True,
@@ -198,6 +201,7 @@ def build_model(
     With tiles, out is the pattern for one file per tile, such as city-r1c2.stl. The value "auto"
     cuts the model into as few tiles as fit the bed, or writes out itself if it fits whole.
     A dry run downloads the data and prepares the city, but builds no mesh and writes no file.
+    A data file keeps the downloads. It is written once and read by every later build.
     Progress is called with a short text at the start of each step.
 
     Related options can also be passed as groups, for example
@@ -323,24 +327,39 @@ def build_model(
     if palette is not None and not (layers and file_type == "3mf"):
         raise ValueError("Colors need separate objects. Use --palette with --layers and .3mf.")
     colors = parse_palette(palette)
+    if data is not None and input_osm is not None:
+        raise ValueError("Use either --data or --input-osm, not both.")
+    saved = None if data is None else DataFile(data, read_only=dry_run)
+    request = {"lat": lat, "lon": lon, "radius_m": radius_m, "rotate_deg": rotate_deg}
+    source: dict[str, Any] = {**request, "cache_dir": cache_dir, "use_cache": use_cache}
 
     step("Loading map data")
-    map_data = fetch_map_data(
-        lat,
-        lon,
-        radius_m,
-        cache_dir=cache_dir,
-        use_cache=use_cache,
-        fixture_path=input_osm,
-        include_layers=layers and mode != "horizon",
-        rotate_deg=rotate_deg,
-    )
+    if saved is None:
+        map_data = fetch_map_data(
+            **source, fixture_path=input_osm, include_layers=layers and mode != "horizon"
+        )
+    else:
+        # The file holds every layer, so that they can be switched on later.
+        payload = saved.get(
+            "map",
+            request,
+            lambda: fetch_overpass_payload(**source, include_layers=True),
+            is_complete=lambda value: not value.get("remark"),
+        )
+        map_data = parse_overpass_map_data(payload)
     elevation = None
     if terrain:
         step("Loading elevation data")
-        elevation = fetch_elevation(
-            lat, lon, radius_m, rotate_deg=rotate_deg, cache_dir=cache_dir, use_cache=use_cache
-        )
+        if saved is None:
+            elevation = fetch_elevation(**source)
+        else:
+
+            def rows() -> list[list[float]] | None:
+                heights = fetch_elevation(**source)
+                return None if heights is None else heights.tolist()
+
+            heights = saved.get("elevation", request, rows)
+            elevation = None if heights is None else np.array(heights, dtype=float)
     step(f"Preparing {len(map_data.buildings)} buildings")
     # A local input file can contain context features even when layers are off.
     city = normalize_buildings(
