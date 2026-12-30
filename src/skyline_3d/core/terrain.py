@@ -394,8 +394,13 @@ def build_ground(
     style: str = "smooth",
     step_mm: float = 1.0,
     water: Polygon | MultiPolygon | None = None,
+    outline: Polygon | None = None,
 ) -> Ground | None:
-    """Scale elevations to the plate. Returns None if the ground is flat in print."""
+    """Scale elevations to the plate. Returns None if the ground is flat in print.
+
+    With an outline, the plate starts at the lowest ground inside it. A valley next to a district
+    would otherwise make the whole base thicker.
+    """
     if style not in TERRAIN_STYLES:
         raise ValueError(
             f"Invalid terrain style {style!r}: expected one of {', '.join(TERRAIN_STYLES)}."
@@ -428,6 +433,9 @@ def build_ground(
     if water is not None:
         heights = _flatten_water(heights, water, cell_mm)
         heights -= heights.min()
+    if outline is not None:
+        low, high = Ground(heights, width_mm, 0.0).range_below(outline)
+        heights = np.clip(heights, low, high) - low
     if heights.max() < MIN_RELIEF_MM:
         return None
     return Ground(

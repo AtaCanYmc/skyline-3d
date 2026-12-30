@@ -7,13 +7,15 @@ from dataclasses import dataclass
 
 import numpy as np
 from manifold3d import Manifold
-from shapely import set_precision, union_all
+from shapely import prepare, set_precision, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
-from skyline_3d.core.lettering import text_strokes
+from skyline_3d.core.lettering import Stroke, text_strokes
 
 SHAPES = ("square", "circle", "octagon")
+# A named shape, or the outline of an area in plate coordinates.
+Shape = str | Polygon
 
 FRAME_RISE_MM = 2.0
 FRAME_MIN_MM = 2.0
@@ -26,6 +28,11 @@ LABEL_RISE_MM = 0.4
 LABEL_MARGIN_MM = 0.5
 LABEL_MAX_HEIGHT_MM = 6.0
 LABEL_MIN_HEIGHT_MM = 2.0
+# Height of the second line and of the space above it, relative to the first line.
+SUBLABEL_SIZE = 0.6
+LINE_GAP = 0.35
+BAR_MAX_SHARE = 0.3
+BAR_MIN_MM = 4.0
 
 # Keyhole for a screw with a head of up to 8 mm and a shank of up to 4 mm.
 KEYHOLE_HEAD_RADIUS_MM = 4.25
@@ -33,6 +40,7 @@ KEYHOLE_SHANK_RADIUS_MM = 2.25
 KEYHOLE_TRAVEL_MM = 9.0
 KEYHOLE_LIP_MM = 1.2
 KEYHOLE_DEPTH_MM = 3.4
+KEYHOLE_MARGIN_MM = 3.0
 WALL_MOUNT_MIN_BASE_MM = 5.0
 WALL_MOUNT_MIN_WIDTH_MM = 60.0
 
@@ -55,10 +63,23 @@ class PlateStyle:
     label: str | None = None
     wall_mount: bool = False
     back_text: tuple[str, ...] = ()
+    sublabel: str | None = None
+    # Direction of north in degrees clockwise from up, for an arrow on the upper strip.
+    north_deg: float | None = None
+    # Print millimeters per meter, for a scale bar on the upper strip.
+    bar_mm_per_m: float | None = None
+
+    @property
+    def has_text(self) -> bool:
+        """Whether anything is written on the frame."""
+        marks = (self.label, self.sublabel, self.north_deg, self.bar_mm_per_m)
+        return any(mark is not None for mark in marks)
 
 
-def plate_outline(shape: str, width_mm: float) -> Polygon:
+def plate_outline(shape: Shape, width_mm: float) -> Polygon:
     """Return the plate outline inside the square from the origin to width_mm."""
+    if isinstance(shape, Polygon):
+        return shape
     if shape not in SHAPES:
         raise ValueError(f"Invalid shape {shape!r}: expected one of {', '.join(SHAPES)}.")
     if not math.isfinite(width_mm) or width_mm <= 0.0:
@@ -85,7 +106,7 @@ def plate_outline(shape: str, width_mm: float) -> Polygon:
     return set_precision(octagon, GRID_MM)
 
 
-def city_area(shape: str, width_mm: float) -> Polygon:
+def city_area(shape: Shape, width_mm: float) -> Polygon:
     """Return the area that city geometry is clipped to."""
     outline = plate_outline(shape, width_mm)
     if shape == "square":
@@ -93,7 +114,7 @@ def city_area(shape: str, width_mm: float) -> Polygon:
     return set_precision(outline.buffer(-_CLIP_INSET_MM, join_style="mitre"), GRID_MM)
 
 
-def route_area(shape: str, width_mm: float) -> Polygon:
+def route_area(shape: Shape, width_mm: float) -> Polygon:
     """Return the area of a route in a single solid.
 
     On a curved plate it ends halfway into the rim outside the city area. Ending on the same line
@@ -112,6 +133,10 @@ def validate_plate_style(style: PlateStyle, *, width_mm: float, base_mm: float) 
         )
     if style.label is not None and frame == 0.0:
         raise ValueError("A label is placed on the frame. Add --frame to use --label.")
+    if style.has_text and frame == 0.0:
+        raise ValueError("Add --frame to use --north-arrow, --scale-bar or --sublabel.")
+    if style.sublabel is not None and style.label is None:
+        raise ValueError("A second line needs a first one. Add --label to use --sublabel.")
     if style.wall_mount and base_mm < WALL_MOUNT_MIN_BASE_MM:
         raise ValueError(
             f"A wall mount needs a base of at least {WALL_MOUNT_MIN_BASE_MM:g} mm. "
@@ -134,7 +159,10 @@ def _chamfer_mm(frame_mm: float) -> float:
 
 
 def build_frame_body(outline: Polygon, *, frame_mm: float, base_mm: float) -> Manifold:
-    """Return the full framed block, chamfered at 45 degrees, before the city is cut out."""
+    """Return the full framed block of a convex plate, chamfered at 45 degrees.
+
+    The city is cut out of it later.
+    """
     top = base_mm + FRAME_RISE_MM
     chamfer = min(_chamfer_mm(frame_mm), top / 4.0)
     rings = []
@@ -146,19 +174,47 @@ def build_frame_body(outline: Polygon, *, frame_mm: float, base_mm: float) -> Ma
     ):
         xy = np.asarray(outline.buffer(offset, join_style="mitre").exterior.coords[:-1])
         rings.append(np.column_stack([xy, np.full(len(xy), z)]))
-    # Every plate shape is convex, so the hull of the four rings is exactly the framed block.
+    # Every named shape is convex, so the hull of the four rings is exactly the framed block.
     return Manifold.hull_points(np.vstack(rings))
 
 
-def label_geometry(
-    text: str, *, shape: str, width_mm: float, frame_mm: float
-) -> Polygon | MultiPolygon:
-    """Lay the text out on the lower strip of the frame."""
-    flat = frame_mm - _chamfer_mm(frame_mm)
-    height = min(flat - 2.0 * LABEL_MARGIN_MM, LABEL_MAX_HEIGHT_MM)
-    if height < LABEL_MIN_HEIGHT_MM:
-        raise ValueError("The frame is too narrow for a label. Use --frame 5 or more.")
+@dataclass(frozen=True, slots=True)
+class _Strip:
+    """The flat top of the frame along the lower or upper side of a named shape."""
 
+    shape: str
+    width_mm: float
+    flat_mm: float
+    upper: bool = False
+
+    @property
+    def length_mm(self) -> float:
+        if self.shape == "circle":
+            return (self.width_mm + self.flat_mm) / 2.0 * math.pi / 2.0
+        if self.shape == "octagon":
+            return self.width_mm * (math.sqrt(2.0) - 1.0)
+        return self.width_mm
+
+    @property
+    def text_mm(self) -> float:
+        """Height that is left for text."""
+        return self.flat_mm - 2.0 * LABEL_MARGIN_MM
+
+    def place(self, along: float, up: float) -> tuple[float, float]:
+        """Return the plate position of a point measured from the middle of the strip."""
+        half = self.width_mm / 2.0
+        if self.shape != "circle":
+            middle = self.width_mm + self.flat_mm / 2.0 if self.upper else -self.flat_mm / 2.0
+            return half + along, middle + up
+        radius = half + self.flat_mm / 2.0
+        side = 1.0 if self.upper else -1.0
+        angle = side * (math.pi / 2.0 - along / radius)
+        r = radius + side * up
+        return half + r * math.cos(angle), half + r * math.sin(angle)
+
+
+def _line_layout(text: str, height: float) -> tuple[list[Stroke], float, float]:
+    """Return centered strokes in millimeters, their pen width and their total length."""
     strokes = text_strokes(text)
     points = np.vstack([np.asarray(stroke) for stroke in strokes])
     (x0, y0), (x1, y1) = points.min(axis=0), points.max(axis=0)
@@ -166,36 +222,23 @@ def label_geometry(
     scale = height / (max(y1 - y0, 6.0) + 1.0)
     # Accents share the strip height, so keep the pen printable when they shrink the letters.
     pen = max(scale, 0.45)
-    length = (x1 - x0) * scale + pen
+    centered = [
+        [((x - (x0 + x1) / 2.0) * scale, (y - (y0 + y1) / 2.0) * scale) for x, y in stroke]
+        for stroke in strokes
+    ]
+    return centered, pen, float(x1 - x0) * scale + pen
 
-    half = width_mm / 2.0
-    radius = half + flat / 2.0
-    if shape == "circle":
-        available = radius * math.pi / 2.0
-    elif shape == "octagon":
-        available = width_mm * (math.sqrt(2.0) - 1.0)
-    else:
-        available = width_mm
-    if length > available:
-        raise ValueError(
-            f"The label needs {length:.0f} mm but only {available:.0f} mm is available. "
-            "Shorten the text or increase --width-mm."
+
+def _draw(strokes: list[Stroke], pen: float) -> list[Polygon]:
+    return [
+        (Point(stroke[0]) if len(stroke) == 1 else LineString(stroke)).buffer(
+            pen / 2.0, quad_segs=4
         )
+        for stroke in strokes
+    ]
 
-    def place(x: float, y: float) -> tuple[float, float]:
-        along = (x - (x0 + x1) / 2.0) * scale
-        up = (y - (y0 + y1) / 2.0) * scale
-        if shape != "circle":
-            return half + along, up - flat / 2.0
-        angle = -math.pi / 2.0 + along / radius
-        r = radius - up
-        return half + r * math.cos(angle), half + r * math.sin(angle)
 
-    parts = []
-    for stroke in strokes:
-        placed = [place(x, y) for x, y in stroke]
-        line = Point(placed[0]) if len(placed) == 1 else LineString(placed)
-        parts.append(line.buffer(pen / 2.0, quad_segs=4))
+def _join_letters(parts: list[Polygon]) -> Polygon | MultiPolygon:
     merged = parts[0]
     for part in parts[1:]:
         merged = merged.union(part, grid_size=GRID_MM)
@@ -207,8 +250,130 @@ def label_geometry(
     return geometry
 
 
-def back_text_geometry(lines: tuple[str, ...], width_mm: float) -> Polygon | MultiPolygon:
-    """Lay out centered lines for the underside, readable when the model is turned over."""
+def label_geometry(
+    text: str, *, shape: str, width_mm: float, frame_mm: float, sublabel: str | None = None
+) -> Polygon | MultiPolygon:
+    """Lay one or two lines of text out on the lower strip of the frame."""
+    strip = _Strip(shape, width_mm, frame_mm - _chamfer_mm(frame_mm))
+    if strip.text_mm < LABEL_MIN_HEIGHT_MM:
+        raise ValueError("The frame is too narrow for a label. Use --frame 5 or more.")
+    lines = [(text, min(strip.text_mm, LABEL_MAX_HEIGHT_MM), 0.0)]
+    if sublabel is not None:
+        first = min(strip.text_mm / (1.0 + LINE_GAP + SUBLABEL_SIZE), LABEL_MAX_HEIGHT_MM)
+        second = first * SUBLABEL_SIZE
+        if second < LABEL_MIN_HEIGHT_MM:
+            raise ValueError("The frame is too narrow for two lines. Use --frame 9 or more.")
+        total = first * (1.0 + LINE_GAP + SUBLABEL_SIZE)
+        lines = [
+            (text, first, (total - first) / 2.0),
+            (sublabel, second, (second - total) / 2.0),
+        ]
+    parts: list[Polygon] = []
+    for line, height, up in lines:
+        strokes, pen, length = _line_layout(line, height)
+        if length > strip.length_mm:
+            raise ValueError(
+                f"The label needs {length:.0f} mm but only {strip.length_mm:.0f} mm is available. "
+                "Shorten the text or increase --width-mm."
+            )
+        parts += _draw([[strip.place(x, y + up) for x, y in stroke] for stroke in strokes], pen)
+    return _join_letters(parts)
+
+
+def _bar_lengths_m(longest_m: float) -> list[tuple[float, str]]:
+    """Return round lengths up to a limit with their text, longest first."""
+    lengths = []
+    for power in range(5, -1, -1):
+        for digit in (5, 2, 1):
+            meters = digit * 10**power
+            if meters <= longest_m:
+                text = f"{meters} m" if meters < 1000 else f"{meters // 1000} km"
+                lengths.append((float(meters), text))
+    return lengths
+
+
+def marks_geometry(style: PlateStyle, *, shape: str, width_mm: float) -> Polygon | MultiPolygon:
+    """Lay the north arrow and the scale bar out on the upper strip of the frame."""
+    strip = _Strip(shape, width_mm, style.frame_mm - _chamfer_mm(style.frame_mm), upper=True)
+    height = min(strip.text_mm, LABEL_MAX_HEIGHT_MM)
+    if height < LABEL_MIN_HEIGHT_MM:
+        raise ValueError(
+            "The frame is too narrow for a north arrow or a scale bar. Use --frame 5 or more."
+        )
+    unit = height / 7.0
+    pen = max(unit, 0.45)
+    # The letter N, a gap and the arrow, which needs a circle to turn in.
+    arrow_mm = 0.0 if style.north_deg is None else 13.0 * unit
+    gap = 6.0 * unit if style.north_deg is not None and style.bar_mm_per_m is not None else 0.0
+
+    bar_mm, caption, caption_mm = 0.0, None, 0.0
+    if style.bar_mm_per_m is not None:
+        longest = width_mm * BAR_MAX_SHARE / style.bar_mm_per_m
+        for meters, text in _bar_lengths_m(longest):
+            layout = _line_layout(text, height)
+            bar_mm = meters * style.bar_mm_per_m
+            caption, caption_mm = layout, layout[2] + 3.0 * unit
+            if arrow_mm + gap + bar_mm + pen + caption_mm <= strip.length_mm:
+                break
+            bar_mm = 0.0
+        if bar_mm < BAR_MIN_MM:
+            raise ValueError("There is no room for a scale bar. Increase --width-mm.")
+
+    cursor = -(arrow_mm + gap + bar_mm + (pen if bar_mm else 0.0) + caption_mm) / 2.0
+    strokes: list[Stroke] = []
+    if style.north_deg is not None:
+        letter, _, letter_mm = _line_layout("N", height)
+        middle = cursor + letter_mm / 2.0
+        strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in letter]
+        # The arrow is not bent along the strip, so it points exactly north.
+        x0, y0 = strip.place(cursor + arrow_mm - 3.5 * unit, 0.0)
+        turn = math.radians(style.north_deg)
+        for stroke in ([(0.0, -3.0), (0.0, 3.0)], [(-2.0, 0.8), (0.0, 3.0), (2.0, 0.8)]):
+            strokes.append(
+                [
+                    (
+                        x0 + (x * math.cos(turn) + y * math.sin(turn)) * unit,
+                        y0 + (y * math.cos(turn) - x * math.sin(turn)) * unit,
+                    )
+                    for x, y in stroke
+                ]
+            )
+        cursor += arrow_mm + gap
+    if caption is not None:
+        left, right = cursor + pen / 2.0, cursor + pen / 2.0 + bar_mm
+        # Short pieces follow the curve of a round frame.
+        strokes.append([strip.place(float(x), 0.0) for x in np.linspace(left, right, 33)])
+        for x in (left, right):
+            strokes.append([strip.place(x, -2.0 * unit), strip.place(x, 2.0 * unit)])
+        middle = right + pen / 2.0 + 3.0 * unit + caption[2] / 2.0
+        strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in caption[0]]
+    return _join_letters(_draw(strokes, pen))
+
+
+def _roomiest_place(room: Polygon, width: float, height: float) -> tuple[float, float] | None:
+    """Return where a rectangle fits, as close to the centroid as possible."""
+    west, south, east, north = room.bounds
+    middle = room.centroid
+    places = [
+        (float(x), float(y))
+        for x in np.linspace(west, east, 41)
+        for y in np.linspace(south, north, 41)
+    ]
+    places.sort(key=lambda place: math.dist(place, (middle.x, middle.y)))
+    prepare(room)
+    for x, y in [(middle.x, middle.y), *places]:
+        if room.contains(box(x - width / 2.0, y - height / 2.0, x + width / 2.0, y + height / 2.0)):
+            return x, y
+    return None
+
+
+def back_text_geometry(
+    lines: tuple[str, ...], width_mm: float, *, room: Polygon | MultiPolygon | None = None
+) -> Polygon | MultiPolygon:
+    """Lay out centered lines for the underside, readable when the model is turned over.
+
+    With room, the text shrinks and moves until it fits into that area.
+    """
     if not lines:
         raise ValueError("Engraved credit requires at least one line of text.")
     layouts = []
@@ -216,19 +381,29 @@ def back_text_geometry(lines: tuple[str, ...], width_mm: float) -> Polygon | Mul
         strokes = text_strokes(line)
         xs = [x for stroke in strokes for x, _ in stroke]
         layouts.append((strokes, (min(xs) + max(xs)) / 2.0, max(xs) - min(xs) + 1.0))
-    # Every plate shape contains the area below the keyhole at this width.
+    # Every named shape contains the area below the keyhole at this width.
     scale = min(
         width_mm * 0.7 / max(length for _, _, length in layouts), BACK_TEXT_MAX_HEIGHT_MM / 7
     )
+    center_x = center_y = width_mm / 2.0
+    if room is not None:
+        length, rows = max(length for _, _, length in layouts), 11.0 * (len(layouts) - 1) + 10.0
+        place = None
+        while place is None and scale * 7.0 >= BACK_TEXT_MIN_HEIGHT_MM:
+            place = _roomiest_place(room, length * scale + 2.0, rows * scale + 2.0)
+            if place is None:
+                scale *= 0.92
+        if place is not None:
+            center_x, center_y = place
     if scale * 7.0 < BACK_TEXT_MIN_HEIGHT_MM:
         raise ValueError("The base is too small for the engraved credit. Increase --width-mm.")
     pen = max(scale, 0.45)
     shapes = []
     for row, (strokes, middle, _) in enumerate(layouts):
-        up = width_mm / 2.0 - (row - (len(layouts) - 1) / 2.0) * 11.0 * scale - 3.0 * scale
+        up = center_y - (row - (len(layouts) - 1) / 2.0) * 11.0 * scale - 3.0 * scale
         for stroke in strokes:
             # Mirrored from left to right, because it is read from below.
-            placed = [(width_mm / 2.0 - (x - middle) * scale, up + y * scale) for x, y in stroke]
+            placed = [(center_x - (x - middle) * scale, up + y * scale) for x, y in stroke]
             line = Point(placed[0]) if len(placed) == 1 else LineString(placed)
             shapes.append(line.buffer(pen / 2.0, quad_segs=4))
     text = union_all(shapes, grid_size=GRID_MM).buffer(0.03).buffer(-0.03)
@@ -238,10 +413,31 @@ def back_text_geometry(lines: tuple[str, ...], width_mm: float) -> Polygon | Mul
     return geometry
 
 
-def build_keyhole(width_mm: float) -> Manifold:
-    """Return the cutter for a keyhole slot in the back of the plate, near the top edge."""
-    x = width_mm / 2.0
-    top = width_mm * 0.88
+def keyhole_place(shape: Shape, width_mm: float) -> tuple[float, float]:
+    """Return the upper end of the keyhole, where the screw rests."""
+    if not isinstance(shape, Polygon):
+        return width_mm / 2.0, width_mm * 0.88
+    # The plate hangs straight when the screw is above its center of gravity.
+    middle = shape.centroid
+    lowest = middle.y + KEYHOLE_TRAVEL_MM
+    prepare(shape)
+    for top in np.arange(shape.bounds[3], lowest, -0.5).tolist():
+        if shape.contains(keyhole_area((middle.x, top))):
+            return middle.x, top
+    raise ValueError("The area has no room for a wall mount above its center of gravity.")
+
+
+def keyhole_area(place: tuple[float, float]) -> Polygon:
+    """Return the area around a keyhole that has to stay solid."""
+    x, top = place
+    return LineString([(x, top - KEYHOLE_TRAVEL_MM), (x, top)]).buffer(
+        KEYHOLE_HEAD_RADIUS_MM + KEYHOLE_MARGIN_MM
+    )
+
+
+def build_keyhole(place: tuple[float, float]) -> Manifold:
+    """Return the cutter for a keyhole slot in the back of the plate."""
+    x, top = place
     entry = top - KEYHOLE_TRAVEL_MM
     segments = 48
     # The entry hole is a hair wider than the cavity so that their walls do not coincide.

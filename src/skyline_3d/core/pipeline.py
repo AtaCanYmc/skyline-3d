@@ -10,6 +10,7 @@ from pathlib import Path
 
 from shapely.errors import ShapelyError
 
+from skyline_3d.core.area import Area, area_outline, read_area
 from skyline_3d.core.export import (
     MeshReport,
     export_mesh,
@@ -26,12 +27,14 @@ from skyline_3d.core.normalize import (
 )
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
-from skyline_3d.core.plate import PlateStyle
+from skyline_3d.core.plate import PlateStyle, Shape
 from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
+from skyline_3d.core.projection import CityGrid
 from skyline_3d.core.render import render_preview_png
 from skyline_3d.core.route import read_gpx
 from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
 
+DEFAULT_RADIUS_M = 500.0
 MODES = ("blocks", "horizon")
 
 # Failures an interface should report as a message rather than a traceback. The project's own
@@ -49,6 +52,7 @@ class BuildResult:
     city: NormalizationResult
     map_timestamp: str | None = None
     ground: Ground | None = None
+    area: Area | None = None
 
     @property
     def default_height_percent(self) -> float:
@@ -74,11 +78,12 @@ def _coordinates(lat: float, lon: float) -> str:
 
 
 def build_model(
-    lat: float,
-    lon: float,
+    lat: float | None,
+    lon: float | None,
     out: Path,
     *,
-    radius_m: float = 500.0,
+    radius_m: float | None = None,
+    area: Path | None = None,
     width_mm: float = 160.0,
     base_mm: float = 2.5,
     min_wall_mm: float = 0.8,
@@ -91,6 +96,9 @@ def build_model(
     shape: str = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
+    sublabel: str | None = None,
+    north_arrow: bool = False,
+    scale_bar: bool = False,
     terrain: bool = False,
     terrain_scale: float = 1.0,
     terrain_style: str = "smooth",
@@ -110,10 +118,35 @@ def build_model(
     use_cache: bool = True,
     allow_non_manifold: bool = False,
 ) -> BuildResult:
-    """Fetch OSM data around a point and export a printable STL or 3MF model."""
+    """Fetch OSM data around a point and export a printable STL or 3MF model.
+
+    An area file replaces lat, lon, radius_m and shape. Pass None as lat and lon with it.
+    """
     file_type = validate_output_path(out)
     if mode not in MODES:
         raise ValueError(f"Invalid mode {mode!r}: expected one of {', '.join(MODES)}.")
+    outline: Shape = shape
+    site = None
+    if area is not None:
+        if lat is not None or lon is not None or radius_m is not None or shape != "square":
+            raise ValueError(
+                "The area sets the center, the size and the outline of the plate. "
+                "Use --area without --lat, --lon, --place, --radius and --shape."
+            )
+        if mode == "horizon":
+            raise ValueError("Horizon mode has no city plate, so it cannot use --area.")
+        if label is not None or sublabel is not None or north_arrow or scale_bar:
+            raise ValueError(
+                "Text needs a frame with a named shape. Use --area without --label, --sublabel, "
+                "--north-arrow and --scale-bar."
+            )
+        site = read_area(area, rotate_deg=rotate_deg)
+        lat, lon, radius_m = site.lat, site.lon, site.radius_m
+        outline = area_outline(site, width_mm)
+    if lat is None or lon is None:
+        raise ValueError("Set the center with lat and lon, or use an area.")
+    if radius_m is None:
+        radius_m = DEFAULT_RADIUS_M
     if not math.isfinite(radius_m) or radius_m <= 0.0:
         raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
     if not math.isfinite(width_mm) or width_mm <= 0.0:
@@ -124,11 +157,20 @@ def build_model(
         back_text = (OSM_CREDIT, f"1:{2000.0 * radius_m / width_mm:.0f}  {_coordinates(lat, lon)}")
         if terrain:
             back_text += ("Elevation: Copernicus WorldDEM-30",)
-    style = PlateStyle(frame_mm=frame_mm, label=label, wall_mount=wall_mount, back_text=back_text)
+    style = PlateStyle(
+        frame_mm=frame_mm,
+        label=label,
+        wall_mount=wall_mount,
+        back_text=back_text,
+        sublabel=sublabel,
+        north_deg=CityGrid(lat, lon, rotate_deg).north_deg if north_arrow else None,
+        bar_mm_per_m=width_mm / (2.0 * radius_m) if scale_bar else None,
+    )
     if mode == "horizon" and (layers or shape != "square" or style != PlateStyle()):
         raise ValueError(
             "Horizon mode has no city plate, so it cannot be combined with "
-            "--layers, --shape, --frame, --label, --wall-mount or --engrave-credit."
+            "--layers, --shape, --frame, --label, --sublabel, --north-arrow, --scale-bar, "
+            "--wall-mount or --engrave-credit."
         )
 
     if mode == "horizon" and (rotate_deg != 0.0 or route is not None):
@@ -179,7 +221,7 @@ def build_model(
         coastline_features=map_data.coastlines if layers else None,
         part_features=map_data.parts,
         deck_features=map_data.decks if layers else None,
-        shape=shape,
+        shape=outline,
         vary_default_height=vary_default_height,
         min_tower_mm=min_tower_mm,
         uneven_ground=elevation is not None,
@@ -199,6 +241,7 @@ def build_model(
             style=terrain_style,
             step_mm=terrain_step_mm,
             water=city.water,
+            outline=None if site is None else outline,
         )
 
     if preview is not None and preview_type == "svg":
@@ -222,4 +265,6 @@ def build_model(
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
         render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
-    return BuildResult(report=report, city=city, map_timestamp=map_data.timestamp, ground=ground)
+    return BuildResult(
+        report=report, city=city, map_timestamp=map_data.timestamp, ground=ground, area=site
+    )

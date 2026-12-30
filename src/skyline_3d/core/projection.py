@@ -40,6 +40,13 @@ class CityGrid:
         self._turned = rotate_deg % 360.0 != 0.0
         self._cos, self._sin = math.cos(angle), math.sin(angle)
 
+    @property
+    def north_deg(self) -> float:
+        """Direction of true north at the center, in degrees clockwise from up."""
+        lons, lats = self.to_wgs84([0.0], [0.0])
+        x, y = self.from_wgs84(lons, lats + 1e-3)
+        return math.degrees(math.atan2(float(x[0]), float(y[0])))
+
     def from_wgs84(self, lons: ArrayLike, lats: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
         """Return x to the right and y to the top of the plate."""
         x, y = self._to_utm.transform(np.asarray(lons, float), np.asarray(lats, float))

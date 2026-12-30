@@ -15,7 +15,7 @@ from shapely.geometry import LineString, MultiPolygon, Polygon
 from skyline_3d.core.coastline import sea_from_coastlines
 from skyline_3d.core.geometry import GRID_MM, clean_geometry, extract_polygonal
 from skyline_3d.core.osm import RawBuilding, RawFeature
-from skyline_3d.core.plate import city_area
+from skyline_3d.core.plate import Shape, city_area
 from skyline_3d.core.projection import CityGrid, validate_coordinates
 from skyline_3d.core.roofs import (
     MIN_ROOF_MM,
@@ -97,7 +97,7 @@ class NormalizationResult:
     water: Polygon | MultiPolygon | None = None
     parks: Polygon | MultiPolygon | None = None
     roads: Polygon | MultiPolygon | None = None
-    shape: str = "square"
+    shape: Shape = "square"
     route: Polygon | MultiPolygon | None = None
     rotate_deg: float = 0.0
 
@@ -422,7 +422,7 @@ def normalize_buildings(
     coastline_features: list[RawFeature] | None = None,
     part_features: list[RawBuilding] | None = None,
     deck_features: list[RawFeature] | None = None,
-    shape: str = "square",
+    shape: Shape = "square",
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     uneven_ground: bool = False,
