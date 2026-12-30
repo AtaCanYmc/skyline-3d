@@ -250,3 +250,46 @@ def test_core_and_cli_do_not_need_fastapi() -> None:
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert "skyline-3d[api]" in done.stdout
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"area_name": "Konak", "lat": 38.4, "lon": 27.1},
+        {"area_name": "Konak", "radius_m": 300},
+        {"area_name": "Konak", "shape": "circle"},
+        {"area_name": "Konak", "mode": "horizon"},
+        {"area_name": "Konak", "frame_mm": 5.0, "label": "Konak"},
+    ],
+)
+def test_area_name_conflicts_refused_before_geocoder_network_call(
+    options: dict[str, Any], client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_network(*args: object, **kwargs: object) -> Any:
+        pytest.fail("Nominatim should not be called for conflicting options.")
+
+    monkeypatch.setattr(places, "_request", no_network)
+    answer = client.post("/models", json=options)
+    assert answer.status_code == 422, answer.text
+
+
+def test_closing_server_rejects_new_jobs_and_zero_retention_expires(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api, "MAX_FINISHED", 0)
+    accepted = client.post("/models", json=CENTER | {"format": "stl"})
+    assert accepted.status_code == 202
+    # With MAX_FINISHED == 0, completed jobs are expired immediately (no [:-0] slice bug).
+    for _ in range(600):
+        resp = client.get(accepted.headers["Location"])
+        if resp.status_code == 404:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("Finished job did not expire when MAX_FINISHED == 0.")
+
+    assert client.delete("/models/nonexistent").status_code == 404
+
+    client.app.state.jobs._closing = True  # type: ignore[attr-defined]
+    closing = client.post("/models", json=CENTER)
+    assert closing.status_code == 503

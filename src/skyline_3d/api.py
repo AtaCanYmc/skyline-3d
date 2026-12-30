@@ -167,7 +167,7 @@ class _Jobs:
     """Runs builds one after another and keeps the files of the latest ones."""
 
     def __init__(self) -> None:
-        self._root = Path(tempfile.mkdtemp(prefix="skyline-3d-api-"))
+        self._root = Path(tempfile.mkdtemp(prefix="skyline-3d-api-")).resolve()
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="build")
         self._lock = threading.Lock()
         self._jobs: dict[str, _Job] = {}
@@ -189,6 +189,8 @@ class _Jobs:
             _check(options)
             job = _Job(number, folder, options, place)
             with self._lock:
+                if self._closing:
+                    raise _ClosedError
                 waiting = [other for other in self._jobs.values() if other.status == "queued"]
                 if len(waiting) >= MAX_WAITING:
                     raise _QueueFullError
@@ -200,7 +202,8 @@ class _Jobs:
         return job
 
     def get(self, number: str) -> _Job | None:
-        return self._jobs.get(number)
+        with self._lock:
+            return self._jobs.get(number)
 
     def remove(self, job: _Job) -> bool:
         """Delete a job and its files. A running build cannot be deleted."""
@@ -242,7 +245,7 @@ class _Jobs:
             finished = [
                 other for other in self._jobs.values() if other.status in ("done", "failed")
             ]
-            expired = finished[:-MAX_FINISHED]
+            expired = finished[:-MAX_FINISHED] if MAX_FINISHED > 0 else finished
             for old in expired:
                 del self._jobs[old.id]
         for old in expired:
@@ -262,6 +265,28 @@ def _build_options(request: ModelRequest, folder: Path) -> tuple[core.Place | No
         return None, options
     if request.area is not None:
         raise ValueError("Use either area or area_name, not both.")
+    if (
+        request.lat is not None
+        or request.lon is not None
+        or request.radius_m is not None
+        or request.shape != "square"
+    ):
+        raise ValueError(
+            "The area sets the center, the size and the outline of the plate. "
+            "Use area_name without lat, lon, radius_m and shape."
+        )
+    if request.mode == "horizon":
+        raise ValueError("Horizon mode has no city plate, so it cannot use area_name.")
+    if (
+        request.label is not None
+        or request.sublabel is not None
+        or request.north_arrow
+        or request.scale_bar
+    ):
+        raise ValueError(
+            "Text needs a frame with a named shape. Use area_name without label, sublabel, "
+            "north_arrow and scale_bar."
+        )
     match = core.find_area(request.area_name)
     options["area"] = match.outline
     return match.place, options
@@ -379,6 +404,8 @@ def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
             raise HTTPException(
                 503, "Too many builds are waiting. Try again later.", {"Retry-After": "60"}
             ) from None
+        except _ClosedError:
+            raise HTTPException(503, "The server is shutting down.") from None
         except core.EXPECTED_ERRORS as exc:
             raise _http_error(exc) from exc
         response.headers["Location"] = str(request.url_for("read_model", model_id=job.id))
