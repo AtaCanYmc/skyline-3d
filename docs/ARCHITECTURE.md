@@ -8,10 +8,11 @@
 | :--- | :--- |
 | `skyline_3d/core/` | Interface-independent data and geometry pipeline. Does not write to the terminal or parse arguments. |
 | `skyline_3d/cli.py` | Command line arguments, text output and exit codes. |
-| `skyline_3d/recipe.py` | Reads the options of a build from a `TOML` file for the CLI. |
+| `skyline_3d/recipe.py` | Reads the options of a build from a `TOML` file for the CLI, and describes them as a JSON schema. |
+| `skyline_3d/wizard.py` | Questions of `skyline-3d new`. The answers become a recipe. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
 
-Dependencies point one way: `cli.py` and `mcp.py` use the `core` package and never import each other. Only the CLI uses `recipe.py`. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
+Dependencies point one way: `cli.py` and `mcp.py` use the `core` package and never import each other. Only the CLI uses `recipe.py` and `wizard.py`. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
 
 ## Data Flow
 
@@ -68,6 +69,12 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - `--highlight` marks buildings by OSM id after overlaps are resolved. An id that is not on the base is an error.
 - `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
 
+### Checks, Dry Runs and Progress (`pipeline.py`)
+
+- `build_model()` checks every option before the first download. The checks live next to the code that needs them, as `validate_...()` functions, and the later stages call them again.
+- A dry run stops after the 2D city and the ground. `BuildResult.report` is `None` then.
+- `core` never prints. It calls the `progress` function with the name of each step, and the CLI shows it on the error stream.
+
 ### 3. Geometry (`mesh_blocks.py`)
 
 - Turns building polygons into solids with `manifold3d` and unions them with the base.
@@ -100,6 +107,8 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 ### Recipes (`recipe.py`)
 
 - A recipe belongs to the command line, not to `core`. Its keys become flags and pass through the same `argparse` options, so a new flag works in recipes without extra code.
+- `recipe_schema()` reads the same options. The website serves its output, and a test fails while `site/recipe.schema.json` is out of date.
+- `wizard.py` only writes a recipe. The build that follows reads this file, so running it again gives the same model.
 - Values are merged in the order defaults, recipe, flags. A center given as a flag replaces every center option of the recipe.
 
 ### 4. Validation and Output (`export.py`)
@@ -112,7 +121,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 ### 5. Previews (`preview.py`, `render.py`)
 
 - `.svg` is drawn from the 2D city. `.html` and `.png` show the finished solids.
-- The page is `viewer.html` with the model packed into it. A content security policy blocks every request, so it works offline and sends nothing.
+- The page is `viewer.html` with the model packed into it. A content security policy blocks every request, so it works offline and sends nothing. Hiding a part draws the height map for the shadows again.
 - `render.py` draws the picture with `numpy` alone, so no image library or graphics card is needed.
 
 ### Place Names (`places.py`)

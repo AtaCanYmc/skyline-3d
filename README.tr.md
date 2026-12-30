@@ -38,6 +38,14 @@ pip install skyline-3d
 skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --out galata.stl
 ```
 
+Bayrak seçmek yerine birkaç soruyu da yanıtlayabilirsin. Enter, önerilen değeri kabul eder:
+
+```bash
+skyline-3d new
+```
+
+Komut yeri bulur, bulunduğun klasöre bir [tarif](#tarifler-ve-toplu-üretim) yazar ve modeli 3D önizlemesiyle üretir.
+
 Kaynak koddan çalışmak için:
 
 ```bash
@@ -213,13 +221,28 @@ skyline-3d batch konak.toml galata.toml
 - Komut satırındaki bayraklar tariften önceliklidir. Açık bir seçenek kapatılabilir, örneğin `--no-layers` ile.
 - Tarifteki yollar tarif dosyasına göredir.
 - `batch`, biri başarısız olsa da bütün tarifleri üretir ve özetle biter. Herhangi biri başarısızsa çıkış kodu `1` olur.
+- `TOML` için JSON şemasını destekleyen editörler, örneğin Even Better TOML eklentili VS Code, şu satırla başlayan tarifi tamamlar ve denetler:
+
+```toml
+#:schema https://atacanymc.com.tr/skyline-3d/recipe.schema.json
+```
+
+### Hızlı Kontrol
+
+`--dry-run` bütün seçenekleri ilk indirmeden önce denetler. Sonra ölçeği, boyutu, karoları, bina sayısını ve varsayılan yükseklik oranını yazar. Harita verisini indirir, ama model veya önizleme yazmaz:
+
+```bash
+skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 --out galata.3mf --dry-run
+```
+
+Üretim terminalde çalışırken o anki adım ve geçen süre hata akışında görünür. `--quiet` bunları gizler. Dosyaya veya başka bir programa giden çıktıda hiç yer almazlar.
 
 ### Önizleme ve Baskı Kontrolleri
 
 | `--preview city.html` | `--preview city.png` |
 | :---: | :---: |
-| ![Konak'ın 3D modeli ve baskı katmanı sürgüsü olan tarayıcı sayfası](docs/assets/preview-html.png) | ![Tepesi üzerindeki Galata'nın gölgeli görseli](docs/assets/preview-png.png) |
-| Güncel bir tarayıcıda ağ bağlantısı olmadan açılan tek dosya. Modeli çevir, yakınlaştır, katmanlarda gezin. | `--palette` renkleriyle `1600 x 1200` görsel. |
+| ![Konak'ın 3D modeli, parça anahtarları, palet menüsü ve baskı katmanı sürgüsü olan tarayıcı sayfası](docs/assets/preview-html.png) | ![Tepesi üzerindeki Galata'nın gölgeli görseli](docs/assets/preview-png.png) |
+| Güncel bir tarayıcıda ağ bağlantısı olmadan açılan tek dosya. Modeli çevir, yakınlaştır, baskı katmanlarında gezin, parçaları gizle ve paletleri dene. | `--palette` renkleriyle `1600 x 1200` görsel. |
 
 - `--preview city.svg` kuşbakışı plan çizer. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
 - `inspect` her parçanın hacmini, en ince duvarı ve filament değişimine uygun düz seviyeleri yazar. Boyutu yazıcınla karşılaştırmak için `--bed 220x220x250` ekle.
@@ -232,6 +255,8 @@ skyline-3d batch konak.toml galata.toml
 | Bayrak | Açıklama | Varsayılan |
 | :--- | :--- | :--- |
 | `--config` | Aşağıdaki seçenekleri içerebilen `TOML` tarifi. Bayraklar tariften önceliklidir. | Yok |
+| `--dry-run` | Seçenekleri ve harita verisini denetler, modelin boyutunu yazar. Model veya önizleme yazmaz. | Kapalı |
+| `-q`, `--quiet` | Terminaldeki ilerleme bilgisini gizler. | Kapalı |
 | `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place`, `--area` veya `--area-name` yoksa zorunlu |
 | `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place`, `--area` veya `--area-name` yoksa zorunlu |
 | `--place` | `--lat` ve `--lon` yerine merkez olarak kullanılacak yer adı. | Yok |
@@ -281,9 +306,17 @@ skyline-3d batch konak.toml galata.toml
 
 `horizon`; `--shape`, `--area`, `--area-name`, `--frame`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
 
+### `skyline-3d new`
+
+Yeri, boyutu, katmanları, araziyi, yazıyı ve yazıcıyı sorar, sonra bir tarif yazıp modeli üretir. Var olan dosyaların üzerine hiç yazmaz. `--quiet` ilerleme bilgisini gizler.
+
 ### `skyline-3d batch`
 
-Bir veya daha fazla tarif dosyası alır: `skyline-3d batch a.toml b.toml`. Her tarifin kendi `out` değeri olmalıdır.
+Bir veya daha fazla tarif dosyası alır: `skyline-3d batch a.toml b.toml`. Her tarifin kendi `out` değeri olmalıdır. `--quiet` ilerleme bilgisini gizler.
+
+### `skyline-3d schema`
+
+Tariflerin JSON şemasını yazar. Web sitesine erişemeyen editörler içindir.
 
 ### `skyline-3d inspect`
 
@@ -315,7 +348,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `--place`, `--area-name`, `find_place()` ve `find_area()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `skyline-3d new`, `--place`, `--area-name`, `find_place()` ve `find_area()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
 ## MCP Sunucusu
 
@@ -388,6 +421,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 ├── src/skyline_3d/
 │   ├── cli.py            komut satırı arayüzü
 │   ├── recipe.py         CLI için TOML tarifleri
+│   ├── wizard.py         skyline-3d new komutunun soruları
 │   ├── mcp.py            MCP sunucusu
 │   └── core/             arayüzden bağımsız veri ve geometri hattı
 └── tests/                çevrimdışı testler ve örnek veri

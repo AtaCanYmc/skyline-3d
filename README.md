@@ -38,6 +38,14 @@ pip install skyline-3d
 skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --out galata.stl
 ```
 
+Or answer a few questions instead of choosing flags. Enter accepts the suggested value:
+
+```bash
+skyline-3d new
+```
+
+It looks up the place, writes a [recipe](#recipes-and-batch-builds) into the current folder, and builds the model with a 3D preview.
+
 To work from the source instead:
 
 ```bash
@@ -213,13 +221,28 @@ skyline-3d batch konak.toml galata.toml
 - Flags on the command line win over the recipe. Switches can be turned off again, for example with `--no-layers`.
 - Paths in a recipe are relative to the recipe file.
 - `batch` builds all recipes, also after one fails, and ends with a summary. The exit code is `1` if any recipe failed.
+- Editors that support JSON schemas for `TOML`, such as VS Code with Even Better TOML, complete and check a recipe that starts with this line:
+
+```toml
+#:schema https://atacanymc.com.tr/skyline-3d/recipe.schema.json
+```
+
+### Quick Check
+
+`--dry-run` checks every option before the first download, then reports the scale, the size, the tiles, the number of buildings and the share of default heights. It downloads the map data but writes no model or preview:
+
+```bash
+skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 --out galata.3mf --dry-run
+```
+
+While a build runs in a terminal, the current step and its elapsed time appear on the error stream. `--quiet` hides them, and output that goes to a file or another program never contains them.
 
 ### Previews and Print Checks
 
 | `--preview city.html` | `--preview city.png` |
 | :---: | :---: |
-| ![Browser page with a 3D model of Konak and a slider for print layers](docs/assets/preview-html.png) | ![Shaded picture of Galata on its hill](docs/assets/preview-png.png) |
-| One file that opens in any current browser, without a network. Turn, zoom and step through the layers. | A `1600 x 1200` picture in the colors of `--palette`. |
+| ![Browser page with a 3D model of Konak, switches for its parts, a palette menu and a slider for print layers](docs/assets/preview-html.png) | ![Shaded picture of Galata on its hill](docs/assets/preview-png.png) |
+| One file that opens in any current browser, without a network. Turn, zoom, step through the print layers, hide parts and try the palettes. | A `1600 x 1200` picture in the colors of `--palette`. |
 
 - `--preview city.svg` draws a top-down plan. Buildings with a tagged height are blue in it.
 - `inspect` lists the volume of each part, the thinnest wall, and the flat levels that suit a filament change. Add `--bed 220x220x250` to check the size against your printer.
@@ -232,6 +255,8 @@ skyline-3d batch konak.toml galata.toml
 | Flag | Description | Default |
 | :--- | :--- | :--- |
 | `--config` | `TOML` recipe with any of the options below. Flags win over it. | None |
+| `--dry-run` | Checks the options and the map data and shows the size of the model. Writes no model or preview. | Off |
+| `-q`, `--quiet` | Hides the progress on a terminal. | Off |
 | `--lat` | Center latitude, WGS84 degrees. | Required without `--place`, `--area` or `--area-name` |
 | `--lon` | Center longitude, WGS84 degrees. | Required without `--place`, `--area` or `--area-name` |
 | `--place` | Place name to use as the center, instead of `--lat` and `--lon`. | None |
@@ -281,9 +306,17 @@ The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the
 
 `horizon` cannot be combined with `--shape`, `--area`, `--area-name`, `--frame`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
 
+### `skyline-3d new`
+
+Asks for the place, the size, the layers, the terrain, the label and the printer, then writes a recipe and builds it. Existing files are never replaced. `--quiet` hides the progress.
+
 ### `skyline-3d batch`
 
-Takes one or more recipe files: `skyline-3d batch a.toml b.toml`. Each recipe needs an `out` of its own.
+Takes one or more recipe files: `skyline-3d batch a.toml b.toml`. Each recipe needs an `out` of its own. `--quiet` hides the progress.
+
+### `skyline-3d schema`
+
+Prints the JSON schema of recipes, for editors without access to the website.
 
 ### `skyline-3d inspect`
 
@@ -315,7 +348,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `--place`, `--area-name`, `find_place()` and `find_area()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
+Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `skyline-3d new`, `--place`, `--area-name`, `find_place()` and `find_area()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
 ## MCP Server
 
@@ -388,6 +421,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 ├── src/skyline_3d/
 │   ├── cli.py            command line interface
 │   ├── recipe.py         TOML recipes for the CLI
+│   ├── wizard.py         questions of skyline-3d new
 │   ├── mcp.py            MCP server
 │   └── core/             interface-independent data and geometry pipeline
 └── tests/                offline tests and sample data
