@@ -155,3 +155,21 @@ def test_recipe_and_flag(server: dict[str, Any], tmp_path: Path) -> None:
     args = ["--lat", str(LAT), "--lon", str(LON), "--radius", "200"]
     assert main(["build", "--config", str(recipe), *args]) == 0
     assert len(server["urls"]) == 1
+
+
+def test_size_check_uses_the_rotation(
+    server: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A level strip of 45 km is too wide, but its diagonal fits into a square of 40 km.
+    strip = match("Strip", 9, size_deg=0.2)
+    ring = [[26.90, 38.41], [27.416, 38.41], [27.416, 38.43], [26.90, 38.43], [26.90, 38.41]]
+    strip["geojson"]["coordinates"] = [ring]
+    server["answer"] = [strip]
+    args = ["build", "--area-name", "Strip", "--input-osm", str(FIXTURE), "--no-cache"]
+    args += ["--out", str(tmp_path / "a.stl")]
+    assert main(args) == 1
+    assert "km wide" in capsys.readouterr().err
+    main([*args, "--rotate", "45"])
+    printed = capsys.readouterr()
+    assert "km wide" not in printed.err
+    assert "Border:     relation/9, " in printed.out

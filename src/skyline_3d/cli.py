@@ -392,7 +392,7 @@ def _resolve_area(args: argparse.Namespace) -> Path | dict[str, Any] | None:
         endpoint=args.geocoder_url,
     )
     # A whole district can take minutes, so show its size before the download starts.
-    width_km = 2.0 * read_area(match.outline).radius_m / 1000.0
+    width_km = 2.0 * read_area(match.outline, rotate_deg=args.rotate).radius_m / 1000.0
     print(f"Place:      {match.place.name}", flush=True)
     print(f"Border:     {match.place.osm_id}, {width_km:.1f} km across", flush=True)
     return match.outline
