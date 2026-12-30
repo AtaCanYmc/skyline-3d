@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.1.6](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.5...v0.1.6) (2026-12-30)
+
+
+### Features
+
+* **api:** add a map page to choose, build and download a model ([#49](https://github.com/AtaCanYmc/skyline-3d/issues/49)) ([396a939](https://github.com/AtaCanYmc/skyline-3d/commit/396a939d0ec14766deeb8619b67a1ee50211afe8))
+* **api:** add an HTTP API with background jobs and a Bruno collection ([#39](https://github.com/AtaCanYmc/skyline-3d/issues/39)) ([5548a49](https://github.com/AtaCanYmc/skyline-3d/commit/5548a4968746eef938cbe37c47e50eb078666102))
+* **api:** isolate builds with limits and add a container image ([#46](https://github.com/AtaCanYmc/skyline-3d/issues/46)) ([1ed0fb0](https://github.com/AtaCanYmc/skyline-3d/commit/1ed0fb07f2b5d8ba233ab19064ea5c63d7f3447c))
+* **api:** refuse large areas, stop running builds and record reference cities ([#42](https://github.com/AtaCanYmc/skyline-3d/issues/42)) ([1913ddd](https://github.com/AtaCanYmc/skyline-3d/commit/1913ddd5d284023c9b385d513b402871b1bab8f7))
+* **docker:** publish the container image with each release ([#50](https://github.com/AtaCanYmc/skyline-3d/issues/50)) ([33f1079](https://github.com/AtaCanYmc/skyline-3d/commit/33f1079037061b22a6227de133bfe283d8828ee9))
+* **inlays:** write layers as loose pieces for printers with one filament ([#52](https://github.com/AtaCanYmc/skyline-3d/issues/52)) ([1e61f2e](https://github.com/AtaCanYmc/skyline-3d/commit/1e61f2e9843c60793e543704264f5234d7dd6547))
+* **normalize:** estimate missing heights from the known ones ([#45](https://github.com/AtaCanYmc/skyline-3d/issues/45)) ([0b839fb](https://github.com/AtaCanYmc/skyline-3d/commit/0b839fbb5e24636b8d0c6668665f9eed545d9284))
+* show missing heights in the preview, add dry runs and file checks to the API ([#44](https://github.com/AtaCanYmc/skyline-3d/issues/44)) ([d076b4e](https://github.com/AtaCanYmc/skyline-3d/commit/d076b4e0fe576c02d0fbf6d6adcb5e600fd99288))
+
+
+### Bug Fixes
+
+* **api,worker:** validate finite limits and max_radius, normalize inspect content-type ([#51](https://github.com/AtaCanYmc/skyline-3d/issues/51)) ([feeb76f](https://github.com/AtaCanYmc/skyline-3d/commit/feeb76fc4e06bbce546a6026904c850517186d5b))
+* **api:** reject area_name conflicts before geocoding and harden shutdown/expiry ([#41](https://github.com/AtaCanYmc/skyline-3d/issues/41)) ([94d67e1](https://github.com/AtaCanYmc/skyline-3d/commit/94d67e1c37da25ee47e7c959eff4686b9646d2c8))
+
+
+### Documentation
+
+* **cli:** add measured system requirements ([#48](https://github.com/AtaCanYmc/skyline-3d/issues/48)) ([a0d0078](https://github.com/AtaCanYmc/skyline-3d/commit/a0d00780e645b0b665206d041baf91cc1960968e))
+* **github:** make the issue and pull request templates work and add discussion forms ([#65](https://github.com/AtaCanYmc/skyline-3d/issues/65)) ([187667a](https://github.com/AtaCanYmc/skyline-3d/commit/187667ad0335f912b7a2852a591a7ba4f904e55d))
+* publish the guides as a searchable website and shorten the READMEs ([#54](https://github.com/AtaCanYmc/skyline-3d/issues/54)) ([5e0275b](https://github.com/AtaCanYmc/skyline-3d/commit/5e0275ba9664bd8db833ca1c4d5504cf55743d74))
+* replace the Mermaid diagrams with SVG drawings ([#53](https://github.com/AtaCanYmc/skyline-3d/issues/53)) ([8fdcd9d](https://github.com/AtaCanYmc/skyline-3d/commit/8fdcd9dafc7f619ba24d8b304b178aca59789eab))
+* **site:** use a larger model for the shared picture ([#43](https://github.com/AtaCanYmc/skyline-3d/issues/43)) ([508ffce](https://github.com/AtaCanYmc/skyline-3d/commit/508ffce525db5e2450131f04941db1ba4e76bec5))
+
 ## [0.1.5](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.4...v0.1.5) (2026-12-30)
 
 

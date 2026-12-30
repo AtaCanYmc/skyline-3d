@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "skyline-3d"
-version = "0.1.5"
+version = "0.1.6"
 description = "Make 3D printable city models from OpenStreetMap: watertight STL and 3MF files with buildings, streets, water and terrain."
 dynamic = ["readme"]
 license = { text = "MIT" }
