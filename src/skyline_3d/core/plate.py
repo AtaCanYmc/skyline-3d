@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,6 +27,8 @@ FRAME_OVERLAP_MM = 0.05
 
 LABEL_RISE_MM = 0.4
 LABEL_MARGIN_MM = 0.5
+# Distance between text and the cut to the next tile.
+CUT_MARGIN_MM = 1.0
 LABEL_MAX_HEIGHT_MM = 6.0
 LABEL_MIN_HEIGHT_MM = 2.0
 # Height of the second line and of the space above it, relative to the first line.
@@ -68,6 +71,8 @@ class PlateStyle:
     north_deg: float | None = None
     # Print millimeters per meter, for a scale bar on the upper strip.
     bar_mm_per_m: float | None = None
+    # Columns and rows that the finished model is cut into. Text avoids the cuts.
+    tile_grid: tuple[int, int] = (1, 1)
 
     @property
     def has_text(self) -> bool:
@@ -104,6 +109,11 @@ def plate_outline(shape: Shape, width_mm: float) -> Polygon:
         ]
     )
     return set_precision(octagon, GRID_MM)
+
+
+def tile_cuts(low: float, high: float, count: int, shift: float = 0.0) -> list[float]:
+    """Return the positions that cut a length into equal tiles."""
+    return [low + (high - low) * index / count + shift for index in range(1, count)]
 
 
 def solid_area(shape: Shape, width_mm: float, frame_mm: float) -> Polygon:
@@ -222,6 +232,44 @@ class _Strip:
         return half + r * math.cos(angle), half + r * math.sin(angle)
 
 
+def _tile_of_text(
+    draw: Callable[[float], list[Stroke]],
+    *,
+    length_mm: float,
+    strip: _Strip,
+    pen: float,
+    style: PlateStyle,
+) -> float | None:
+    """Return how far text moves along the strip to stay on one tile, or None if it cannot.
+
+    The text stays in the middle if it can. Otherwise it goes to the middle of the free stretch
+    that is closest, on the left if two are equally close.
+    """
+    low, high = -style.frame_mm, strip.width_mm + style.frame_mm
+    cuts = [np.asarray(tile_cuts(low, high, count)) for count in style.tile_grid]
+
+    def fits(offset: float) -> bool:
+        points = np.vstack([np.asarray(stroke) for stroke in draw(offset)])
+        reach = pen / 2.0 + CUT_MARGIN_MM
+        before, after = points.min(axis=0) - reach, points.max(axis=0) + reach
+        return not any(
+            np.any((lines > before[axis]) & (lines < after[axis]))
+            for axis, lines in enumerate(cuts)
+        )
+
+    if fits(0.0):
+        return 0.0
+    room = max(strip.length_mm - length_mm, 0.0) / 2.0
+    runs: list[list[float]] = [[]]
+    for offset in np.linspace(-room, room, 121).tolist():
+        if fits(offset):
+            runs[-1].append(offset)
+        elif runs[-1]:
+            runs.append([])
+    middles = [(run[0] + run[-1]) / 2.0 for run in runs if run]
+    return min(middles, key=lambda middle: (round(abs(middle), 3), middle), default=None)
+
+
 def _line_layout(text: str, height: float) -> tuple[list[Stroke], float, float]:
     """Return centered strokes in millimeters, their pen width and their total length."""
     strokes = text_strokes(text)
@@ -260,10 +308,11 @@ def _join_letters(parts: list[Polygon]) -> Polygon | MultiPolygon:
 
 
 def label_geometry(
-    text: str, *, shape: str, width_mm: float, frame_mm: float, sublabel: str | None = None
-) -> Polygon | MultiPolygon:
-    """Lay one or two lines of text out on the lower strip of the frame."""
-    strip = _Strip(shape, width_mm, frame_mm - _chamfer_mm(frame_mm))
+    style: PlateStyle, *, shape: str, width_mm: float
+) -> tuple[Polygon | MultiPolygon, bool]:
+    """Lay one or two lines of text out on the lower strip, and tell if they are on one tile."""
+    text, sublabel = style.label or "", style.sublabel
+    strip = _Strip(shape, width_mm, style.frame_mm - _chamfer_mm(style.frame_mm))
     if strip.text_mm < LABEL_MIN_HEIGHT_MM:
         raise ValueError("The frame is too narrow for a label. Use --frame 5 or more.")
     lines = [(text, min(strip.text_mm, LABEL_MAX_HEIGHT_MM), 0.0)]
@@ -277,7 +326,7 @@ def label_geometry(
             (text, first, (total - first) / 2.0),
             (sublabel, second, (second - total) / 2.0),
         ]
-    parts: list[Polygon] = []
+    layouts = []
     for line, height, up in lines:
         strokes, pen, length = _line_layout(line, height)
         if length > strip.length_mm:
@@ -285,8 +334,38 @@ def label_geometry(
                 f"The label needs {length:.0f} mm but only {strip.length_mm:.0f} mm is available. "
                 "Shorten the text or increase --width-mm."
             )
-        parts += _draw([[strip.place(x, y + up) for x, y in stroke] for stroke in strokes], pen)
-    return _join_letters(parts)
+        layouts.append((strokes, pen, length, up))
+
+    def place(strokes: list[Stroke], up: float, offset: float) -> list[Stroke]:
+        return [[strip.place(x + offset, y + up) for x, y in stroke] for stroke in strokes]
+
+    offset = _tile_of_text(
+        lambda offset: [s for strokes, _, _, up in layouts for s in place(strokes, up, offset)],
+        length_mm=max(length for _, _, length, _ in layouts),
+        strip=strip,
+        pen=max(pen for _, pen, _, _ in layouts),
+        style=style,
+    )
+    parts: list[Polygon] = []
+    for strokes, pen, _, up in layouts:
+        parts += _draw(place(strokes, up, offset or 0.0), pen)
+    return _join_letters(parts), offset is not None
+
+
+def foot_label_geometry(text: str, *, width_mm: float, depth_mm: float) -> Polygon | MultiPolygon:
+    """Lay one line of text out on the foot in front of a skyline."""
+    height = min(depth_mm - 2.0 * LABEL_MARGIN_MM, LABEL_MAX_HEIGHT_MM)
+    if height < LABEL_MIN_HEIGHT_MM:
+        raise ValueError("The foot is too narrow for a label. Use --depth-mm 3 or more.")
+    strokes, pen, length = _line_layout(text, height)
+    room = width_mm - 2.0 * LABEL_MARGIN_MM
+    if length > room:
+        raise ValueError(
+            f"The label needs {length:.0f} mm but only {room:.0f} mm is available. "
+            "Shorten the text or increase --width-mm."
+        )
+    x0, y0 = width_mm / 2.0, depth_mm / 2.0
+    return _join_letters(_draw([[(x0 + x, y0 + y) for x, y in s] for s in strokes], pen))
 
 
 def _bar_lengths_m(longest_m: float) -> list[tuple[float, str]]:
@@ -301,8 +380,13 @@ def _bar_lengths_m(longest_m: float) -> list[tuple[float, str]]:
     return lengths
 
 
-def marks_geometry(style: PlateStyle, *, shape: str, width_mm: float) -> Polygon | MultiPolygon:
-    """Lay the north arrow and the scale bar out on the upper strip of the frame."""
+def marks_geometry(
+    style: PlateStyle, *, shape: str, width_mm: float
+) -> tuple[Polygon | MultiPolygon, bool]:
+    """Lay the north arrow and the scale bar out on the upper strip of the frame.
+
+    Also tell if they are on one tile. A shorter bar is used if the longest one is not.
+    """
     strip = _Strip(shape, width_mm, style.frame_mm - _chamfer_mm(style.frame_mm), upper=True)
     height = min(strip.text_mm, LABEL_MAX_HEIGHT_MM)
     if height < LABEL_MIN_HEIGHT_MM:
@@ -315,48 +399,75 @@ def marks_geometry(style: PlateStyle, *, shape: str, width_mm: float) -> Polygon
     arrow_mm = 0.0 if style.north_deg is None else 13.0 * unit
     gap = 6.0 * unit if style.north_deg is not None and style.bar_mm_per_m is not None else 0.0
 
-    bar_mm, caption, caption_mm = 0.0, None, 0.0
-    if style.bar_mm_per_m is not None:
-        longest = width_mm * BAR_MAX_SHARE / style.bar_mm_per_m
-        for meters, text in _bar_lengths_m(longest):
-            layout = _line_layout(text, height)
-            bar_mm = meters * style.bar_mm_per_m
-            caption, caption_mm = layout, layout[2] + 3.0 * unit
-            if arrow_mm + gap + bar_mm + pen + caption_mm <= strip.length_mm:
-                break
-            bar_mm = 0.0
-        if bar_mm < BAR_MIN_MM:
-            raise ValueError("There is no room for a scale bar. Increase --width-mm.")
+    def draw(
+        offset: float, bar_mm: float, caption: list[Stroke], caption_mm: float
+    ) -> list[Stroke]:
+        cursor = offset - total_mm(bar_mm, caption_mm) / 2.0
+        strokes: list[Stroke] = []
+        if style.north_deg is not None:
+            letter, _, letter_mm = _line_layout("N", height)
+            middle = cursor + letter_mm / 2.0
+            strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in letter]
+            # The arrow is not bent along the strip, so it points exactly north.
+            x0, y0 = strip.place(cursor + arrow_mm - 3.5 * unit, 0.0)
+            turn = math.radians(style.north_deg)
+            for stroke in ([(0.0, -3.0), (0.0, 3.0)], [(-2.0, 0.8), (0.0, 3.0), (2.0, 0.8)]):
+                strokes.append(
+                    [
+                        (
+                            x0 + (x * math.cos(turn) + y * math.sin(turn)) * unit,
+                            y0 + (y * math.cos(turn) - x * math.sin(turn)) * unit,
+                        )
+                        for x, y in stroke
+                    ]
+                )
+            cursor += arrow_mm + gap
+        if caption:
+            left, right = cursor + pen / 2.0, cursor + pen / 2.0 + bar_mm
+            # Short pieces follow the curve of a round frame.
+            strokes.append([strip.place(float(x), 0.0) for x in np.linspace(left, right, 33)])
+            for x in (left, right):
+                strokes.append([strip.place(x, -2.0 * unit), strip.place(x, 2.0 * unit)])
+            middle = right + pen / 2.0 + 3.0 * unit + (caption_mm - 3.0 * unit) / 2.0
+            strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in caption]
+        return strokes
 
-    cursor = -(arrow_mm + gap + bar_mm + (pen if bar_mm else 0.0) + caption_mm) / 2.0
-    strokes: list[Stroke] = []
-    if style.north_deg is not None:
-        letter, _, letter_mm = _line_layout("N", height)
-        middle = cursor + letter_mm / 2.0
-        strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in letter]
-        # The arrow is not bent along the strip, so it points exactly north.
-        x0, y0 = strip.place(cursor + arrow_mm - 3.5 * unit, 0.0)
-        turn = math.radians(style.north_deg)
-        for stroke in ([(0.0, -3.0), (0.0, 3.0)], [(-2.0, 0.8), (0.0, 3.0), (2.0, 0.8)]):
-            strokes.append(
-                [
-                    (
-                        x0 + (x * math.cos(turn) + y * math.sin(turn)) * unit,
-                        y0 + (y * math.cos(turn) - x * math.sin(turn)) * unit,
-                    )
-                    for x, y in stroke
-                ]
-            )
-        cursor += arrow_mm + gap
-    if caption is not None:
-        left, right = cursor + pen / 2.0, cursor + pen / 2.0 + bar_mm
-        # Short pieces follow the curve of a round frame.
-        strokes.append([strip.place(float(x), 0.0) for x in np.linspace(left, right, 33)])
-        for x in (left, right):
-            strokes.append([strip.place(x, -2.0 * unit), strip.place(x, 2.0 * unit)])
-        middle = right + pen / 2.0 + 3.0 * unit + caption[2] / 2.0
-        strokes += [[strip.place(middle + x, y) for x, y in stroke] for stroke in caption[0]]
-    return _join_letters(_draw(strokes, pen))
+    def total_mm(bar_mm: float, caption_mm: float) -> float:
+        return arrow_mm + gap + bar_mm + (pen if bar_mm else 0.0) + caption_mm
+
+    choices: list[tuple[float, list[Stroke], float]] = [(0.0, [], 0.0)]
+    if style.bar_mm_per_m is not None:
+        choices = []
+        for meters, text in _bar_lengths_m(width_mm * BAR_MAX_SHARE / style.bar_mm_per_m):
+            caption, _, length = _line_layout(text, height)
+            choice = (meters * style.bar_mm_per_m, caption, length + 3.0 * unit)
+            if choice[0] >= BAR_MIN_MM and total_mm(choice[0], choice[2]) <= strip.length_mm:
+                choices.append(choice)
+        if not choices:
+            raise ValueError("There is no room for a scale bar. Increase --width-mm.")
+    for choice in choices:
+        offset = _tile_of_text(
+            lambda offset, choice=choice: draw(offset, *choice),
+            length_mm=total_mm(choice[0], choice[2]),
+            strip=strip,
+            pen=pen,
+            style=style,
+        )
+        if offset is not None:
+            return _join_letters(_draw(draw(offset, *choice), pen)), True
+    return _join_letters(_draw(draw(0.0, *choices[0]), pen)), False
+
+
+def frame_text(
+    style: PlateStyle, *, shape: str, width_mm: float
+) -> tuple[list[Polygon | MultiPolygon], bool]:
+    """Return everything written on the frame, and whether a tile cut runs through any of it."""
+    texts = []
+    if style.label is not None:
+        texts.append(label_geometry(style, shape=shape, width_mm=width_mm))
+    if style.north_deg is not None or style.bar_mm_per_m is not None:
+        texts.append(marks_geometry(style, shape=shape, width_mm=width_mm))
+    return [geometry for geometry, _ in texts], not all(whole for _, whole in texts)
 
 
 def _roomiest_place(room: Polygon, width: float, height: float) -> tuple[float, float] | None:

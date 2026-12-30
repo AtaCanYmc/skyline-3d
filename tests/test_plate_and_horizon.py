@@ -225,7 +225,8 @@ def test_unknown_shape_is_rejected() -> None:
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_label_stays_on_the_lower_frame_strip(shape: str) -> None:
-    text = label_geometry("ÇĞİÖŞÜ 41.0", shape=shape, width_mm=160.0, frame_mm=5.0)
+    style = PlateStyle(frame_mm=5.0, label="ÇĞİÖŞÜ 41.0")
+    text, _ = label_geometry(style, shape=shape, width_mm=160.0)
     outline = plate_outline(shape, 160.0)
     strip = outline.buffer(5.0, join_style="mitre").difference(outline)
     assert strip.covers(text)

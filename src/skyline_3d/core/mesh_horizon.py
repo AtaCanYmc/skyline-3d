@@ -6,12 +6,19 @@ import math
 
 import numpy as np
 import trimesh
+from manifold3d import Manifold
 from shapely import union_all
 from shapely.geometry import Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM
-from skyline_3d.core.mesh_blocks import building_solids, extrude_polygon, to_trimesh
+from skyline_3d.core.mesh_blocks import (
+    building_solids,
+    extrude_polygon,
+    raised_text,
+    to_trimesh,
+)
 from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
+from skyline_3d.core.plate import foot_label_geometry
 from skyline_3d.core.terrain import Ground, building_feet
 
 FOOT_DEPTH_FACTOR = 3.0
@@ -81,15 +88,20 @@ def horizon_profile(
     return union_all(boxes, grid_size=GRID_MM)
 
 
-def build_horizon_mesh(
+def _horizon_solids(
     city: NormalizationResult,
     *,
-    bearing_deg: float = 0.0,
-    base_mm: float = 2.5,
-    depth_mm: float = 6.0,
-    ground: Ground | None = None,
-) -> trimesh.Trimesh:
-    """Extrude the height envelope into a strip that stands on a wider foot."""
+    bearing_deg: float,
+    base_mm: float,
+    depth_mm: float,
+    ground: Ground | None,
+    label: str | None,
+    fused: bool,
+) -> dict[str, Manifold]:
+    """Extrude the height envelope into a strip that stands on a wider foot.
+
+    The label lies on the foot in front of the strip, so it prints without supports.
+    """
     if not math.isfinite(bearing_deg):
         raise ValueError(f"Invalid bearing {bearing_deg!r}: expected a finite angle in degrees.")
     if not math.isfinite(base_mm) or base_mm <= 0.0:
@@ -107,4 +119,57 @@ def build_horizon_mesh(
     # Standing the profile up turns its extrusion direction towards -y.
     strip = strip.rotate((90.0, 0.0, 0.0)).translate((0.0, (foot_depth + depth_mm) / 2.0, 0.0))
     foot = extrude_polygon(box(0.0, 0.0, city.width_mm, foot_depth), z_bottom=0.0, height=base_mm)
-    return to_trimesh(foot + strip)
+    solids = {"buildings": strip, "frame": foot}
+    if label is not None:
+        text = foot_label_geometry(label, width_mm=city.width_mm, depth_mm=depth_mm)
+        solids["label"] = raised_text([text], base_mm, fused=fused)
+    return solids
+
+
+def build_horizon_mesh(
+    city: NormalizationResult,
+    *,
+    bearing_deg: float = 0.0,
+    base_mm: float = 2.5,
+    depth_mm: float = 6.0,
+    ground: Ground | None = None,
+    label: str | None = None,
+) -> trimesh.Trimesh:
+    """Build the skyline, its foot and its label as one solid."""
+    solids = _horizon_solids(
+        city,
+        bearing_deg=bearing_deg,
+        base_mm=base_mm,
+        depth_mm=depth_mm,
+        ground=ground,
+        label=label,
+        fused=True,
+    )
+    solid = solids["frame"] + solids["buildings"]
+    return to_trimesh(solid + solids["label"] if "label" in solids else solid)
+
+
+def build_horizon_layers(
+    city: NormalizationResult,
+    *,
+    bearing_deg: float = 0.0,
+    base_mm: float = 2.5,
+    depth_mm: float = 6.0,
+    ground: Ground | None = None,
+    label: str | None = None,
+) -> dict[str, trimesh.Trimesh]:
+    """Build the skyline, its foot and its label as separate parts.
+
+    The foot is the frame layer, because every palette sets the label off from the frame.
+    """
+    solids = _horizon_solids(
+        city,
+        bearing_deg=bearing_deg,
+        base_mm=base_mm,
+        depth_mm=depth_mm,
+        ground=ground,
+        label=label,
+        fused=False,
+    )
+    solids["buildings"] -= solids["frame"]
+    return {name: to_trimesh(solid) for name, solid in solids.items()}

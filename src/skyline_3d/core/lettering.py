@@ -60,7 +60,52 @@ _GLYPHS = {
     "·": "03",
     "°": "05 06 16 15 05",
     "©": "10 30 41 45 36 16 05 01 10;34 24 13 22 32",
+    # Greek
+    "Γ": "00 06 46",
+    "Δ": "00 26 40 00",
+    "Θ": "10 30 41 45 36 16 05 01 10;13 33",
+    "Λ": "00 26 40",
+    "Ξ": "06 46;13 33;00 40",
+    "Π": "00 06 46 40",
+    "Σ": "46 06 23 00 40",
+    "Φ": "15 35 44 42 31 11 02 04 15;26 20",
+    "Ψ": "06 03 12 32 43 46;26 20",
+    "Ω": "00 10 11 03 05 16 36 45 43 31 30 40",
+    # Cyrillic
+    "Б": "46 06 00 30 41 42 33 03",
+    "Д": "00 01 41 40;11 26 36 31",
+    "Ж": "30 36;06 33 00;66 33 60",
+    "И": "06 00 46 40",
+    "Л": "00 11 16 46 40",
+    "У": "06 23 46;23 10 00",
+    "Ц": "06 01 41 40;36 31",
+    "Ч": "06 04 13 43;46 40",
+    "Ш": "06 00 60 66;36 30",
+    "Щ": "06 01 71 70;36 31;66 61",
+    "Ъ": "06 16 10 40 51 52 43 13",
+    "Ы": "06 00 20 31 32 23 03;56 50",
+    "Ь": "06 00 30 41 42 33 03",
+    "Э": "05 16 36 45 41 30 10 01;43 23",
+    "Ю": "00 06;03 23;30 50 61 65 56 36 25 21 30",
+    "Я": "40 46 16 05 04 13 43;23 00",
+    "Ґ": "00 05 45 46",
+    "Є": "45 36 16 05 01 10 30 41;03 23",
+    "Ђ": "06 46;16 10;13 33 42 41 30",
+    "Ћ": "06 46;16 10;13 33 42 40",
+    "Љ": "00 11 16 36 30 50 61 62 53 33",
+    "Њ": "00 06;03 33;36 30 50 61 62 53 33",
+    "Џ": "06 01 41 46;21 20",
 }
+
+# Greek and Cyrillic capitals that look like a sign above.
+_LOOKALIKES = dict(
+    zip(
+        "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ" + "АВЕЅІЈКМНОРСТХЗГПФ",
+        "ABEZHIKMNOPTYX" + "ABESIJKMHOPCTX3ΓΠΦ",
+        strict=True,
+    )
+)
+_ACUTE = "\u0301"
 
 # Combining marks, relative to the centre of the letter.
 _MARKS: dict[str, list[Stroke]] = {
@@ -84,15 +129,20 @@ def text_strokes(text: str) -> list[Stroke]:
     strokes: list[Stroke] = []
     cursor = 0.0
     centre = 0.0
+    greek = False
     # NFD, not NFKD: compatibility forms would turn signs such as the degree sign into letters.
     for char in unicodedata.normalize("NFD", text.strip().translate(_REPLACEMENTS).upper()):
         if char.isspace():
             cursor += SPACE_WIDTH
             continue
+        if char == _ACUTE and greek:
+            # Greek capitals are written without the stress mark.
+            continue
         if char in _MARKS and strokes:
             strokes.extend([(centre + x, y) for x, y in mark] for mark in _MARKS[char])
             continue
-        glyph = _GLYPHS.get(char)
+        glyph = _GLYPHS.get(_LOOKALIKES.get(char, char))
+        greek = "\u0370" <= char <= "\u03ff"
         if glyph is None:
             raise ValueError(f"Unsupported character {char!r} in label {text!r}.")
         letter = [

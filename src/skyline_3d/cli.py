@@ -28,7 +28,7 @@ from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
 from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
-from skyline_3d.core.tiles import parse_tiles, tile_paths
+from skyline_3d.core.tiles import AUTO, MAX_TILES, TileLayout, parse_tiles, tile_paths
 from skyline_3d.recipe import RecipeError, clear_defaults, given, merge, read_recipe
 
 DEFAULT_FRAME_MM = 5.0
@@ -125,7 +125,14 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
         "--tiles",
         default=None,
         metavar="COLSxROWS",
-        help="Cut the finished model into tiles, for example 3x3. Writes one file per tile.",
+        help="Cut the finished model into tiles, for example 3x3. Writes one file per tile. "
+        "Use auto with --bed to get as few tiles as fit the printer.",
+    )
+    parser.add_argument(
+        "--bed",
+        default=None,
+        metavar="WxDxH",
+        help="Printer size for --tiles auto, for example 220x220x250 (millimeters).",
     )
     parser.add_argument(
         "--tile-holes",
@@ -153,7 +160,8 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--label",
         default=None,
-        help="Raised text on the lower frame strip. Requires --frame.",
+        help="Raised text on the lower frame strip, which requires --frame, or on the foot of "
+        "--mode horizon.",
     )
     parser.add_argument(
         "--sublabel",
@@ -438,7 +446,11 @@ def _output_paths(args: argparse.Namespace) -> list[Path]:
     if args.tiles is None:
         paths = [args.out]
     else:
-        paths = tile_paths(args.out, parse_tiles(args.tiles, args.tile_holes))
+        # The number of tiles is not known before the build, so reserve every possible name.
+        auto = args.tiles == AUTO
+        layout = TileLayout(MAX_TILES, MAX_TILES) if auto else None
+        paths = [args.out] if auto else []
+        paths += tile_paths(args.out, layout or parse_tiles(args.tiles, args.tile_holes))
     return paths if args.preview is None else [*paths, args.preview]
 
 
@@ -507,6 +519,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         depth_mm=args.depth_mm,
         tiles=args.tiles,
         tile_holes=args.tile_holes,
+        bed=args.bed,
         preview=args.preview,
         input_osm=args.input_osm,
         cache_dir=args.cache_dir,
@@ -517,6 +530,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
     for tile in result.tiles:
         x, y, z = tile.extents_mm
         print(f"Tile:       {tile.path} ({x:.1f} x {y:.1f} x {z:.1f} mm)")
+    if result.split_text:
+        print("Note:       the text on the frame is longer than a tile, so a cut runs through it.")
     if result.area is not None:
         area = result.area
         dropped = area.piece_count - 1

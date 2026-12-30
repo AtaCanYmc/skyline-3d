@@ -13,8 +13,10 @@ from shapely import prepare
 from shapely.geometry import LineString, Polygon, box
 
 from skyline_3d.core.mesh_blocks import MIN_PIECE_MM3, to_trimesh, without_flakes
+from skyline_3d.core.plate import tile_cuts
 
 MAX_TILES = 10
+AUTO = "auto"
 MIN_TILE_MM = 20.0
 # Solid plastic that stays around a joint hole.
 HOLE_MARGIN_MM = 0.8
@@ -48,6 +50,16 @@ class Tile:
     parts: Parts
 
 
+def _parse_holes(holes: str | None) -> tuple[float, float]:
+    size = (0.0, 0.0) if holes is None else _pair(holes)
+    if size is None or (holes is not None and not (1.0 <= size[0] <= 20.0 and size[1] >= 1.0)):
+        raise ValueError(
+            f"Invalid tile holes {holes!r}: expected DIAMETERxDEPTH in mm such as 6.2x2.2, "
+            "each 1 mm or more."
+        )
+    return size
+
+
 def _pair(spec: str) -> tuple[float, float] | None:
     try:
         first, second = (float(part) for part in spec.lower().split("x"))
@@ -66,15 +78,35 @@ def parse_tiles(tiles: str, holes: str | None = None) -> TileLayout:
     ):
         raise ValueError(
             f"Invalid tiles {tiles!r}: expected COLUMNSxROWS such as 3x2, "
-            f"up to {MAX_TILES}x{MAX_TILES}."
+            f"up to {MAX_TILES}x{MAX_TILES}, or {AUTO}."
         )
-    size = (0.0, 0.0) if holes is None else _pair(holes)
-    if size is None or (holes is not None and not (1.0 <= size[0] <= 20.0 and size[1] >= 1.0)):
+    return TileLayout(int(counts[0]), int(counts[1]), *_parse_holes(holes))
+
+
+def fit_tiles(
+    size: tuple[float, float], bed: tuple[float, float, float], holes: str | None = None
+) -> TileLayout | None:
+    """Return the layout with the fewest tiles that fit a bed, or None if the model fits whole.
+
+    Tiles may be turned by 90 degrees on the bed.
+    """
+    hole = _parse_holes(holes)
+    # The cut can move by a few microns.
+    margin = 2.0 * max(abs(shift) for shift in CUT_SHIFTS_MM)
+    width, depth = size
+    layouts = [
+        (max(math.ceil((width + margin) / x), 1), max(math.ceil((depth + margin) / y), 1))
+        for x, y in ((bed[0], bed[1]), (bed[1], bed[0]))
+    ]
+    if width <= bed[0] and depth <= bed[1] or width <= bed[1] and depth <= bed[0]:
+        return None
+    columns, rows = min(layouts, key=lambda layout: layout[0] * layout[1])
+    if max(columns, rows) > MAX_TILES:
         raise ValueError(
-            f"Invalid tile holes {holes!r}: expected DIAMETERxDEPTH in mm such as 6.2x2.2, "
-            "each 1 mm or more."
+            f"A model of {width:.0f} x {depth:.0f} mm needs {columns}x{rows} tiles on this bed, "
+            f"but the limit is {MAX_TILES}x{MAX_TILES}. Reduce --width-mm."
         )
-    return TileLayout(int(counts[0]), int(counts[1]), *size)
+    return TileLayout(columns, rows, *hole)
 
 
 def validate_tiles(layout: TileLayout, *, base_mm: float) -> None:
@@ -99,10 +131,6 @@ def tile_paths(out: Path, layout: TileLayout) -> list[Path]:
         for row in range(1, layout.rows + 1)
         for column in range(1, layout.columns + 1)
     ]
-
-
-def _cuts(low: float, high: float, count: int, shift: float) -> list[float]:
-    return [low + (high - low) * index / count + shift for index in range(1, count)]
 
 
 def _holes(
@@ -225,8 +253,8 @@ def split_tiles(
         )
     solids = {name: _to_manifold(mesh) for name, mesh in meshes.items()}
     for shift in CUT_SHIFTS_MM:
-        xs = _cuts(low[0], high[0], layout.columns, shift)
-        ys = _cuts(low[1], high[1], layout.rows, shift)
+        xs = tile_cuts(low[0], high[0], layout.columns, shift)
+        ys = tile_cuts(low[1], high[1], layout.rows, shift)
         ready = solids
         if layout.hole_mm:
             holes = _holes(layout, xs, ys, footprint, base_mm)

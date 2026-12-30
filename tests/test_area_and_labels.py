@@ -288,9 +288,9 @@ def test_labels_and_marks_are_printable(shape: str) -> None:
 
 
 def test_second_line_is_smaller_and_below() -> None:
-    options = {"shape": "square", "width_mm": 160.0, "frame_mm": 10.0}
-    one = label_geometry("II", **options)
-    two = label_geometry("II", sublabel="II", **options)
+    options = {"shape": "square", "width_mm": 160.0}
+    one, _ = label_geometry(PlateStyle(frame_mm=10.0, label="II"), **options)
+    two, _ = label_geometry(PlateStyle(frame_mm=10.0, label="II", sublabel="II"), **options)
     ys = sorted({round(piece.centroid.y, 1) for piece in two.geoms})
     heights = {round(piece.centroid.y, 1): piece.bounds[3] - piece.bounds[1] for piece in two.geoms}
     assert len(ys) == 2
@@ -300,7 +300,7 @@ def test_second_line_is_smaller_and_below() -> None:
 @pytest.mark.parametrize("north_deg", [0.0, 90.0, -45.0, 180.0])
 def test_arrow_points_north(north_deg: float) -> None:
     style = PlateStyle(frame_mm=8.0, north_deg=north_deg)
-    marks = marks_geometry(style, shape="square", width_mm=160.0)
+    marks, _ = marks_geometry(style, shape="square", width_mm=160.0)
     arrow = max(marks.geoms, key=lambda piece: piece.centroid.x)
     # The head makes the arrow heavier on the side it points to.
     box_x = (arrow.bounds[0] + arrow.bounds[2]) / 2.0
@@ -318,7 +318,7 @@ def test_grid_knows_true_north() -> None:
 @pytest.mark.parametrize(("mm_per_m", "meters"), [(0.4, 100.0), (0.16, 200.0), (0.016, 2000.0)])
 def test_scale_bar_has_a_round_length(mm_per_m: float, meters: float) -> None:
     style = PlateStyle(frame_mm=8.0, bar_mm_per_m=mm_per_m)
-    marks = marks_geometry(style, shape="square", width_mm=160.0)
+    marks, _ = marks_geometry(style, shape="square", width_mm=160.0)
     bar = max(marks.geoms, key=lambda piece: piece.bounds[2] - piece.bounds[0])
     pen = (min(8.0 - 2.0, 6.0)) / 7.0
     assert bar.bounds[2] - bar.bounds[0] == pytest.approx(meters * mm_per_m + pen, abs=0.4)
