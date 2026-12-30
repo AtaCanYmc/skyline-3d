@@ -27,17 +27,38 @@ class DataFile:
             raise DataFileError(f"Unsupported data file {path.name!r}. Expected a name with .json.")
         self._path = path
         self._read_only = read_only
-        self._entries: dict[str, Any] = {}
-        if not path.exists():
-            return
+        self._entries = self._read()
+        self._pending: dict[str, Any] = {}
+
+    def _read(self) -> dict[str, Any]:
+        if not self._path.exists():
+            return {}
         try:
-            content = json.loads(path.read_text(encoding="utf-8"))
+            content = json.loads(self._path.read_text(encoding="utf-8"))
         except ValueError as exc:
-            raise DataFileError(f"Data file {path} is damaged: {exc}") from exc
+            raise DataFileError(f"Data file {self._path} is damaged: {exc}") from exc
         # Never replace a file of another kind, such as a GeoJSON area.
         if not isinstance(content, dict) or content.get(FORMAT_KEY) != FORMAT_VERSION:
-            raise DataFileError(f"{path} was not written by --data. Choose another file name.")
-        self._entries = content
+            raise DataFileError(
+                f"{self._path} was not written by --data. Choose another file name."
+            )
+        return content
+
+    def _write(self, entries: dict[str, Any]) -> None:
+        """Add entries to the file, and keep what another DataFile has written meanwhile."""
+        if self._read_only or not entries:
+            return
+        self._entries = {FORMAT_KEY: FORMAT_VERSION, **self._read(), **entries}
+        # Replaced in one step, so that an interrupted run leaves no damaged file.
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        partial = self._path.with_suffix(".json.tmp")
+        partial.write_text(json.dumps(self._entries, separators=(",", ":")), encoding="utf-8")
+        partial.replace(self._path)
+
+    def save_pending(self) -> None:
+        """Save the values that were requested with ``wait``."""
+        self._write(self._pending)
+        self._pending = {}
 
     def get(
         self,
@@ -46,8 +67,13 @@ class DataFile:
         download: Callable[[], Any],
         *,
         is_complete: Callable[[Any], bool] = lambda value: True,
+        wait: bool = False,
     ) -> Any:
-        """Return the saved value of a request, or download and save it."""
+        """Return the saved value of a request, or download and save it.
+
+        With ``wait`` the value is saved by ``save_pending``. A place name needs this, because
+        only the build finds out whether the place belongs to the saved map.
+        """
         entry = self._entries.get(name)
         if entry is not None:
             if entry["request"] != request:
@@ -57,15 +83,10 @@ class DataFile:
                 )
             return entry["value"]
         value = download()
-        if not self._read_only and is_complete(value):
-            self._entries = {
-                FORMAT_KEY: FORMAT_VERSION,
-                **self._entries,
-                name: {"request": request, "value": value},
-            }
-            # Replaced in one step, so that an interrupted run leaves no damaged file.
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            partial = self._path.with_suffix(".json.tmp")
-            partial.write_text(json.dumps(self._entries, separators=(",", ":")), encoding="utf-8")
-            partial.replace(self._path)
+        if is_complete(value):
+            entry = {name: {"request": request, "value": value}}
+            if wait:
+                self._pending.update(entry)
+            else:
+                self._write(entry)
         return value

@@ -157,6 +157,15 @@ def test_a_closed_pedestrian_street_is_a_loop_and_a_relation_is_an_area() -> Non
     assert _covers(area.roads, -40, 0)
     assert not _covers(area.roads, 0, 0)
 
+    # The outer way often repeats the tags. A street along the edge is a feature of its own.
+    members[0]["ref"] = 5
+    relation = {"type": "relation", "id": 9, "members": members, "tags": tags}
+    repeated = _city(relation, _way(5, ring, highway="pedestrian", area="yes"))
+    assert repeated.roads.equals(area.roads)
+    edge = _city(relation, _way(5, ring, highway="residential"))
+    assert _covers(edge.roads, -61.5, 0)
+    assert not _covers(edge.roads, 0, 0)
+
 
 @pytest.mark.parametrize("area", [False, True])
 def test_a_pedestrian_bridge_crosses_the_water(area: bool) -> None:
@@ -298,7 +307,35 @@ def test_old_saved_data_says_how_to_refresh_it(
     flags = ["--lat", str(LAT), "--lon", str(LON), "--radius", "200", "--out"]
     flags += [str(tmp_path / "k.stl"), "--data", str(data), "--cache-dir", str(tmp_path / "c")]
     assert cli.main(["build", *flags]) == 0
-    assert f"Delete {data} for fresh data" in capsys.readouterr().out
+    assert f"Delete {data} and use --no-cache for fresh data" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option", ["place", "area-name"])
+def test_a_refused_name_leaves_the_saved_data_as_it_is(
+    option: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "konak.json"
+    common = ["--data", str(data), "--cache-dir", str(tmp_path / "c")]
+    flags = [*common, "--radius", "200", "--out", str(tmp_path / "k.stl")]
+    _served(monkeypatch)
+    assert cli.main(["build", "--lat", str(LAT), "--lon", str(LON), *flags]) == 0
+    before = data.read_bytes()
+
+    ring = [[1.0, 1.0], [1.004, 1.0], [1.004, 1.004], [1.0, 1.004], [1.0, 1.0]]
+    match = {
+        "display_name": "Elsewhere",
+        "lat": "1.002",
+        "lon": "1.002",
+        "osm_type": "relation",
+        "osm_id": 8,
+        "geojson": {"type": "Polygon", "coordinates": [ring]},
+        "boundingbox": ["1.0", "1.004", "1.0", "1.004"],
+    }
+    monkeypatch.setattr(places, "_request", lambda *args: json.dumps([match]).encode())
+    wrong = flags if option == "place" else [*common, "--out", str(tmp_path / "k.stl")]
+    assert cli.main(["build", f"--{option}", "Elsewhere", *wrong]) == 1
+    assert "another area" in capsys.readouterr().err
+    assert data.read_bytes() == before
 
 
 # --- Platforms ---

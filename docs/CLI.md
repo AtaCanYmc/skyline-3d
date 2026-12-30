@@ -384,7 +384,7 @@ skyline-3d build --config konak.toml --data konak-data.json
 
 - The file always holds every layer, so `--layers` can be switched on later. Terrain is added when `--terrain` is used for the first time.
 - It belongs to one area. A build with another center, radius or rotation stops with an error and leaves the file as it is.
-- To get newer map data, delete the file. `--no-cache` does not change it.
+- To get newer map data, delete the file and build once with `--no-cache`. Without the flag, the new file is filled from the cache, which can be just as old.
 - `--dry-run` reads the file but does not write it.
 - `GPX` and `GeoJSON` files are not copied into it. Keep them next to the recipe.
 - It contains OpenStreetMap data under ODbL, so keep the credit when you share it.
@@ -422,6 +422,6 @@ fi
 | The base is flat with `--terrain` | The relief is small. Try `--terrain-scale 2`. |
 | The map server is busy | The tool retries and then asks a second server. Wait a few minutes and run it again. |
 | `Data file ... belongs to another area` | Use another `--data` file for this model, or delete the old one. |
-| Recent map edits do not appear | Delete the `--data` file if you use one. Otherwise use `--no-cache` for one run, or delete the cache folder to refresh it for good. |
+| Recent map edits do not appear | If you use a `--data` file, delete it and build once with `--no-cache`. Otherwise use `--no-cache` for one run, or delete the cache folder to refresh it for good. |
 
 If a command ends with a Python traceback, it is a bug. Please [report it](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose) with the full command.

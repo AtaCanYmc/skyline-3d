@@ -374,6 +374,10 @@ def _is_building_tags(tags: dict[str, Any]) -> bool:
 _PARK_LANDUSE_VALUES = {"grass", "forest", "recreation_ground", "meadow"}
 
 
+def _is_multipolygon(tags: dict[str, Any]) -> bool:
+    return bool(tags.get("type") == "multipolygon")
+
+
 def _is_underground(tags: dict[str, Any]) -> bool:
     # A passage through a building starts and ends on the surface.
     if tags.get("tunnel", "no") not in ("no", "building_passage"):
@@ -453,7 +457,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
     # Outer ways repeat their relation's own feature. Inner ways, and ways of another kind
     # (a building inside a park relation), are features in their own right.
     relation_outline_ids: dict[str, set[int]] = {
-        kind: set() for kind in ("buildings", "parts", "water", "parks", "decks")
+        kind: set() for kind in ("buildings", "parts", "water", "parks", "roads", "decks")
     }
 
     for elem in elements:
@@ -465,7 +469,10 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
         elif elem_type == "way" and "id" in elem:
             ways_by_id[int(elem["id"])] = elem
         elif elem_type == "relation":
-            outline_ids = relation_outline_ids.get(_feature_kind(elem.get("tags") or {}) or "")
+            relation_tags = elem.get("tags") or {}
+            outline_ids = relation_outline_ids.get(_feature_kind(relation_tags) or "")
+            if outline_ids is relation_outline_ids["roads"] and not _is_multipolygon(relation_tags):
+                continue
             if outline_ids is not None:
                 for member in elem.get("members", []):
                     if (
@@ -545,7 +552,9 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
 
         if elem_type == "way":
             way_id = int(elem["id"])
-            if way_id in relation_outline_ids.get(layer, ()):
+            # A street along the edge of a square is not a copy of the square.
+            is_copy = layer != "roads" or tags.get("area") == "yes"
+            if is_copy and way_id in relation_outline_ids.get(layer, ()):
                 continue
             coords = _way_coords(elem, nodes_by_id)
             # Most piers are mapped as a line. A closed pier is an area.
@@ -579,7 +588,7 @@ def parse_overpass_map_data(payload: dict[str, Any]) -> RawMapData:
                             is_area=True,
                         )
                     )
-        elif elem_type == "relation" and (layer != "roads" or tags.get("type") == "multipolygon"):
+        elif elem_type == "relation" and (layer != "roads" or _is_multipolygon(tags)):
             outer_rings, inner_rings = _extract_relation_rings(elem, ways_by_id, nodes_by_id)
             if outer_rings:
                 layer_buckets[layer].append(

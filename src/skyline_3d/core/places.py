@@ -140,7 +140,7 @@ def _look_up(
             )
             return asdict(match)
 
-        return load(data.get(prefix, {"name": query}, look_up))
+        return load(data.get(prefix, {"name": query}, look_up, wait=True))
     parameters = urllib.parse.urlencode({"q": query, "format": "jsonv2", **options})
     separator = "&" if parts.query else "?"
     url = f"{endpoint}{separator}{parameters}"
@@ -179,7 +179,10 @@ def find_place(
     endpoint: str = DEFAULT_NOMINATIM_URL,
     timeout: float = 30.0,
 ) -> Place:
-    """Return the best match for a place name, from the disk cache or the server."""
+    """Return the best match for a place name, from the disk cache or the server.
+
+    Call ``data.save_pending()`` after the build to keep the match in the data file.
+    """
     return _look_up(
         query,
         {"limit": 1},
@@ -222,7 +225,10 @@ def find_area(
     endpoint: str = DEFAULT_NOMINATIM_URL,
     timeout: float = 30.0,
 ) -> NamedArea:
-    """Return the best match for a name that has a border, such as a district or an island."""
+    """Return the best match for a name that has a border, such as a district or an island.
+
+    Call ``data.save_pending()`` after the build to keep the match in the data file.
+    """
     return _look_up(
         query,
         {"limit": 10, "polygon_geojson": 1, "polygon_threshold": BORDER_TOLERANCE_DEG},

@@ -648,6 +648,8 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             dry_run=dry_run,
             progress=progress,
         )
+    if data is not None:
+        data.save_pending()
     print(_format_plan(result) if result.built is None else _format_report(result.report))
     for tile in result.tiles:
         x, y, z = tile.extents_mm
@@ -672,7 +674,7 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
     )
     age = result.map_age_days()
     if age is not None:
-        fix = "Use --no-cache" if args.data is None else f"Delete {args.data}"
+        fix = "Use --no-cache" if args.data is None else f"Delete {args.data} and use --no-cache"
         hint = "" if age <= OLD_DATA_DAYS else f". {fix} for fresh data"
         print(f"Map data:   {result.map_timestamp} ({age} days old{hint})")
     if result.ground is not None:
