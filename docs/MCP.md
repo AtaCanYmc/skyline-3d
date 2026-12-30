@@ -284,7 +284,7 @@ This example is shortened. A file that is not watertight is reported with `is_wa
 - **Paths:** use absolute paths, or paths that start with `~`. Relative paths start at the folder in which the client started the server.
 - **Fewer options:** these are only available on the [command line](CLI.md): `--min-wall-mm`, `--default-height-m`, `--route-mm`, `--terrain-step-mm`, `--depth-mm`, `--geocoder-url`, `--input-osm`, `--cache-dir`, `--no-cache`, `--allow-non-manifold`, `--dry-run` and recipes.
 - **Flag names in errors:** some messages name the flag of the command line. `--frame` means `frame_mm`, for example.
-- **Shared cache:** both use `~/.cache/skyline-3d`, so an area that was built once needs no second download. To refresh it, build the area once on the command line with `--no-cache`.
+- **Shared cache:** both use `~/.cache/skyline-3d`, so an area that was built once needs no second download. Entries never expire. To get newer map data, delete the folder and build again. Building on the command line with `--no-cache` does not help, because it leaves the old entries in place.
 
 ## Security and Privacy
 

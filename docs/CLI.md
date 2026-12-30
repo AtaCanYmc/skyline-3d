@@ -186,7 +186,7 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
 | `--quiet` | Hides the progress on a terminal. Short form `-q`. | Off |
 | `--input-osm` | Overpass JSON file to read instead of the network. | None |
 | `--cache-dir` | Folder for cached map, elevation and place data. | `~/.cache/skyline-3d` |
-| `--no-cache` | Requests fresh data. | Off |
+| `--no-cache` | Requests fresh data for this run. Neither reads nor updates the cache. | Off |
 | `--allow-non-manifold` | Also writes a model that fails validation. | Off |
 
 `build` replaces an existing file at `--out` or `--preview` without asking.
@@ -368,7 +368,7 @@ The command must be on the `PATH` when the shell starts. The `fish` script has n
 
 `GPX`, `GeoJSON` and recipe files are read locally and never uploaded.
 
-Answers are cached in `~/.cache/skyline-3d` and never expire. A repeated build of the same area therefore needs no network. Use `--no-cache` for fresh data. It is safe to delete the folder.
+Answers are cached in `~/.cache/skyline-3d` and never expire. A repeated build of the same area therefore needs no network. Use `--no-cache` for fresh data in a single run. It does not update the cache, so the next build without it uses the old data again. To refresh the cache itself, delete the folder. Everything in it is downloaded again when it is needed.
 
 With `--input-osm`, map data comes from a file. Together with `--lat` and `--lon`, and without `--terrain`, the build is fully offline. The file must hold the Overpass JSON of the area, with the geometry of its elements.
 
@@ -402,6 +402,6 @@ fi
 | The sea is missing | Sea needs a coastline that crosses the base. Move or enlarge the area. |
 | The base is flat with `--terrain` | The relief is small. Try `--terrain-scale 2`. |
 | The map server is busy | The tool retries and then asks a second server. Wait a few minutes and run it again. |
-| Recent map edits do not appear | Use `--no-cache`. |
+| Recent map edits do not appear | Use `--no-cache` for one run, or delete the cache folder to refresh it for good. |
 
 If a command ends with a Python traceback, it is a bug. Please [report it](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose) with the full command.
