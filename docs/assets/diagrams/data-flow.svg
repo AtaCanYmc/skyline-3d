@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1216 552" width="1216" height="552" role="img" aria-labelledby="data-flow-title data-flow-desc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="data-flow-title">Data flow of a build</title>
+  <desc id="data-flow-desc">osm.py loads map data from the Overpass API or the cache, normalize.py turns it into print polygons, mesh_blocks.py or mesh_horizon.py builds the solid with plate.py and terrain.py, and export.py validates it and writes STL or 3MF.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 8" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#4a565b"/></marker>
+    <marker id="back" viewBox="0 0 10 8" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L10 4L0 8Z" fill="#4a565b"/></marker>
+  </defs>
+  <rect width="1216" height="552" rx="8" fill="#eef1f0"/>
+  <path d="M160 300H240" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="200" y="288" text-anchor="middle" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">ways</text>
+  <path d="M316 408V336" fill="none" stroke="#4a565b" stroke-width="1.75" marker-start="url(#back)" marker-end="url(#arrow)"/>
+  <text x="328" y="377" text-anchor="start" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">JSON</text>
+  <path d="M392 300H472" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="432" y="288" text-anchor="middle" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">WGS84</text>
+  <path d="M556 264V208" fill="none" stroke="#4a565b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="568" y="241" text-anchor="start" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">.svg</text>
+  <path d="M640 288H680Q688 288 688 280V198Q688 190 696 190H776" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="736" y="180" text-anchor="middle" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">polygons</text>
+  <path d="M776 154H640" fill="none" stroke="#4a565b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="708" y="144" text-anchor="middle" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">.html, .png</text>
+  <path d="M640 312H680Q688 312 688 320V420Q688 428 696 428H776" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="736" y="418" text-anchor="middle" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">horizon</text>
+  <path d="M864 80V136" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <path d="M864 272V208" fill="none" stroke="#4a565b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="876" y="245" text-anchor="start" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#4a565b">--terrain</text>
+  <path d="M864 328V392" fill="none" stroke="#4a565b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <path d="M952 172H992Q1000 172 1000 180V280Q1000 288 1008 288H1048" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <path d="M952 428H992Q1000 428 1000 420V320Q1000 312 1008 312H1048" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <path d="M1120 336V408" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <rect x="24" y="264" width="136" height="72" rx="6" fill="#eef1f0" stroke="#4a565b" stroke-width="1.5"/>
+  <text x="92" y="296" text-anchor="middle" font-size="16" fill="#12292f" font-weight="600">Overpass API</text>
+  <text x="92" y="315" text-anchor="middle" font-size="14" fill="#4a565b">OpenStreetMap</text>
+  <rect x="240" y="264" width="152" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="316" y="296" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">osm.py</text>
+  <text x="316" y="315" text-anchor="middle" font-size="14" fill="#4a565b">1. Data collection</text>
+  <rect x="232" y="408" width="168" height="56" rx="6" fill="#eef1f0" stroke="#4a565b" stroke-width="1.5"/>
+  <text x="316" y="441" text-anchor="middle" font-size="14" fill="#4a565b">~/.cache/skyline-3d</text>
+  <rect x="472" y="264" width="168" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="556" y="296" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">normalize.py</text>
+  <text x="556" y="315" text-anchor="middle" font-size="14" fill="#4a565b">2. Normalization</text>
+  <rect x="472" y="136" width="168" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="556" y="167" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">preview.py</text>
+  <text x="556" y="188" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">render.py</text>
+  <rect x="776" y="24" width="176" height="56" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="864" y="48" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">plate.py</text>
+  <text x="864" y="67" text-anchor="middle" font-size="14" fill="#4a565b">outline, frame, text</text>
+  <rect x="776" y="136" width="176" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="864" y="168" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">mesh_blocks.py</text>
+  <text x="864" y="187" text-anchor="middle" font-size="14" fill="#4a565b">3. City plate</text>
+  <rect x="776" y="272" width="176" height="56" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="864" y="296" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">terrain.py</text>
+  <text x="864" y="315" text-anchor="middle" font-size="14" fill="#4a565b">ground surface</text>
+  <rect x="776" y="392" width="176" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="864" y="424" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">mesh_horizon.py</text>
+  <text x="864" y="443" text-anchor="middle" font-size="14" fill="#4a565b">3. Skyline</text>
+  <rect x="1048" y="264" width="144" height="72" rx="6" fill="#ffffff" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="1120" y="296" text-anchor="middle" font-size="16" fill="#12292f" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">export.py</text>
+  <text x="1120" y="315" text-anchor="middle" font-size="14" fill="#4a565b">4. Validation</text>
+  <rect x="1048" y="408" width="144" height="56" rx="6" fill="#0f4a58" stroke="#0f4a58" stroke-width="1.5"/>
+  <text x="1120" y="441" text-anchor="middle" font-size="16" fill="#ffffff" font-weight="600">STL / 3MF</text>
+  <path d="M24 496H1192" stroke="#4a565b" stroke-opacity="0.35"/>
+  <path d="M24 524H72" fill="none" stroke="#4a565b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="84" y="529" font-size="14" fill="#4a565b">Every build</text>
+  <path d="M200 524H248" fill="none" stroke="#4a565b" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="260" y="529" font-size="14" fill="#4a565b">Only with an option</text>
+</svg>

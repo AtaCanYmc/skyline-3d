@@ -455,14 +455,7 @@ Each build runs in its own process with limits for time and memory. The [API gui
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    A["OpenStreetMap"] --> B["osm.py<br/>data and cache"]
-    B --> C["normalize.py<br/>2D cleanup, scale, heights"]
-    C --> D["mesh_blocks.py / mesh_horizon.py<br/>solid model"]
-    D --> E["export.py<br/>validation"]
-    E --> F["STL / 3MF"]
-```
+![Pipeline: OpenStreetMap, osm.py, normalize.py, mesh_blocks.py or mesh_horizon.py, export.py, then STL or 3MF](docs/assets/diagrams/pipeline.svg)
 
 Building height is read from these sources, in order:
 
