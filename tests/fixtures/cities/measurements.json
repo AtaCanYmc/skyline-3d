@@ -1,0 +1,67 @@
+{
+  "konak": {
+    "building_count": 54,
+    "filtered_count": 74,
+    "extents_mm": [
+      170.0,
+      170.0,
+      15.833
+    ],
+    "part_volumes_mm3": {
+      "base": 62769.99,
+      "buildings": 23065.93,
+      "frame": 14172.67,
+      "label": 6.44,
+      "parks": 2014.05,
+      "roads": 1135.39,
+      "water": 94.61
+    }
+  },
+  "galata": {
+    "building_count": 168,
+    "filtered_count": 15,
+    "extents_mm": [
+      160.0,
+      160.0,
+      57.844
+    ],
+    "part_volumes_mm3": {
+      "base": 391286.6,
+      "buildings": 71676.53,
+      "parks": 151.4,
+      "roads": 1251.32
+    }
+  },
+  "paris": {
+    "building_count": 61,
+    "filtered_count": 25,
+    "extents_mm": [
+      160.0,
+      160.0,
+      53.7
+    ],
+    "part_volumes_mm3": {
+      "base": 47991.13,
+      "buildings": 62279.58,
+      "parks": 926.06,
+      "roads": 958.8,
+      "water": 1305.87
+    }
+  },
+  "mitte": {
+    "building_count": 43,
+    "filtered_count": 34,
+    "extents_mm": [
+      160.0,
+      160.0,
+      33.22
+    ],
+    "part_volumes_mm3": {
+      "base": 60966.72,
+      "buildings": 69002.37,
+      "parks": 954.32,
+      "roads": 1463.36,
+      "water": 1569.93
+    }
+  }
+}

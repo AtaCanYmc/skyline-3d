@@ -14,6 +14,15 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Done |
 | [7. HTTP API](#7-http-api) | Models from a web application or any programming language. | In progress |
 
+## Next Steps
+
+In this order:
+
+1. **Height source.** Measure Overture Maps and GHS-OBAT against tagged buildings before any code uses them. See [Complete City](#1-complete-city).
+2. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
+3. **Quick check and file check over HTTP.** See [HTTP API](#7-http-api).
+4. **Size presets and print profiles.** They need the results of the test prints.
+
 ## What the Data Supports
 
 These figures decide the order. They were measured on 2026-12-30.
@@ -69,6 +78,7 @@ Fixes what is wrong or missing in the models of today.
 - [x] **Pedestrian streets and squares.** Pedestrian and living streets are part of the roads, including mapped areas. Buildings, fountains and lawns on a square stay visible.
 - [x] **Rail and tram lines.** Surface tracks are drawn with the roads, so the built-in palettes stay within four filaments. Parallel tracks merge where the ground between them is too thin to print.
 - [ ] **Better heights where tags are missing.** Evaluate Overture Maps and GHS-OBAT as an opt-in source, and record the decision in an ADR. *Done when* accuracy is checked against tagged buildings in Ankara, and license and credit are settled. The output must keep tagged, external and default heights apart.
+- [ ] **Estimated heights in the 3D preview.** Mark buildings without a height tag in `model.html`, as the `.svg` preview does today. *Done when* the page tells how many heights are real before anyone prints it.
 
 ## 2. Real Ground
 
@@ -128,6 +138,7 @@ For people who build on it:
 - [x] **Type information.** Ship `py.typed` and check the public API of `skyline_3d.core` with a type checker in CI.
 - [x] **Grouped options in Python.** `build_model()` has more than 40 parameters. Group them into small option classes, and keep the current call working until the deprecation policy allows a change.
 - [x] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish. The Fish script has not been tried in a real shell yet.
+- [x] **Reference cities.** Four real areas are built from saved data in every test run. A change in the number of buildings, the size or the volume of a part fails until the new values are recorded.
 - [x] **Tests on macOS and Windows.** CI runs the test suite on all three systems, and one sample model must have the same measurements on each.
 
 ## 7. HTTP API
@@ -145,9 +156,12 @@ Steps:
 
 - [x] **Build, watch, download (`skyline-3d-api`).** All model options, place lookup, tiles and previews. *Done when* wrong options are refused before the first download, and a test fails if an option of `build_model()` is missing.
 - [x] **Bruno collection.** Requests for the whole path from a place to a file, and for the common errors. CI runs it against a server with sample data.
+- [x] **Limits.** Areas above `--max-radius` are refused, and a running build can be stopped, so one request cannot block the queue for hours.
 - [ ] **Quick check.** The answer of `--dry-run`: scale, size, tiles and buildings without a mesh.
 - [ ] **Check a file.** Upload an `STL` or `3MF` and get the report of `inspect`, with a size limit.
 - [ ] **Container image.** *Done when* one command starts the server on Linux, and the image is built and tested in CI.
+- [ ] **Safe on a network.** Run each build in its own process with limits for memory and time, and limit the size of a request. *Done when* a build that exceeds them fails alone and the server goes on. Login stays the job of a proxy.
+- [ ] **Map page.** A page of the local server to choose the area on a map, build it, turn the model and download it. It comes after the steps above, because it depends on them.
 
 ## Requirements for 1.0
 
@@ -165,6 +179,8 @@ Steps:
 | Footpaths, stairs and cycleways | They would fill the ground between the buildings. The Paris area above has `54 km` of them. |
 | Google 3D Tiles or scraped map data | The license terms do not fit files that people store and share. |
 | A full-screen terminal interface | A terminal cannot show the model, and it would be a third interface to keep in step. `skyline-3d new` and the preview cover the need. |
+| A single score for printability or trust | It would hide what was measured. `inspect` reports the walls, the size and the volumes, and `build` the share of default heights. |
+| A built-in AI design assistant | The MCP server already lets an assistant plan and build a model. |
 | A hosted service with accounts | The project stays a local tool and library. |
 
 ## How a Feature Gets In
