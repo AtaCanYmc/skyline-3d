@@ -1,0 +1,17 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [roadmap](https://atacanymc.com.tr/skyline-3d/docs/roadmap/) shows what is open and what is not planned. An idea with a clear shape can go straight into a [feature request](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose).
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What would you like to make or do?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A place, a picture or a sketch that shows it.

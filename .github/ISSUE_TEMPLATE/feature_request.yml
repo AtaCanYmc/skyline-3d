@@ -1,39 +1,39 @@
-name: Özellik Önerisi
-description: Yeni mod, CLI bayrağı, dosya formatı veya baskı iyileştirmesi öner.
-title: "feat: "
-labels: ["enhancement"]
+name: Feature request
+description: A concrete new option, format or improvement.
+labels: ["enhancement", "needs triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Öneri açmadan önce mevcut issue listesini ve [ROADMAP.md](../../docs/ROADMAP.md) belgesini kontrol edin.
-
+        The [roadmap](https://atacanymc.com.tr/skyline-3d/docs/roadmap/) lists open work, what is not planned and [how a feature gets in](https://atacanymc.com.tr/skyline-3d/docs/roadmap/#how-a-feature-gets-in). Rough ideas fit better in [Ideas](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/ideas).
   - type: textarea
     id: problem
     attributes:
-      label: Çözdüğü Problem
-      description: Bu özellik hangi teknik ihtiyacı veya kısıtı karşılıyor?
+      label: Problem
+      description: What do you want to make, and what stops you today?
     validations:
       required: true
-
   - type: textarea
     id: proposal
     attributes:
-      label: Önerilen Çözüm
-      description: CLI kullanımı, API veya çıktı formatı nasıl olmalı?
+      label: Proposal
+      description: How would you use it? A command, a code example or a sketch is enough.
     validations:
       required: true
-
+  - type: textarea
+    id: places
+    attributes:
+      label: Places to try it
+      description: Two or more places whose map data would show the result.
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatifler / Ek Notlar
-      description: Varsa örnek repo, görsel veya slicer notlarını paylaşın.
-
+      label: Alternatives
+      description: Other tools or workarounds you have tried.
   - type: checkboxes
-    id: checklist
+    id: checked
     attributes:
-      label: Katkı Kontrol Listesi
+      label: Before you submit
       options:
-        - label: Mevcut issue ve yol haritasını kontrol ettim.
+        - label: It is not on the roadmap, neither as open work nor as not planned.
           required: true

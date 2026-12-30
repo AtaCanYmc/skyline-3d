@@ -1,0 +1,28 @@
+body:
+  - type: textarea
+    id: model
+    attributes:
+      label: Your model
+      description: Add photos or renders, and tell us which place it shows. Pictures of a model need the credit "© OpenStreetMap contributors".
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or recipe
+      description: So that others can build it too. Remove your home address if you used it.
+      render: shell
+  - type: input
+    id: slicer
+    attributes:
+      label: Slicer and version
+      placeholder: OrcaSlicer 2.3
+  - type: input
+    id: printer
+    attributes:
+      label: Printer, nozzle and material
+      placeholder: Bambu Lab A1, 0.4 mm, PLA
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked, and what you would change

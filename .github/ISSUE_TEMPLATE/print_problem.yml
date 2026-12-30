@@ -1,0 +1,48 @@
+name: Slicer or print problem
+description: A slicer reports errors, or the print does not look like the model.
+labels: ["area: printing", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [printing guide](https://atacanymc.com.tr/skyline-3d/docs/printing/) has starting settings. Results that worked are welcome in [Show and tell](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/show-and-tell).
+  - type: textarea
+    id: summary
+    attributes:
+      label: What went wrong
+      description: Add a picture of the print or of the slicer window.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or recipe
+      description: The full command that built the file. Remove your home address if you used it.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: inspect
+    attributes:
+      label: Output of skyline-3d inspect
+      placeholder: skyline-3d inspect model.3mf
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: slicer
+    attributes:
+      label: Slicer and version
+      placeholder: OrcaSlicer 2.3
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer, nozzle and material
+      placeholder: Bambu Lab A1, 0.4 mm, PLA
+  - type: input
+    id: settings
+    attributes:
+      label: Settings that differ from the profile
+      placeholder: Layer height 0.16 mm, Arachne walls
