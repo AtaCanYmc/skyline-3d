@@ -33,7 +33,7 @@ skyline-3d build --lat 40.7527 --lon -73.9772 --radius 350 --rotate 29 --layers 
 
 ## Quick Start
 
-Python `3.11+` is required.
+Python `3.11+` and `2 GB` of free memory are enough for most models. See the [system requirements](docs/CLI.md#system-requirements).
 
 ```bash
 pip install skyline-3d
