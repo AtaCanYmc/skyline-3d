@@ -92,6 +92,15 @@ def tile_path(out: Path, row: int, column: int) -> Path:
     return out.with_name(f"{out.stem}-r{row}c{column}{out.suffix}")
 
 
+def tile_paths(out: Path, layout: TileLayout) -> list[Path]:
+    """Return every file that a layout can write. Tiles without any part are left out later."""
+    return [
+        tile_path(out, row, column)
+        for row in range(1, layout.rows + 1)
+        for column in range(1, layout.columns + 1)
+    ]
+
+
 def _cuts(low: float, high: float, count: int, shift: float) -> list[float]:
     return [low + (high - low) * index / count + shift for index in range(1, count)]
 

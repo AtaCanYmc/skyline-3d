@@ -26,6 +26,7 @@ from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
 from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
+from skyline_3d.core.tiles import parse_tiles, tile_paths
 from skyline_3d.recipe import RecipeError, clear_defaults, given, merge, read_recipe
 
 DEFAULT_FRAME_MM = 5.0
@@ -401,6 +402,15 @@ def _with_recipe(path: Path, flags: dict[str, Any]) -> argparse.Namespace:
     return args
 
 
+def _output_paths(args: argparse.Namespace) -> list[Path]:
+    """Return the files that a build writes."""
+    if args.tiles is None:
+        paths = [args.out]
+    else:
+        paths = tile_paths(args.out, parse_tiles(args.tiles, args.tile_holes))
+    return paths if args.preview is None else [*paths, args.preview]
+
+
 def _cmd_batch(args: argparse.Namespace) -> int:
     """Build every recipe, also after one fails, and end with a summary."""
     lines, written, failures = [], {}, 0
@@ -408,10 +418,12 @@ def _cmd_batch(args: argparse.Namespace) -> int:
         print(f"== {recipe}", flush=True)
         try:
             options = _with_recipe(recipe, {})
-            for target in filter(None, (options.out, options.preview)):
-                owner = written.setdefault(target.resolve(), recipe)
-                if owner is not recipe:
+            targets = _output_paths(options)
+            for target in targets:
+                if target.resolve() in written:
+                    owner = written[target.resolve()]
                     raise RecipeError(f"{target} is already an output of {owner}")
+            written.update((target.resolve(), recipe) for target in targets)
             _cmd_build(options)
             lines.append(f"ok      {recipe}: {options.out}")
         except EXPECTED_ERRORS as exc:

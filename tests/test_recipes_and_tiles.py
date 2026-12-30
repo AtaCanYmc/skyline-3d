@@ -349,3 +349,25 @@ def test_cli_writes_one_file_per_tile(tmp_path: Path, capsys: pytest.CaptureFixt
 def test_tile_conflicts(options: dict[str, object], message: str, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match=message):
         build_model(LAT, LON, tmp_path / "a.stl", radius_m=200, input_osm=FIXTURE, **options)
+
+
+@pytest.mark.parametrize("tiled_first", [True, False])
+def test_batch_protects_the_files_of_tiles(
+    tiled_first: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tiled = recipe(tmp_path, "tiled.toml", out="city.stl", tiles="2x1")
+    single = recipe(tmp_path, "single.toml", out="city-r1c1.stl")
+    paths = [tiled, single] if tiled_first else [single, tiled]
+    assert main(["batch", *map(str, paths)]) == 1
+    printed = capsys.readouterr().out
+    assert "Built 1 of 2 recipes" in printed
+    assert f"city-r1c1.stl is already an output of {paths[0]}" in printed
+    width = next(iter(read_parts(tmp_path / "city-r1c1.stl").values())).extents[0]
+    assert width == pytest.approx(80.0 if tiled_first else 160.0, abs=0.01)
+
+
+def test_batch_allows_the_unused_name_of_a_tiled_model(tmp_path: Path) -> None:
+    tiled = recipe(tmp_path, "tiled.toml", out="city.stl", tiles="2x1")
+    single = recipe(tmp_path, "single.toml", out="city.stl")
+    assert main(["batch", str(tiled), str(single)]) == 0
+    assert len(list(tmp_path.glob("*.stl"))) == 3
