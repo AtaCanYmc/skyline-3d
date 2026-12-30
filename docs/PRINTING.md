@@ -85,6 +85,15 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 - `--wall-mount` fits a screw with a head of up to `8 mm` and a shank of up to `4 mm`. The head needs `2.2 mm` of depth, so leave the screw about `1.5 mm` to `3 mm` out of the wall.
 - Print the keyhole side on the plate. Check the hold with the finished weight before you hang the model over a bed or a seat.
 
+## Tiles
+
+- Choose `--tiles` so that each tile fits the bed, including the frame. `build` prints the size of every tile.
+- Print all tiles with the same filament, layer height and orientation. Shrinkage then stays the same on both sides of a joint.
+- An elephant foot keeps tiles apart. Turn on its compensation in the slicer.
+- Test the fit of pins or magnets on one tile first. Holes come out smaller on many printers, and `--tile-holes` accepts any diameter from `1 mm`.
+- Check the polarity of magnets before you glue them.
+- With an even number of columns, the cut runs through the middle of the label.
+
 ## Low Data Areas and Towers
 
 - `--vary-default-height` gives untagged buildings heights within 20% of the default. These are estimates, and the `build` output says so.
