@@ -80,6 +80,8 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 
 - The frame is added outside `--width-mm`. A `160 mm` base with `--frame 5` measures `170 mm`.
 - A label needs a frame of at least `4 mm`. With `--frame 5` the capitals are about `3 mm` tall.
+- `--sublabel` needs `--frame 9` or more. With `--frame 10` its capitals are about `2.5 mm` tall, so print the frame with a `0.4 mm` nozzle or smaller.
+- With `--area`, the frame has straight walls and no text. A wall mount needs about `15 mm` of free width above the center of gravity, and `build` reports an error when there is none.
 - `--wall-mount` fits a screw with a head of up to `8 mm` and a shank of up to `4 mm`. The head needs `2.2 mm` of depth, so leave the screw about `1.5 mm` to `3 mm` out of the wall.
 - Print the keyhole side on the plate. Check the hold with the finished weight before you hang the model over a bed or a seat.
 

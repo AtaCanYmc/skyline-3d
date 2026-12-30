@@ -78,8 +78,8 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Routes (`--route run.gpx`).** Raises a run, ride or walk as its own object on the ground.
 - [x] **Highlighted buildings (`--highlight way/123`).** Puts a home, school or landmark into its own `3MF` part, so it can have its own color.
 - [x] **Rotation (`--rotate`).** Turns the city on the base, to align a street grid or a shoreline with the frame.
-- [ ] **Free outline (`--area district.geojson`).** Use a district or an island as the shape of the base.
-- [ ] **Richer labels.** A second line, a north arrow and a scale bar on the frame.
+- [x] **Free outline (`--area district.geojson`).** Uses a district or an island as the shape of the base.
+- [x] **Richer labels.** A second line (`--sublabel`), a north arrow (`--north-arrow`) and a scale bar (`--scale-bar`) on the frame.
 
 ## 5. Series and Large Formats
 
