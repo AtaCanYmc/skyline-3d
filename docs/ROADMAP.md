@@ -10,7 +10,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Done |
-| [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | In progress |
+| [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Done |
 | [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Done |
 | [7. HTTP API](#7-http-api) | Models from a web application or any programming language. | In progress |
 
@@ -19,7 +19,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 In this order:
 
 1. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer, and one city with inlays to find the gap that fits. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
-2. **Size presets and print profiles.** They need the results of the test prints.
+2. **Print profiles.** They need the results of the test prints.
 
 ## What the Data Supports
 
@@ -119,7 +119,6 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Tiles that fit the printer (`--tiles auto --bed 220x220x250`).** Chooses the smallest number of tiles that fit the bed, including the frame.
 - [x] **Whole labels on tiles.** The label, the arrow and the scale bar move along the frame, so that no cut runs through them.
 - [x] **Map data kept with the recipe (`--data konak-data.json`).** Saves the map, elevation and place data of a build. Later builds give the same model without a network.
-- [ ] **Size presets.** Named sets for a coaster, a desk piece, a wall medallion and a keychain, each with tested wall and frame values.
 
 ## 6. Easy to Use
 
@@ -175,6 +174,7 @@ Steps:
 | Idea | Reason |
 | :--- | :--- |
 | Textures and photorealistic facades | They do not survive a print at city scale. |
+| Size presets, such as a coaster or a keychain | A coaster has to be flat, and a city is not. At `40 mm`, a keychain shows only a few streets before the walls get too thin. Desk and wall pieces need no preset: the defaults, `--wall-mount` and a recipe cover them. |
 | Trees, vehicles and street furniture | Thinner than one extrusion width at common scales. |
 | Footpaths, stairs and cycleways | They would fill the ground between the buildings. The Paris area above has `54 km` of them. |
 | Google 3D Tiles or scraped map data | The license terms do not fit files that people store and share. |
