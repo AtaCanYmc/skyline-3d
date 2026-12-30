@@ -142,3 +142,10 @@ def test_automatic_tiles_never_replace_a_tile(tmp_path: Path) -> None:
             **PLACE, out=str(tmp_path / "c.stl"), tiles="auto", bed="100x100x100"
         )
     assert (tmp_path / "c-r2c1.stl").read_text() == "mine"
+
+
+def test_inlays_never_replace_existing_inlay_file(tmp_path: Path) -> None:
+    (tmp_path / "d-water.stl").write_text("mine")
+    with pytest.raises(ToolError, match="already exists"):
+        mcp_module.build_model(**PLACE, out=str(tmp_path / "d.stl"), layers=True, inlay_gap_mm=0.15)
+    assert (tmp_path / "d-water.stl").read_text() == "mine"

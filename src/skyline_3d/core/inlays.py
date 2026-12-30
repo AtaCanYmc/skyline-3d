@@ -95,8 +95,14 @@ def _pieces_and_pockets(
             continue
         pieces[name] = MultiPolygon(kept)
         around = _offset(pieces[name], gap_mm)
-        pocket = extract_polygonal(intersection(around, layer, grid_size=GRID_MM))
-        assert pocket is not None
+        pocket = (
+            None
+            if around is None
+            else extract_polygonal(intersection(around, layer, grid_size=GRID_MM))
+        )
+        if pocket is None:
+            del pieces[name]
+            continue
         pockets.append(pocket)
     if not pieces:
         raise ValueError(
@@ -108,23 +114,35 @@ def _pieces_and_pockets(
     grown = _offset(joined, MIN_WIDTH_MM / 2.0)
     closed = None if grown is None else _offset(grown, -MIN_WIDTH_MM / 2.0)
     buildings = union_all([building.geometry for building in city.buildings], grid_size=GRID_MM)
+    to_merge = [joined] if closed is None else [joined, closed]
     filled = extract_polygonal(
-        difference(union_all([joined, closed], grid_size=GRID_MM), buildings, grid_size=GRID_MM)
+        difference(union_all(to_merge, grid_size=GRID_MM), buildings, grid_size=GRID_MM)
     )
-    assert filled is not None
+    if filled is None:
+        raise ValueError(
+            "No water, park, road or route pocket remains outside the buildings. "
+            "Use a smaller --radius or a larger --width-mm."
+        )
     return pieces, filled
 
 
 def _solid(outline: Area, height: float) -> trimesh.Trimesh:
+    mesh: trimesh.Trimesh | None = None
     for seam_mm in (0.0, *SEAMS_MM):
         # A hole that touches the outline at one point pinches an edge until the piece shrinks.
-        shrunk = _offset(outline, -seam_mm)
-        assert shrunk is not None
+        shrunk = outline if seam_mm == 0.0 else _offset(outline, -seam_mm)
+        if shrunk is None:
+            break
         parts = shrunk.geoms if isinstance(shrunk, MultiPolygon) else [shrunk]
         solids = [extrude_polygon(part, z_bottom=0.0, height=height) for part in parts]
-        mesh = to_trimesh(Manifold.batch_boolean([s for s in solids if s is not None], OpType.Add))
+        valid = [s for s in solids if s is not None]
+        if not valid:
+            break
+        mesh = to_trimesh(Manifold.batch_boolean(valid, OpType.Add))
         if survives_file_roundtrip(mesh):
             break
+    if mesh is None:
+        raise RuntimeError("An inlay piece produced an empty mesh.")
     return mesh
 
 
