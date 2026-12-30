@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import multiprocessing
 import signal
 import sys
@@ -31,8 +32,8 @@ class Limits:
     memory_mb: int | None = None
 
     def __post_init__(self) -> None:
-        if self.seconds is not None and not self.seconds > 0.0:
-            raise ValueError("The time limit must be above 0.")
+        if self.seconds is not None and not (math.isfinite(self.seconds) and self.seconds > 0.0):
+            raise ValueError("The time limit must be a finite value above 0.")
         if self.memory_mb is None:
             return
         if not MEMORY_LIMIT_SUPPORTED:
@@ -78,7 +79,12 @@ def run(
                     f"Stopped after {limits.seconds:g} seconds, the limit of this server. "
                     "Try a smaller area."
                 )
-            if not receiver.poll(_POLL_SECONDS):
+            wait = (
+                _POLL_SECONDS
+                if deadline is None
+                else max(0.0, min(_POLL_SECONDS, deadline - time.monotonic()))
+            )
+            if not receiver.poll(wait):
                 continue
             try:
                 kind, value = receiver.recv()

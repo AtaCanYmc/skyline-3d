@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import mimetypes
 import os
 import shutil
@@ -480,6 +481,8 @@ def create_app(
     Build is called in a new process with the arguments of build_model(), so it must be a
     function of a module.
     """
+    if not math.isfinite(max_radius_m) or max_radius_m <= 0.0:
+        raise ValueError("The maximum radius must be a finite value above 0.")
     limits = limits or Limits(MAX_MINUTES * 60.0, MAX_MEMORY_MB)
 
     @asynccontextmanager
@@ -570,7 +573,7 @@ def create_app(
     ) -> dict[str, Any]:
         """Check an STL or 3MF file, sent as the body. Nothing is kept."""
         # A page of another website cannot send this type without asking the server first.
-        if request.headers.get("content-type", "").split(";")[0].strip() != UPLOAD_TYPE:
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != UPLOAD_TYPE:
             raise HTTPException(415, f"Send the file with the content type {UPLOAD_TYPE}.")
         with tempfile.TemporaryDirectory(prefix="skyline-3d-api-") as folder:
             path = Path(folder).resolve() / f"model.{format}"
@@ -653,9 +656,9 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         limits = Limits(args.max_minutes * 60.0, args.max_memory)
+        app = create_app(args.allowed_host or LOCAL_HOSTS, args.max_radius, limits)
     except ValueError as exc:
         parser.error(str(exc))
-    app = create_app(args.allowed_host or LOCAL_HOSTS, args.max_radius, limits)
     if args.openapi:
         print(json.dumps(app.openapi(), indent=2))
         return
