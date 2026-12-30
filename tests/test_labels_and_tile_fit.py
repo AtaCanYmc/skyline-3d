@@ -90,7 +90,7 @@ def test_invalid_beds(options: dict[str, str], message: str, tmp_path: Path) -> 
 def test_batch_protects_the_names_of_automatic_tiles(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    common = f'lat = {LAT}\nlon = {LON}\nradius = 200\ninput-osm = "{FIXTURE}"\n'
+    common = f'lat = {LAT}\nlon = {LON}\nradius = 200\ninput-osm = "{FIXTURE.as_posix()}"\n'
     first, second = tmp_path / "a.toml", tmp_path / "b.toml"
     first.write_text(common + 'out = "c.stl"\ntiles = "auto"\nbed = "100x100x100"\n')
     second.write_text(common + 'out = "c-r1c1.stl"\n')
