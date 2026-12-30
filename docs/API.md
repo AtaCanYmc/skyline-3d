@@ -54,6 +54,7 @@ docker run --rm --publish 127.0.0.1:8000:8000 \
 - `127.0.0.1` in `--publish` keeps the server on your own computer. Without it, other computers can reach the port.
 - The volume keeps downloaded map data when the container is replaced.
 - The server runs as a user without rights on the system. It writes only to `/tmp` and its cache.
+- The computer needs about the memory of the [command line](CLI.md#system-requirements).
 - Give the container more memory than `--max-memory`, or the system ends the whole server instead of one build.
 - There is no published image yet.
 

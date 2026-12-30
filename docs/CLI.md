@@ -29,6 +29,28 @@ skyline-3d --version
 
 On Windows, activate the environment with `.venv\Scripts\activate`.
 
+### System Requirements
+
+| Resource | Needed |
+| :--- | :--- |
+| System | 64-bit Linux, macOS or Windows. All three are tested. |
+| Memory | `1 GB` free for a radius up to `500 m`, `2 GB` up to `1500 m`, on the default width of `160 mm`. |
+| Disk | About `150 MB` for the package and its libraries, and a few megabytes per area for cached map data. |
+| Network | Only for areas that are not saved yet. See [Network, Cache and Privacy](#network-cache-and-privacy). |
+| Graphics card | Not used. The `.html` preview needs a browser with WebGL2. |
+
+Measured with Galata in Istanbul, a dense area, as a `3MF` with `--layers`. The computer was an Apple M5 Pro with cached map data, so expect longer times on older ones:
+
+| Radius | Time | Peak memory | File |
+| ---: | ---: | ---: | ---: |
+| `250 m` | `0.8 s` | `0.3 GB` | `0.6 MB` |
+| `500 m` | `2.3 s` | `0.8 GB` | `1.8 MB` |
+| `1000 m` | `4.2 s` | `1.4 GB` | `3.4 MB` |
+| `1500 m` | `5.7 s` | `1.3 GB` | `4.6 MB` |
+| `1500 m` with `--terrain` | `6.7 s` | `1.5 GB` | `7.4 MB` |
+
+Memory hardly grows above `1000 m`, because more buildings become too small to print and are left out. A larger `--width-mm` keeps more of them: `--radius 1000 --width-mm 400` needed `2.6 GB`. The first download of an area can take longer than the build.
+
 ## Commands
 
 | Command | Purpose |
