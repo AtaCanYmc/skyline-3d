@@ -1,5 +1,7 @@
 # skyline-3d
 
+![skyline-3d: OpenStreetMap verisinden 3D baskıya hazır şehir maketleri, Midtown Manhattan modeliyle](site/assets/social.png)
+
 [![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/skyline-3d?color=0f4a58)](https://pypi.org/project/skyline-3d/)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-0f4a58.svg)](LICENSE)
@@ -9,12 +11,10 @@
 
 `skyline-3d`, OpenStreetMap verisinden 3D baskıya hazır şehir maketi üretir. Bir yer adı veya koordinat ver; bu Python CLI ve kütüphanesi binaları, istersen sokak, su, park ve arazisiyle birlikte su geçirmez bir `STL` veya `3MF` dosyasına çevirir.
 
-![Galata Kulesi çevresinin beyaz binalar, gri yollar ve yeşil parklardan oluşan 3D modeli](docs/assets/galata.png)
-
-Görseldeki model şu komutla üretildi:
+Banner'daki model şu komutla üretilir:
 
 ```bash
-skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.3mf
+skyline-3d build --lat 40.7527 --lon -73.9772 --radius 350 --rotate 29 --layers --out manhattan.3mf
 ```
 
 ## İçindekiler
@@ -253,6 +253,7 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 | ![Konak'ın 3D modeli, parça anahtarları, palet menüsü ve baskı katmanı sürgüsü olan tarayıcı sayfası](docs/assets/preview-html.png) | ![Tepesi üzerindeki Galata'nın gölgeli görseli](docs/assets/preview-png.png) |
 | Güncel bir tarayıcıda ağ bağlantısı olmadan açılan tek dosya. Modeli çevir, yakınlaştır, baskı katmanlarında gezin, parçaları gizle ve paletleri dene. | `--palette` renkleriyle `1600 x 1200` görsel. |
 
+- `.html` sayfa kaç binanın haritada yükseklik bilgisi olmadığını yazar ve bunları işaretleyebilir.
 - `--preview city.svg` kuşbakışı plan çizer. Yüksekliği etiketten gelen binalar bu çizimde mavidir.
 - `inspect` her parçanın hacmini, en ince duvarı ve filament değişimine uygun düz seviyeleri yazar. Boyutu yazıcınla karşılaştırmak için `--bed 220x220x250` ekle.
 - `--engrave-credit` harita atfını, ölçeği ve koordinatları alt yüzeye kazır. Böylece bilgi nesneyle birlikte kalır.
@@ -445,6 +446,7 @@ Sunucu `http://localhost:8000` adresini dinler ve oturum açma istemez. Üretim 
 | `GET /models/{id}` | Durumunu, dosyalarını ve ölçülerini döndürür. |
 | `GET /models/{id}/files/{name}` | Bir dosyayı indirir. |
 | `GET /places?name=` | Yer adını arar. |
+| `POST /inspect` | `STL` veya `3MF` dosyasını denetler. |
 
 [API kılavuzu (İngilizce)](docs/API.md) bütün seçenekleri, hataları ve sınırları anlatır. [`bruno/`](bruno) klasöründe [Bruno](https://www.usebruno.com/) için hazır istekler var.
 
@@ -517,6 +519,7 @@ Ayrıntılı dokümanlar İngilizcedir.
 - [3D Baskı Kılavuzu](docs/PRINTING.md)
 - [Yol Haritası](docs/ROADMAP.md)
 - [ADR-0001: Manifold Geometri ve Boolean Birleştirme](docs/adr/0001-geometry-engine.md)
+- [ADR-0002: Eksik Bina Yükseklikleri İçin Kaynaklar](docs/adr/0002-building-height-sources.md)
 - [Güvenlik Politikası](SECURITY.md)
 
 ## Lisans ve Veri Atfı

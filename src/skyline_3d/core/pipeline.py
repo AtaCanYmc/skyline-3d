@@ -23,7 +23,7 @@ from skyline_3d.core.export import (
     validate_output_path,
     validate_parts,
 )
-from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
+from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh, estimated_roofs
 from skyline_3d.core.mesh_horizon import (
     FOOT_DEPTH_FACTOR,
     build_horizon_layers,
@@ -487,5 +487,17 @@ def build_model(
         render_preview_png(meshes, preview, colors=colors)
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
-        render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
+        estimated = None
+        if mode != "horizon":
+            estimated = estimated_roofs(city, base_mm=base_mm, style=style, ground=ground)
+        render_preview_html(
+            meshes,
+            preview,
+            colors=colors,
+            title=label or out.stem,
+            credit=credit,
+            heights=f". {city.building_count} buildings, {city.missing_height_count} of them "
+            "without a height in the map",
+            estimated=estimated,
+        )
     return replace(result, built=report, tiles=tile_reports)

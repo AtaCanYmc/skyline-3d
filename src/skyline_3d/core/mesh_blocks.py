@@ -454,6 +454,32 @@ def build_blocks_layers(
     return layers
 
 
+def estimated_roofs(
+    normalized: NormalizationResult,
+    *,
+    base_mm: float,
+    style: PlateStyle,
+    ground: Ground | None = None,
+) -> trimesh.Trimesh | None:
+    """Return the top surfaces of the buildings whose height is not in the map.
+
+    They lie where the finished model has them, so a preview can tell these buildings from
+    others that rise above them.
+    """
+    feet = building_feet(normalized.buildings, ground)
+    corners: list[np.ndarray] = []
+    for bldg, foot in zip(normalized.buildings, feet, strict=True):
+        if bldg.height_source != "default":
+            continue
+        for solid in building_solids(bldg, z_bottom=base_mm + foot, base_mm=base_mm + foot):
+            mesh = _manifold_to_trimesh(_to_plate_origin(solid, style, normalized.shape))
+            corners.append(mesh.triangles[mesh.face_normals[:, 2] > 1e-3])
+    if not corners:
+        return None
+    points = np.concatenate(corners).reshape(-1, 3)
+    return trimesh.Trimesh(points, np.arange(len(points)).reshape(-1, 3))
+
+
 def _build_mesh(
     normalized: NormalizationResult,
     *,

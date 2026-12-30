@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import inspect
+import io
 import json
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -48,7 +50,7 @@ def test_every_build_option_is_offered_with_its_default() -> None:
     fields = api.ModelRequest.model_fields
     # Paths on the server, and switches that make no sense for a client.
     server = {"out", "groups", "data", "input_osm", "cache_dir", "allow_non_manifold"}
-    server |= {"dry_run", "progress"}
+    server |= {"progress"}
     assert set(fields) - {"format", "area_name"} == set(options) - server
     for name in set(fields) & set(options) - {"lat", "lon", "highlight"}:
         assert fields[name].default == options[name].default, name
@@ -97,6 +99,75 @@ def test_files_can_disappear_while_they_are_requested(
     shutil.rmtree(folder, ignore_errors=True)
     assert client.get(f"/models/{job['id']}").json()["files"] == job["files"]
     assert client.get(url).status_code == 404
+
+
+def test_dry_run_reports_the_plan_without_files(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_mesh(*args: object, **kwargs: object) -> Any:
+        pytest.fail("A mesh was built.")
+
+    monkeypatch.setattr(pipeline, "build_blocks_mesh", no_mesh)
+    options = CENTER | {"dry_run": True, "format": "stl", "tiles": "auto", "bed": "100x100x250"}
+    job = _finish(client, client.post("/models", json=options))
+    assert (job["status"], job["files"]) == ("done", [])
+    result = job["result"]
+    assert result["building_count"] == 4
+    assert (result["scale"], result["size_mm"]) == (2500.0, [160.0, 160.0])
+    assert result["tile_grid"] == [2, 2]
+    assert "is_watertight" not in result
+
+
+BINARY = {"Content-Type": "application/octet-stream"}
+
+
+@pytest.mark.parametrize("suffix", ["stl", "3mf"])
+def test_inspect_reports_an_uploaded_file(client: TestClient, tmp_path: Path, suffix: str) -> None:
+    out = tmp_path / f"city.{suffix}"
+    built = core.build_model(
+        38.4237, 27.1428, out, radius_m=200, input_osm=FIXTURE, layers=suffix == "3mf"
+    )
+    url = f"/inspect?format={suffix}&bed=150x150x250"
+    answer = client.post(url, content=out.read_bytes(), headers=BINARY)
+    assert answer.status_code == 200, answer.text
+    report = answer.json()
+    assert report["is_watertight"] is True
+    assert report["volume_mm3"] == pytest.approx(built.report.volume_mm3, rel=1e-3)
+    assert report["print"]["fits_bed"] is False
+    assert "path" not in report
+
+
+def test_inspect_refuses_what_it_cannot_measure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def post(content: bytes, query: str = "format=stl", **headers: str) -> Any:
+        return client.post(f"/inspect?{query}", content=content, headers=BINARY | headers)
+
+    for content, query in ((b"", "format=stl"), (b"no mesh", "format=3mf"), (b"x", "format=obj")):
+        answer = post(content, query)
+        assert answer.status_code == 422, answer.text
+        assert "skyline-3d-api-" not in answer.text
+    assert "bed" in post(b"x", "format=stl&bed=big").json()["detail"].lower()
+    assert post(b"x", **{"Content-Type": "text/plain"}).status_code == 415
+    damaged = io.BytesIO()
+    with zipfile.ZipFile(damaged, "w") as archive:
+        archive.writestr("a", "1")
+        archive.writestr("b", "2")
+    content = damaged.getvalue()
+    last = content.rindex(b"PK\x01\x02")
+    answer = post(content[:last] + b"XXXX" + content[last + 4 :], "format=3mf")
+    assert answer.status_code == 422
+    assert "Could not read" in answer.json()["detail"]
+
+    monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 10)
+    assert post(b"x" * 11).status_code == 413
+
+    monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 10_000)
+    monkeypatch.setattr(api, "MAX_UNPACKED_BYTES", 1_000)
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("3D/3dmodel.model", b" " * 2_000)
+    assert "too large" in post(packed.getvalue(), "format=3mf").json()["detail"]
 
 
 def test_route_and_tiles(client: TestClient) -> None:
@@ -280,6 +351,7 @@ def test_command_prints_the_openapi_description(capsys: pytest.CaptureFixture[st
     paths = json.loads(capsys.readouterr().out)["paths"]
     assert set(paths) == {
         "/health",
+        "/inspect",
         "/places",
         "/models",
         "/models/{model_id}",

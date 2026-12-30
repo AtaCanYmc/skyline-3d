@@ -1,0 +1,64 @@
+meta {
+  name: Check a file
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/inspect?format=stl&bed=220x220x250
+  body: text
+  auth: none
+}
+
+params:query {
+  format: stl
+  bed: 220x220x250
+}
+
+headers {
+  Content-Type: application/octet-stream
+}
+
+body:text {
+  solid tetrahedron
+  facet normal 0 0 -1
+  outer loop
+  vertex 0 0 0
+  vertex 0 10 0
+  vertex 10 0 0
+  endloop
+  endfacet
+  facet normal 0 -1 0
+  outer loop
+  vertex 0 0 0
+  vertex 10 0 0
+  vertex 0 0 10
+  endloop
+  endfacet
+  facet normal -1 0 0
+  outer loop
+  vertex 0 0 0
+  vertex 0 0 10
+  vertex 0 10 0
+  endloop
+  endfacet
+  facet normal 1 1 1
+  outer loop
+  vertex 10 0 0
+  vertex 0 10 0
+  vertex 0 0 10
+  endloop
+  endfacet
+  endsolid tetrahedron
+}
+
+assert {
+  res.status: eq 200
+  res.body.is_watertight: eq true
+  res.body.triangle_count: eq 4
+  res.body.print.fits_bed: eq true
+}
+
+docs {
+  The body is the content of the file. This one is a small tetrahedron.
+}

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import tomllib
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -350,3 +352,65 @@ def test_skyline_that_touches_the_foot_in_one_point_stays_closed() -> None:
         mesh.merge_vertices()
         assert mesh.is_watertight
         assert mesh.volume > 0.0
+
+
+# --- Estimated heights in the 3D preview ---
+
+
+def _estimated_roofs(tmp_path: Path, elements: list[dict[str, Any]], **options: Any) -> np.ndarray:
+    """Build a model with a preview and return the triangles that the page can mark."""
+    source, page = tmp_path / "map.json", tmp_path / "model.html"
+    source.write_text(json.dumps({"elements": elements}), encoding="utf-8")
+    options = {"out": tmp_path / "c.stl", "radius_m": 200.0, "frame_mm": 5.0} | options
+    build_model(38.0005, 27.0, input_osm=source, preview=page, **options)
+    text = page.read_text(encoding="utf-8")
+    assert "2 buildings, 1 of them without a height in the map" in text
+    model = json.loads(text.split('type="application/json">')[1].split("</script>")[0])
+    mask, blob = model["estimated"], zlib.decompress(base64.b64decode(model["data"]))
+    points = np.frombuffer(blob, "<u2", mask["vertices"] * 3, mask["positionOffset"])
+    corners = np.frombuffer(blob, "<u4", mask["indices"], mask["indexOffset"])
+    return points.reshape(-1, 3)[corners].reshape(-1, 3, 3) * model["step"]
+
+
+def _square(number: int, west: float, **tags: str) -> dict[str, Any]:
+    ring = [(38.0, west), (38.0, west + 0.001), (38.001, west + 0.001), (38.001, west)]
+    points = [{"lat": lat, "lon": lon} for lat, lon in [*ring, ring[0]]]
+    return {
+        "type": "way",
+        "id": number,
+        "tags": {"building": "yes"} | {key.replace("__", ":"): tag for key, tag in tags.items()},
+        "geometry": points,
+    }
+
+
+@pytest.mark.parametrize("suffix", ["stl", "3mf"])
+def test_preview_marks_the_buildings_without_a_height(tmp_path: Path, suffix: str) -> None:
+    # The two buildings share a wall. The untagged one is in the east.
+    elements = [_square(1, 26.999, height="30"), _square(2, 27.0)]
+    out = tmp_path / f"city.{suffix}"
+    roofs = _estimated_roofs(tmp_path, elements, out=out, layers=suffix == "3mf")
+    # The frame moves the center to 85 mm. The default height is 9 m, on a base of 2.5 mm.
+    assert roofs.min(axis=(0, 1)) == pytest.approx((85.0, 62.8, 6.1), abs=0.1)
+    assert roofs.max(axis=(0, 1)) == pytest.approx((120.1, 107.2, 6.1), abs=0.1)
+    sides = np.cross(roofs[:, 1] - roofs[:, 0], roofs[:, 2] - roofs[:, 0])
+    assert abs(sides[:, 2]).sum() / 2 == pytest.approx(35.1 * 44.4, rel=0.01)
+
+
+def test_marked_roofs_stay_below_a_taller_roof_with_a_known_height(tmp_path: Path) -> None:
+    # Both cover the same ground. The page marks only what lies on top, so it needs the heights.
+    gable = _square(1, 27.0, height="30", roof__shape="gabled", roof__height="20")
+    roofs = _estimated_roofs(tmp_path, [gable, _square(2, 27.0)], default_height_m=20.0)
+    assert len(roofs)
+    assert roofs[:, :, 2] == pytest.approx(2.5 + 20.0 * 0.4, abs=0.01)
+
+
+def test_preview_has_nothing_to_mark_when_every_height_is_known(tmp_path: Path) -> None:
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    for element in payload["elements"]:
+        element.setdefault("tags", {})["height"] = "12"
+    source, page = tmp_path / "map.json", tmp_path / "model.html"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+    build_model(LAT, LON, tmp_path / "c.stl", radius_m=200.0, input_osm=source, preview=page)
+    text = page.read_text(encoding="utf-8")
+    assert '"estimated": null' in text
+    assert "0 of them without a height" in text

@@ -1,5 +1,7 @@
 # skyline-3d
 
+![skyline-3d: 3D printable city models from OpenStreetMap, with a model of Midtown Manhattan](site/assets/social.png)
+
 [![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/skyline-3d?color=0f4a58)](https://pypi.org/project/skyline-3d/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f4a58.svg)](LICENSE)
@@ -9,12 +11,10 @@
 
 `skyline-3d` makes 3D printable city models from OpenStreetMap. Give it a place name or a coordinate, and this Python CLI and library builds a watertight `STL` or `3MF` file of the buildings, with streets, water, parks and terrain if you like.
 
-![3D model of the area around Galata Tower with white buildings, grey roads and green parks](docs/assets/galata.png)
-
-This command produced the model in the image:
+This command produces the model in the banner:
 
 ```bash
-skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.3mf
+skyline-3d build --lat 40.7527 --lon -73.9772 --radius 350 --rotate 29 --layers --out manhattan.3mf
 ```
 
 ## Contents
@@ -253,6 +253,7 @@ While a build runs in a terminal, the current step and its elapsed time appear o
 | ![Browser page with a 3D model of Konak, switches for its parts, a palette menu and a slider for print layers](docs/assets/preview-html.png) | ![Shaded picture of Galata on its hill](docs/assets/preview-png.png) |
 | One file that opens in any current browser, without a network. Turn, zoom, step through the print layers, hide parts and try the palettes. | A `1600 x 1200` picture in the colors of `--palette`. |
 
+- The `.html` page tells how many buildings have no height in the map, and can mark them.
 - `--preview city.svg` draws a top-down plan. Buildings with a tagged height are blue in it.
 - `inspect` lists the volume of each part, the thinnest wall, and the flat levels that suit a filament change. Add `--bed 220x220x250` to check the size against your printer.
 - `--engrave-credit` puts the map credit, the scale and the coordinates on the underside, so they stay with the object.
@@ -445,6 +446,7 @@ The server listens on `http://localhost:8000` and has no login. A build runs as 
 | `GET /models/{id}` | Returns its state, files and metrics. |
 | `GET /models/{id}/files/{name}` | Downloads a file. |
 | `GET /places?name=` | Looks up a place name. |
+| `POST /inspect` | Checks an `STL` or `3MF` file. |
 
 The [API guide](docs/API.md) lists every option, the errors and the limits. The folder [`bruno/`](bruno) has ready requests for [Bruno](https://www.usebruno.com/).
 
@@ -515,6 +517,7 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [3D printing guide](docs/PRINTING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [ADR-0001: Manifold geometry and boolean union](docs/adr/0001-geometry-engine.md)
+- [ADR-0002: Sources for missing building heights](docs/adr/0002-building-height-sources.md)
 - [Security policy](SECURITY.md)
 
 ## License and Data Credit

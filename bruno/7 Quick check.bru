@@ -1,0 +1,35 @@
+meta {
+  name: Quick check
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/models
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "lat": 38.4237,
+    "lon": 27.1428,
+    "radius_m": 200,
+    "tiles": "auto",
+    "bed": "100x100x250",
+    "dry_run": true
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.id: isString
+}
+
+script:post-response {
+  bru.setVar("planId", res.getBody().id);
+}
+
+docs {
+  Loads the map data and reports the plan, without a model or files.
+}

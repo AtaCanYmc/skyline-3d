@@ -122,8 +122,14 @@ def render_preview_html(
     colors: dict[str, str],
     title: str,
     credit: str,
+    heights: str = "",
+    estimated: trimesh.Trimesh | None = None,
 ) -> Path:
-    """Write one self-contained page that shows the model in 3D without a network."""
+    """Write one self-contained page that shows the model in 3D without a network.
+
+    Heights is added to the size and tells where the heights come from. Estimated holds
+    the top surfaces of the buildings whose height is not in the map. The page can mark them.
+    """
     if not layers:
         raise ValueError("Cannot render HTML preview for an empty model.")
     bounds = np.array([mesh.bounds for mesh in layers.values()])
@@ -135,17 +141,20 @@ def render_preview_html(
     # 16-bit coordinates keep the page small and are finer than any printer.
     step = max_extent / 65535.0
     blob = bytearray()
-    entries = []
-    for name, mesh in layers.items():
+
+    def add(mesh: trimesh.Trimesh) -> dict[str, int]:
         positions = np.clip(np.round((mesh.vertices - low) / step), 0, 65535).astype("<u2")
-        entry: dict[str, Any] = {"name": name, "color": hex_to_rgb(colors[name])}
-        entry |= {"vertices": len(positions), "indices": int(mesh.faces.size)}
-        entry["positionOffset"] = len(blob)
-        blob += positions.tobytes()
-        blob += b"\0" * (-len(blob) % 4)
-        entry["indexOffset"] = len(blob)
-        blob += mesh.faces.astype("<u4").tobytes()
-        entries.append(entry)
+        entry = {"vertices": len(positions), "indices": int(mesh.faces.size)}
+        for key, values in (("positionOffset", positions), ("indexOffset", mesh.faces)):
+            blob.extend(b"\0" * (-len(blob) % 4))
+            entry[key] = len(blob)
+            blob.extend(values.astype("<u2" if key == "positionOffset" else "<u4").tobytes())
+        return entry
+
+    entries: list[dict[str, Any]] = []
+    for name, mesh in layers.items():
+        entries.append({"name": name, "color": hex_to_rgb(colors[name]), **add(mesh)})
+    mask = None if estimated is None else add(estimated)
     yaw, pitch = view_angles(size)
     model = {
         "size": size.tolist(),
@@ -153,6 +162,7 @@ def render_preview_html(
         "yaw": yaw,
         "pitch": pitch,
         "layers": entries,
+        "estimated": mask,
         "palettes": {
             palette: {name: hex_to_rgb(tones.get(name, colors[name])) for name in layers}
             for palette, tones in PALETTES.items()
@@ -161,7 +171,7 @@ def render_preview_html(
     }
     page = Template(_TEMPLATE.read_text(encoding="utf-8")).substitute(
         title=html.escape(title),
-        details=f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm",
+        details=html.escape(f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm{heights}"),
         credit=html.escape(credit),
         model=json.dumps(model).replace("</", "<\\/"),
     )
