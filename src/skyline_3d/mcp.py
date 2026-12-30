@@ -21,10 +21,11 @@ server = MCPServer("skyline-3d", version=__version__)
 
 @server.tool()
 def build_model(
-    lat: float,
-    lon: float,
     out: str,
-    radius_m: float = 500.0,
+    lat: float | None = None,
+    lon: float | None = None,
+    radius_m: float | None = None,
+    area: str | None = None,
     width_mm: float = 160.0,
     base_mm: float = 2.5,
     z_scale: float = 1.0,
@@ -33,6 +34,9 @@ def build_model(
     shape: Literal["square", "circle", "octagon"] = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
+    sublabel: str | None = None,
+    north_arrow: bool = False,
+    scale_bar: bool = False,
     wall_mount: bool = False,
     engrave_credit: bool = False,
     terrain: bool = False,
@@ -62,6 +66,10 @@ def build_model(
     `rotate_deg` turns the city clockwise on the base. `route` is the path of a GPX file whose
     tracks are raised on the ground. `highlight` lists OSM ids such as "way/123" of buildings that
     become their own part, which needs `layers` and .3mf. Use `find_place` for coordinates and ids.
+    `radius_m` is 500 by default. `area` is the path of a GeoJSON file with a polygon in WGS84,
+    such as a district, that becomes the outline of the plate. It replaces `lat`, `lon`, `radius_m`
+    and `shape`, and takes no text on the frame. `sublabel` is a second line below `label` and
+    needs `frame_mm` of 9 or more. `north_arrow` and `scale_bar` go on the upper side of the frame.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
@@ -76,6 +84,7 @@ def build_model(
             lon,
             path,
             radius_m=radius_m,
+            area=None if area is None else Path(area).expanduser().resolve(),
             width_mm=width_mm,
             base_mm=base_mm,
             z_scale=z_scale,
@@ -84,6 +93,9 @@ def build_model(
             shape=shape,
             frame_mm=frame_mm,
             label=label,
+            sublabel=sublabel,
+            north_arrow=north_arrow,
+            scale_bar=scale_bar,
             wall_mount=wall_mount,
             engrave_credit=engrave_credit,
             preview=preview_path,

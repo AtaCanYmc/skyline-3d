@@ -147,6 +147,27 @@ skyline-3d build --place "Galata Tower" --radius 400 --layers --terrain \
 
 Görsellerdeki yürüyüş uydurmadır.
 
+### Kaide Olarak Bir İlçe
+
+| `--area` | `--sublabel --north-arrow --scale-bar` |
+| :---: | :---: |
+| ![Sınırı boyunca kesilmiş İstanbul Bereketzade mahallesi ve Galata Kulesi](docs/assets/area-district.png) | ![Çerçevesinde iki satır yazı, kuzey oku ve ölçek çubuğu olan yuvarlak Konak modeli](docs/assets/frame-marks.png) |
+| Kaide bir ilçenin sınırını veya bir adanın kıyısını izler. | Çerçevede ikinci satıra, gerçek kuzeye ve ölçeğe yer var. |
+
+```bash
+skyline-3d build --area district.geojson --layers --terrain \
+  --frame --wall-mount --base-mm 5 --out district.3mf
+
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circle \
+  --frame 10 --label "Konak" --sublabel "38.419N 27.129E" \
+  --north-arrow --scale-bar --palette night --out konak-round.3mf
+```
+
+- `--area`, WGS84 koordinatlı bir `GeoJSON` dosyasındaki poligonları okur. Poligonu [geojson.io](https://geojson.io/) üzerinde çizebilir veya bir sınırı [Overpass Turbo](https://overpass-turbo.eu/) ile dışa aktarabilirsin.
+- Merkezi ve ölçeği alan belirler. `--width-mm` alanın uzun kenarıdır, alan en çok `40 km` genişliğinde olabilir.
+- Birbirine değen poligonlar birleşir. Ayrı parçalardan yalnızca en büyüğü kullanılır, delikler doldurulur. Modelde `2 mm`den ince kalan boyunlar çıkarılır.
+- Alanın çevresindeki çerçeve düz duvarlıdır ve yazı taşımaz.
+
 ### Önizleme ve Baskı Kontrolleri
 
 | `--preview city.html` | `--preview city.png` |
@@ -164,9 +185,10 @@ Görsellerdeki yürüyüş uydurmadır.
 
 | Bayrak | Açıklama | Varsayılan |
 | :--- | :--- | :--- |
-| `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place` yoksa zorunlu |
-| `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place` yoksa zorunlu |
+| `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
+| `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
 | `--place` | `--lat` ve `--lon` yerine merkez olarak kullanılacak yer adı. | Yok |
+| `--area` | Poligonu kaidenin dış hattı olacak `GeoJSON` dosyası. `--lat`, `--lon`, `--place`, `--radius` ve `--shape` yerine geçer. | Yok |
 | `--geocoder-url` | `--place` için Nominatim arama adresi. | Herkese açık OpenStreetMap sunucusu |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
 | `--radius` | Kare alanın yarım kenar uzunluğu, metre. | `500` |
@@ -186,6 +208,9 @@ Görsellerdeki yürüyüş uydurmadır.
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
+| `--sublabel` | `--label` altında daha küçük ikinci satır. `--frame 9` veya üzeri gerektirir. | Yok |
+| `--north-arrow` | Çerçevenin üst şeridinde gerçek kuzeyi gösteren kabartma ok. `--frame 5` veya üzeri gerektirir. | Kapalı |
+| `--scale-bar` | Çerçevenin üst şeridinde kabartma ölçek çubuğu. `--frame 5` veya üzeri gerektirir. | Kapalı |
 | `--wall-mount` | Arkaya askı deliği açar. `--base-mm 5` veya üzeri gerektirir. | Kapalı |
 | `--terrain` | Düz kaide yerine zemini yükseklik verisinden biçimlendirir. | Kapalı |
 | `--terrain-scale` | Yalnızca zemin için ek dikey ölçek. `--z-scale` ile çarpılır. | `1.0` |
@@ -203,7 +228,7 @@ Görsellerdeki yürüyüş uydurmadır.
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` ve `--highlight` ile birlikte kullanılamaz.
+`horizon`; `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` ve `--highlight` ile birlikte kullanılamaz.
 
 ### `skyline-3d inspect`
 

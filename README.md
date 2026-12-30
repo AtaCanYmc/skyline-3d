@@ -147,6 +147,27 @@ skyline-3d build --place "Galata Tower" --radius 400 --layers --terrain \
 
 The walk in the images is invented.
 
+### A District as the Base
+
+| `--area` | `--sublabel --north-arrow --scale-bar` |
+| :---: | :---: |
+| ![The Bereketzade district of Istanbul, cut out along its border, with Galata Tower](docs/assets/area-district.png) | ![Round Konak model with two lines of text, a north arrow and a scale bar on the frame](docs/assets/frame-marks.png) |
+| The base follows the border of a district or the shore of an island. | The frame has room for a second line, true north and a scale. |
+
+```bash
+skyline-3d build --area district.geojson --layers --terrain \
+  --frame --wall-mount --base-mm 5 --out district.3mf
+
+skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circle \
+  --frame 10 --label "Konak" --sublabel "38.419N 27.129E" \
+  --north-arrow --scale-bar --palette night --out konak-round.3mf
+```
+
+- `--area` reads polygons from a `GeoJSON` file in WGS84. You can draw one on [geojson.io](https://geojson.io/) or export a boundary from [Overpass Turbo](https://overpass-turbo.eu/).
+- The area sets the center and the scale. `--width-mm` is its longer side, and it can be up to `40 km` across.
+- Polygons that touch become one. Of separate pieces only the largest is used, and holes are filled. Necks thinner than `2 mm` on the model are removed.
+- The frame around an area has straight walls and carries no text.
+
 ### Previews and Print Checks
 
 | `--preview city.html` | `--preview city.png` |
@@ -164,9 +185,10 @@ The walk in the images is invented.
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
-| `--lat` | Center latitude, WGS84 degrees. | Required without `--place` |
-| `--lon` | Center longitude, WGS84 degrees. | Required without `--place` |
+| `--lat` | Center latitude, WGS84 degrees. | Required without `--place` or `--area` |
+| `--lon` | Center longitude, WGS84 degrees. | Required without `--place` or `--area` |
 | `--place` | Place name to use as the center, instead of `--lat` and `--lon`. | None |
+| `--area` | `GeoJSON` file with a polygon that becomes the outline of the base. Replaces `--lat`, `--lon`, `--place`, `--radius` and `--shape`. | None |
 | `--geocoder-url` | Nominatim search URL for `--place`. | Public OpenStreetMap server |
 | `--out` | Output path: `.stl` or `.3mf`. | Required |
 | `--radius` | Half the side length of the square area, in meters. | `500` |
@@ -186,6 +208,9 @@ The walk in the images is invented.
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
+| `--sublabel` | Smaller second line below `--label`. Requires `--frame 9` or more. | None |
+| `--north-arrow` | Raised arrow to true north on the upper frame strip. Requires `--frame 5` or more. | Off |
+| `--scale-bar` | Raised scale bar on the upper frame strip. Requires `--frame 5` or more. | Off |
 | `--wall-mount` | Cuts a keyhole into the back. Requires `--base-mm 5` or more. | Off |
 | `--terrain` | Shapes the ground from elevation data instead of a flat base. | Off |
 | `--terrain-scale` | Extra vertical scale for the ground only. Multiplies with `--z-scale`. | `1.0` |
@@ -203,7 +228,7 @@ The walk in the images is invented.
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--frame`, `--label`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` or `--highlight`.
+`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` or `--highlight`.
 
 ### `skyline-3d inspect`
 

@@ -22,11 +22,15 @@ from skyline_3d.core.plate import (
     FRAME_RISE_MM,
     LABEL_RISE_MM,
     PlateStyle,
+    Shape,
     back_text_geometry,
     build_frame_body,
     build_keyhole,
     city_area,
+    keyhole_area,
+    keyhole_place,
     label_geometry,
+    marks_geometry,
     plate_outline,
     route_area,
     validate_plate_style,
@@ -37,13 +41,16 @@ logger = logging.getLogger(__name__)
 
 # Seam widths tried in order. A seam can, rarely, line up two unrelated corners into a
 # pinched edge; a different width moves them apart.
-SEAMS_MM = (0.005, 0.008, 0.013)
+SEAMS_MM = (0.005, 0.008, 0.013, 0.021)
 # Shorter edges come from almost equal surfaces and can close up when a file is read.
 # Later attempts remove longer ones, up to the seam width.
-MIN_EDGES_MM = (0.0005, 0.002, 0.005)
+MIN_EDGES_MM = (0.0005, 0.002, 0.005, 0.008)
 _STEP_OVERLAP_MM = 0.1
+_RIM_REACH_MM = 0.06
 PARK_HEIGHT_MM = 0.3
 ROUTE_HEIGHT_MM = 0.6
+# Cutting one building with another can leave flakes that are far too small to print.
+MIN_PIECE_MM3 = 0.01
 
 
 def _iter_polygons(geom: Polygon | MultiPolygon | None) -> Iterable[Polygon]:
@@ -214,6 +221,13 @@ def _ground_solid(ground: Ground, *, base_mm: float) -> Manifold:
     return Manifold.batch_boolean(steps, OpType.Add)
 
 
+def _without_flakes(solid: Manifold) -> Manifold:
+    """Drop loose pieces that are too small to print."""
+    pieces = solid.decompose()
+    kept = [piece for piece in pieces if piece.volume() >= MIN_PIECE_MM3]
+    return solid if len(kept) == len(pieces) else Manifold.batch_boolean(kept, OpType.Add)
+
+
 @dataclass(frozen=True, slots=True)
 class _Site:
     """The surface that layers follow: a flat plate, or the ground above it."""
@@ -223,6 +237,35 @@ class _Site:
     seam_mm: float
     ground: Ground | None = None
     solid: Manifold | None = None
+    outline: Polygon | None = None
+
+    def water_cut(
+        self, geom: Polygon | MultiPolygon | None, *, depth: float, grow: float
+    ) -> Manifold | None:
+        """Return everything above the water bed, to be removed from the plate.
+
+        The city area ends just inside a curved outline. The cut goes on to the outside, or a wall
+        of a few microns would stay between the water and the edge.
+        """
+        cut = self.water(geom, depth=depth, above=None, grow=grow)
+        if cut is None or self.outline is None:
+            return cut
+        rim = self.clip_box.boundary.buffer(_RIM_REACH_MM / 5.0)
+        solids = [cut]
+        # One level per group of water, as in water().
+        for group in [geom] if self.ground is None else water_groups(geom):
+            level = 0.0 if self.ground is None else self.ground.range_below(group)[0]
+            # Grown from the water itself, so the two cuts overlap and never meet at one point.
+            # It follows the seam, so that the next attempt moves its corners too.
+            distance = _RIM_REACH_MM + grow * self.seam_mm
+            reach = group.intersection(rim).buffer(distance, quad_segs=2)
+            outside = extract_polygonal(set_precision(reach, GRID_MM))
+            for poly in _iter_polygons(outside):
+                low = self.base_mm + level - depth
+                solid = extrude_polygon(poly, z_bottom=low, height=self.ceiling_mm - low)
+                if solid is not None:
+                    solids.append(solid)
+        return Manifold.batch_boolean(solids, OpType.Add)
 
     def slab(
         self, geom: Polygon | MultiPolygon | None, *, low: float, high: float, grow: float
@@ -309,9 +352,15 @@ def _build_plate(
             )
             plate = surface ^ column
     if style.wall_mount:
-        plate = plate - build_keyhole(normalized.width_mm)
+        keyhole = keyhole_place(normalized.shape, normalized.width_mm)
+        plate = plate - build_keyhole(keyhole)
     if style.back_text:
-        text = back_text_geometry(style.back_text, normalized.width_mm)
+        room = None
+        if isinstance(normalized.shape, Polygon):
+            room = outline
+            if style.wall_mount:
+                room = room.difference(keyhole_area(keyhole))
+        text = back_text_geometry(style.back_text, normalized.width_mm, room=room)
         letters = [
             extrude_polygon(poly, z_bottom=-1.0, height=BACK_TEXT_DEPTH_MM + 1.0)
             for poly in _iter_polygons(text)
@@ -329,27 +378,44 @@ def _build_trim(
     outline = plate_outline(normalized.shape, normalized.width_mm)
     opening = outline.buffer(-FRAME_OVERLAP_MM, join_style="mitre") if fused else outline
     top = base_mm + FRAME_RISE_MM
-    body = build_frame_body(outline, frame_mm=style.frame_mm, base_mm=base_mm)
+    if isinstance(normalized.shape, Polygon):
+        # The hull of a chamfered block would fill the bays of a free outline.
+        rim = Polygon(outline.buffer(style.frame_mm).exterior)
+        body = extrude_polygon(set_precision(rim, GRID_MM), z_bottom=0.0, height=top)
+    else:
+        body = build_frame_body(outline, frame_mm=style.frame_mm, base_mm=base_mm)
     trim = {"frame": body - extrude_polygon(opening, z_bottom=-1.0, height=top + 2.0)}
+    texts = []
+    if style.has_text and isinstance(normalized.shape, Polygon):
+        raise ValueError("Text needs a frame with a named shape. It cannot be used with --area.")
     if style.label is not None:
-        text = label_geometry(
-            style.label,
-            shape=normalized.shape,
-            width_mm=normalized.width_mm,
-            frame_mm=style.frame_mm,
+        texts.append(
+            label_geometry(
+                style.label,
+                shape=normalized.shape,
+                width_mm=normalized.width_mm,
+                frame_mm=style.frame_mm,
+                sublabel=style.sublabel,
+            )
         )
+    if style.north_deg is not None or style.bar_mm_per_m is not None:
+        texts.append(marks_geometry(style, shape=normalized.shape, width_mm=normalized.width_mm))
+    if texts:
         embed = 0.2 if fused else 0.0
         letters = [
             extrude_polygon(poly, z_bottom=top - embed, height=LABEL_RISE_MM + embed)
+            for text in texts
             for poly in _iter_polygons(text)
         ]
         trim["label"] = Manifold.batch_boolean([s for s in letters if s is not None], OpType.Add)
     return trim
 
 
-def _to_plate_origin(solid: Manifold, style: PlateStyle) -> Manifold:
-    """Move the corner of a framed plate back to the origin."""
-    return solid.translate((style.frame_mm, style.frame_mm, 0.0)) if style.frame_mm else solid
+def _to_plate_origin(solid: Manifold, style: PlateStyle, shape: Shape) -> Manifold:
+    """Move the corner of a framed or free plate back to the origin."""
+    west, south = shape.bounds[:2] if isinstance(shape, Polygon) else (0.0, 0.0)
+    x, y = style.frame_mm - west, style.frame_mm - south
+    return solid.translate((x, y, 0.0)) if x or y else solid
 
 
 def build_blocks_mesh(
@@ -411,12 +477,15 @@ def _build_mesh(
 ) -> trimesh.Trimesh:
     base_plate, surface = _build_plate(normalized, base_mm=base_mm, style=style, ground=ground)
     clip_box = city_area(normalized.shape, normalized.width_mm)
-    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface)
+    outline = None
+    if normalized.shape != "square":
+        outline = plate_outline(normalized.shape, normalized.width_mm)
+    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface, outline)
 
     # Each layer grows by its own number of seams. With equal growth, the corner of a building
     # and the corner of a recess could end in the same vertical line and pinch it.
     # Carve water and road recesses into the base plate for single-color relief readability.
-    water_cut = site.water(normalized.water, depth=min(0.6, base_mm * 0.4), above=None, grow=2.0)
+    water_cut = site.water_cut(normalized.water, depth=min(0.6, base_mm * 0.4), grow=2.0)
     if water_cut is not None:
         base_plate = base_plate - water_cut
 
@@ -464,7 +533,7 @@ def _build_mesh(
     if fused.is_empty():
         raise RuntimeError("Manifold boolean union produced an empty mesh.")
 
-    return to_trimesh(_to_plate_origin(fused, style), min_edge_mm)
+    return to_trimesh(_to_plate_origin(fused, style, normalized.shape), min_edge_mm)
 
 
 def _build_layers(
@@ -478,7 +547,10 @@ def _build_layers(
 ) -> dict[str, trimesh.Trimesh]:
     base_plate, surface = _build_plate(normalized, base_mm=base_mm, style=style, ground=ground)
     clip_box = city_area(normalized.shape, normalized.width_mm)
-    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface)
+    outline = None
+    if normalized.shape != "square":
+        outline = plate_outline(normalized.shape, normalized.width_mm)
+    site = _Site(base_mm, clip_box, seam_overlap_mm, ground, surface, outline)
 
     # Inlays shrink by the seam width so parts touching at one point separate instead of
     # sharing a non-manifold edge.
@@ -487,12 +559,7 @@ def _build_layers(
     water_depth_mm = min(0.6, base_mm * 0.4)
     water_inlay = site.water(normalized.water, depth=water_depth_mm, above=0.0, grow=-1.0)
     if water_inlay is not None:
-        if ground is None:
-            base_plate = base_plate - water_inlay
-        else:
-            base_plate = base_plate - site.water(
-                normalized.water, depth=water_depth_mm, above=None, grow=-1.0
-            )
+        base_plate = base_plate - site.water_cut(normalized.water, depth=water_depth_mm, grow=-1.0)
         solids["water"] = water_inlay
 
     road_inlay = site.slab(normalized.roads, low=-min(0.3, base_mm * 0.25), high=0.0, grow=-1.0)
@@ -539,11 +606,11 @@ def _build_layers(
             continue
         fused = Manifold.batch_boolean(group, OpType.Add)
         cut = [fused, *below_ground, *cutters[name]]
-        solid = Manifold.batch_boolean(cut, OpType.Subtract)
+        solid = _without_flakes(Manifold.batch_boolean(cut, OpType.Subtract))
         if not solid.is_empty():
             solids[name] = solid
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))
     return {
-        name: to_trimesh(_to_plate_origin(solid, style), min_edge_mm)
+        name: to_trimesh(_to_plate_origin(solid, style, normalized.shape), min_edge_mm)
         for name, solid in solids.items()
     }

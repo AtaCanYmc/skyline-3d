@@ -20,6 +20,7 @@ from skyline_3d.core import (
 )
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
+from skyline_3d.core.pipeline import DEFAULT_RADIUS_M
 from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
 from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
@@ -87,8 +88,15 @@ def _build_parser() -> argparse.ArgumentParser:
     build_p.add_argument(
         "--radius",
         type=float,
-        default=500.0,
-        help="Search radius in meters (default: 500).",
+        default=None,
+        help=f"Half the side length of the area in meters (default: {DEFAULT_RADIUS_M:g}).",
+    )
+    build_p.add_argument(
+        "--area",
+        type=Path,
+        default=None,
+        help="Use the polygon of a GeoJSON file, such as a district or an island, as the base. "
+        "Replaces --lat, --lon, --place, --radius and --shape.",
     )
     build_p.add_argument(
         "--mode",
@@ -134,6 +142,21 @@ def _build_parser() -> argparse.ArgumentParser:
         "--label",
         default=None,
         help="Raised text on the lower frame strip. Requires --frame.",
+    )
+    build_p.add_argument(
+        "--sublabel",
+        default=None,
+        help="Smaller second line below --label. Requires --frame 9 or more.",
+    )
+    build_p.add_argument(
+        "--north-arrow",
+        action="store_true",
+        help="Raised north arrow on the upper frame strip. Requires --frame.",
+    )
+    build_p.add_argument(
+        "--scale-bar",
+        action="store_true",
+        help="Raised scale bar on the upper frame strip. Requires --frame.",
     )
     build_p.add_argument(
         "--terrain",
@@ -305,11 +328,15 @@ def _format_checks(checks: PrintReport, bed: str | None) -> str:
     return "\n".join(lines)
 
 
-def _resolve_center(args: argparse.Namespace) -> tuple[float, float]:
+def _resolve_center(args: argparse.Namespace) -> tuple[float | None, float | None]:
     """Return the coordinates, after looking up a place name and showing the match."""
+    if args.area is not None:
+        if args.place is not None:
+            raise ValueError("Use either --area or --place, not both.")
+        return args.lat, args.lon
     if args.place is None:
         if args.lat is None or args.lon is None:
-            raise ValueError("Set the center with --lat and --lon, or with --place.")
+            raise ValueError("Set the center with --lat and --lon, with --place or with --area.")
         return args.lat, args.lon
     if args.lat is not None or args.lon is not None:
         raise ValueError("Use either --place or --lat and --lon, not both.")
@@ -331,6 +358,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         lon,
         args.out,
         radius_m=args.radius,
+        area=args.area,
         width_mm=args.width_mm,
         base_mm=args.base_mm,
         min_wall_mm=args.min_wall_mm,
@@ -343,6 +371,9 @@ def _cmd_build(args: argparse.Namespace) -> int:
         shape=args.shape,
         frame_mm=args.frame,
         label=args.label,
+        sublabel=args.sublabel,
+        north_arrow=args.north_arrow,
+        scale_bar=args.scale_bar,
         wall_mount=args.wall_mount,
         engrave_credit=args.engrave_credit,
         terrain=args.terrain,
@@ -363,6 +394,17 @@ def _cmd_build(args: argparse.Namespace) -> int:
         allow_non_manifold=args.allow_non_manifold,
     )
     print(_format_report(result.report))
+    if result.area is not None:
+        area = result.area
+        dropped = area.piece_count - 1
+        note = ""
+        if dropped:
+            pieces = "piece was" if dropped == 1 else "pieces were"
+            note = f". {dropped} smaller {pieces} left out"
+        print(
+            f"Area:       {2.0 * area.radius_m:.0f} m across, center {area.lat:.6f}, "
+            f"{area.lon:.6f}{note}"
+        )
     print(
         f"Buildings:  {result.city.building_count} "
         f"(filtered: {result.city.filtered_count}, "

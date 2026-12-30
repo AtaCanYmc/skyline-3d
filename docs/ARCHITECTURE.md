@@ -62,6 +62,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - `roofs.py` describes a roof as a convex envelope over the whole footprint, before clipping. The roof height comes from `roof:height`, `roof:levels` or `roof:angle`, or is estimated from the width of the building.
 - Piers, `man_made=bridge` areas and roads tagged `bridge` are cut out of the water layer, so the base shows through as a deck.
 - `CityGrid` in `projection.py` is the only place that converts between WGS84 and the plate. `--rotate` turns this grid, so the search area, the map and the elevation samples always agree.
+- `area.py` reads the outline of the base from a `GeoJSON` file. The square around the area is the search area, so everything after this step works as for a square base and is clipped to the outline.
 - `route.py` reads `GPX` files. The route is simplified, widened and clipped, then buildings are cut out of it. Parks make room for the route.
 - `--highlight` marks buildings by OSM id after overlaps are resolved. An id that is not on the base is an error.
 - `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
@@ -75,6 +76,8 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - The route stands `0.6 mm` above the ground. In a single solid it reaches down to the bed of the water that it crosses.
 - Highlighted buildings become the `highlight` part. Where solids overlap, it stays complete and `buildings` is cut one seam wider.
 - `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed.
+- A free outline can be concave, so its frame is the grown outline with straight walls. The keyhole goes above the center of gravity, and the engraved credit shrinks until it fits.
+- Water that reaches a curved edge is cut slightly beyond it. The city area ends just inside the outline, and a wall of a few microns would stay there otherwise.
 - `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
 
