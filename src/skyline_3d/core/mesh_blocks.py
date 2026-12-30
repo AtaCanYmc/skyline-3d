@@ -221,7 +221,7 @@ def _ground_solid(ground: Ground, *, base_mm: float) -> Manifold:
     return Manifold.batch_boolean(steps, OpType.Add)
 
 
-def _without_flakes(solid: Manifold) -> Manifold:
+def without_flakes(solid: Manifold) -> Manifold:
     """Drop loose pieces that are too small to print."""
     pieces = solid.decompose()
     kept = [piece for piece in pieces if piece.volume() >= MIN_PIECE_MM3]
@@ -606,7 +606,7 @@ def _build_layers(
             continue
         fused = Manifold.batch_boolean(group, OpType.Add)
         cut = [fused, *below_ground, *cutters[name]]
-        solid = _without_flakes(Manifold.batch_boolean(cut, OpType.Subtract))
+        solid = without_flakes(Manifold.batch_boolean(cut, OpType.Subtract))
         if not solid.is_empty():
             solids[name] = solid
     solids.update(_build_trim(normalized, base_mm=base_mm, style=style, fused=False))

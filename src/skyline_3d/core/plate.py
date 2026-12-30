@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from manifold3d import Manifold
-from shapely import prepare, set_precision, union_all
+from shapely import affinity, prepare, set_precision, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 
 from skyline_3d.core.geometry import GRID_MM, extract_polygonal
@@ -104,6 +104,15 @@ def plate_outline(shape: Shape, width_mm: float) -> Polygon:
         ]
     )
     return set_precision(octagon, GRID_MM)
+
+
+def solid_area(shape: Shape, width_mm: float, frame_mm: float) -> Polygon:
+    """Return the area of the finished model where the base has its full thickness."""
+    outline = plate_outline(shape, width_mm)
+    west, south = outline.bounds[:2] if isinstance(shape, Polygon) else (0.0, 0.0)
+    if frame_mm > 0.0:
+        outline = outline.buffer(frame_mm - _chamfer_mm(frame_mm))
+    return affinity.translate(outline, frame_mm - west, frame_mm - south)
 
 
 def city_area(shape: Shape, width_mm: float) -> Polygon:

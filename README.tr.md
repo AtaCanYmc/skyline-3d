@@ -168,6 +168,47 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 - Birbirine değen poligonlar birleşir. Ayrı parçalardan yalnızca en büyüğü kullanılır, delikler doldurulur. Modelde `2 mm`den ince kalan boyunlar çıkarılır.
 - Alanın çevresindeki çerçeve düz duvarlıdır ve yazı taşımaz.
 
+### Karolara Bölünmüş Büyük Modeller
+
+![Birbirinden ayrılmış altı karodan oluşan Galata modeli](docs/assets/galata-tiles.png)
+
+```bash
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
+  --width-mm 360 --base-mm 6 --frame 10 --label "Galata" \
+  --tiles 2x3 --tile-holes 1.9x6 --out galata.3mf
+```
+
+- `--tiles 2x3` biten modeli 2 sütun ve 3 satıra böler, karo başına bir dosya yazar: `galata-r1c1.3mf` sol üst karodur. Binalar, sokaklar ve yokuşlar komşu karoda basamaksız devam eder.
+- `--width-mm`, çerçeve hariç bütün karoların toplam genişliğidir.
+- `--tile-holes` ortak kenarların her birine iki delik açar. `1.9x6` pim olarak `1.75 mm` filament parçalarına, `6.2x2.2` ise `6 x 2 mm` mıknatıslara uyar. Kaide, delik çapından `2.2 mm` daha kalın olmalıdır.
+- Önizleme modelin tamamını gösterir.
+
+### Tarifler ve Toplu Üretim
+
+Bir modelin seçeneklerini `TOML` dosyasında sakla. Anahtarlar, baştaki çizgiler olmadan bayrakların adlarıdır:
+
+```toml
+# konak.toml
+lat = 38.4189
+lon = 27.1286
+radius = 300
+layers = true
+frame = 10
+label = "Konak"
+north-arrow = true
+out = "out/konak.3mf"
+```
+
+```bash
+skyline-3d build --config konak.toml
+skyline-3d build --config konak.toml --palette night --out out/konak-night.3mf
+skyline-3d batch konak.toml galata.toml
+```
+
+- Komut satırındaki bayraklar tariften önceliklidir. Açık bir seçenek kapatılabilir, örneğin `--no-layers` ile.
+- Tarifteki yollar tarif dosyasına göredir.
+- `batch`, biri başarısız olsa da bütün tarifleri üretir ve özetle biter. Herhangi biri başarısızsa çıkış kodu `1` olur.
+
 ### Önizleme ve Baskı Kontrolleri
 
 | `--preview city.html` | `--preview city.png` |
@@ -185,6 +226,7 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 
 | Bayrak | Açıklama | Varsayılan |
 | :--- | :--- | :--- |
+| `--config` | Aşağıdaki seçenekleri içerebilen `TOML` tarifi. Bayraklar tariften önceliklidir. | Yok |
 | `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
 | `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
 | `--place` | `--lat` ve `--lon` yerine merkez olarak kullanılacak yer adı. | Yok |
@@ -205,6 +247,8 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 | `--route` | İzleri ve rotaları zeminde kabartılacak `GPX` dosyası. | Yok |
 | `--route-mm` | Rotanın genişliği, milimetre, en az `0.4`. | `1.2` |
 | `--highlight` | Ayrı parça olacak binanın OSM kimliği, örneğin `way/123`. Tekrarlanabilir. `--layers` ve `.3mf` gerektirir. | Yok |
+| `--tiles` | Modeli `SÜTUNxSATIR` karoya böler, en çok `10x10`, karo başına bir dosya yazar. | Yok |
+| `--tile-holes` | Karolar arasında pim veya mıknatıs delikleri, milimetre olarak `ÇAPxDERİNLİK`. `--tiles` gerektirir. | Yok |
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
 | `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
@@ -228,7 +272,11 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` ve `--highlight` ile birlikte kullanılamaz.
+`horizon`; `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
+
+### `skyline-3d batch`
+
+Bir veya daha fazla tarif dosyası alır: `skyline-3d batch a.toml b.toml`. Her tarifin kendi `out` değeri olmalıdır.
 
 ### `skyline-3d inspect`
 
@@ -332,6 +380,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 ├── site/                 GitHub Pages sitesi
 ├── src/skyline_3d/
 │   ├── cli.py            komut satırı arayüzü
+│   ├── recipe.py         CLI için TOML tarifleri
 │   ├── mcp.py            MCP sunucusu
 │   └── core/             arayüzden bağımsız veri ve geometri hattı
 └── tests/                çevrimdışı testler ve örnek veri

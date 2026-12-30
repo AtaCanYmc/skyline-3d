@@ -30,7 +30,7 @@ skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
 
 ## Architecture
 
-`core/` holds everything that does not depend on an interface. `cli.py` and `mcp.py` are thin adapters that only import `core`, never each other. Both call `core.build_model()` in `core/pipeline.py`, so new build options belong there first.
+`core/` holds everything that does not depend on an interface. `cli.py` and `mcp.py` are thin adapters that import `core`, never each other. `recipe.py` belongs to the CLI. Both call `core.build_model()` in `core/pipeline.py`, so new build options belong there first.
 
 The pipeline is linear; each stage hands a frozen dataclass or mesh to the next (paths are relative to `core/`):
 
@@ -53,6 +53,8 @@ Details that span modules:
 - **Route and highlight**: the route is cut by buildings and cuts parks. In layered files `highlight` is subtracted from `buildings`, so the two parts never overlap, and `buildings` can be missing.
 - **Free outlines**: `shape` is a name or, with `--area`, a polygon in plate millimeters that can be concave. Do not use convex hulls on it. `build_ground(outline=...)` anchors the ground inside the outline, and `_to_plate_origin` shifts the mesh by the bounds of the outline.
 - **Water at a curved rim**: use `_Site.water_cut()` to carve the plate. A cut that stops at `city_area()` leaves a wall of microns that pinches. Its reach must depend on the seam, or retries fail at the same point.
+- **Tiles**: `tiles.py` cuts the finished meshes, so new geometry needs nothing for tiles. Both neighbours must use the same plane. Never move or simplify only one side.
+- **Recipes**: `recipe.py` turns TOML keys into flags. Define build options in `_add_build_options()` with a default that is not `None` unless unset means unset, and use `BooleanOptionalAction` for switches so a flag can undo a recipe.
 - **Place lookup**: `places.find_place()` runs before `build_model()`, because interfaces show the match first. Tests monkeypatch `places._request`.
 - **Previews**: `.svg` comes from the 2D city, `.html` and `.png` from the finished meshes. `viewer.html` is a `string.Template`, so a literal dollar sign is written twice. It must stay free of network requests. The site has its own viewer in `site/assets/viewer.js`.
 - **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.

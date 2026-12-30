@@ -8,6 +8,7 @@
 | :--- | :--- |
 | `skyline_3d/core/` | Interface-independent data and geometry pipeline. Does not write to the terminal or parse arguments. |
 | `skyline_3d/cli.py` | Command line arguments, text output and exit codes. |
+| `skyline_3d/recipe.py` | Reads the options of a build from a `TOML` file for the CLI. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
 
 Dependencies point one way: `cli.py` and `mcp.py` use only the `core` package and never import each other. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
@@ -79,6 +80,9 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - A free outline can be concave, so its frame is the grown outline with straight walls. The keyhole goes above the center of gravity, and the engraved credit shrinks until it fits.
 - Water that reaches a curved edge is cut slightly beyond it. The city area ends just inside the outline, and a wall of a few microns would stay there otherwise.
 - `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
+- `tiles.py` cuts the finished meshes along shared planes, after everything else. Neighbouring tiles therefore match in every layer, and options need no special case for tiles.
+- The holes between tiles are cut before the split, so both halves line up. They stay inside the area where the base has its full thickness.
+- A cut can leave microscopic edges between parts. `tiles.py` tries other edge limits for a part, then moves the plane by a few microns for both neighbours.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).
 
 #### Terrain (`terrain.py`)
@@ -91,6 +95,11 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - Water is level. Pieces of water less than `3 mm` apart share the lowest level among them, so bridges do not split a river into steps.
 - A building stands on the lowest ground below it, and all its parts share that level. On steep slopes it is raised until up to `1 mm` of wall shows on the high side.
 - `--terrain-style steps` stacks horizontal slices of the smooth ground.
+
+### Recipes (`recipe.py`)
+
+- A recipe belongs to the command line, not to `core`. Its keys become flags and pass through the same `argparse` options, so a new flag works in recipes without extra code.
+- Values are merged in the order defaults, recipe, flags. A center given as a flag replaces every center option of the recipe.
 
 ### 4. Validation and Output (`export.py`)
 

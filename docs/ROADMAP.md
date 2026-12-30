@@ -83,9 +83,9 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 
 ## 5. Series and Large Formats
 
-- [ ] **Recipes (`--config izmir.toml`).** Keep every option of a model in one file. Flags override the file.
-- [ ] **Batch builds.** Build several recipes in one run, with a summary and a clear exit code when some fail.
-- [ ] **Tiles (`--tiles 3x3`).** Split a large city into parts with alignment pins or magnet holes. *Done when* neighbouring tiles meet without a step or a gap in buildings, roads and terrain.
+- [x] **Recipes (`--config izmir.toml`).** Keeps every option of a model in one file. Flags override the file.
+- [x] **Batch builds (`skyline-3d batch`).** Builds several recipes in one run, with a summary and exit code `1` when some fail.
+- [x] **Tiles (`--tiles 3x3`).** Splits a large city into parts with holes for pins or magnets. Neighbouring tiles share the same cut, so buildings, roads and terrain continue without a step.
 - [ ] **Size presets.** Named sets for a coaster, a desk piece, a wall medallion and a keychain, each with tested wall and frame values.
 
 ## Requirements for 1.0

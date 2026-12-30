@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import glob
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
@@ -50,6 +51,8 @@ def build_model(
     rotate_deg: float = 0.0,
     route: str | None = None,
     highlight: list[str] | None = None,
+    tiles: str | None = None,
+    tile_holes: str | None = None,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
@@ -70,14 +73,19 @@ def build_model(
     such as a district, that becomes the outline of the plate. It replaces `lat`, `lon`, `radius_m`
     and `shape`, and takes no text on the frame. `sublabel` is a second line below `label` and
     needs `frame_mm` of 9 or more. `north_arrow` and `scale_bar` go on the upper side of the frame.
+    `tiles` such as "3x2" (columns x rows) cuts the finished model into one file per tile, named
+    like city-r1c2.3mf after `out`. `width_mm` is then the width of all tiles together.
+    `tile_holes` such as "6.2x2.2" adds holes for magnets or pins between them.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
     preview_path = None if preview is None else Path(preview).expanduser().resolve()
     # The paths are chosen by a model, so never let them replace a user's file.
-    for target in (path, preview_path):
-        if target is not None and target.exists():
-            raise ToolError(f"Output already exists: {target}. Choose another path.")
+    taken = [target for target in (path, preview_path) if target is not None and target.exists()]
+    if tiles is not None:
+        taken += path.parent.glob(f"{glob.escape(path.stem)}-r*c*{glob.escape(path.suffix)}")
+    if taken:
+        raise ToolError(f"Output already exists: {taken[0]}. Choose another path.")
     try:
         result = core.build_model(
             lat,
@@ -109,11 +117,14 @@ def build_model(
             rotate_deg=rotate_deg,
             route=None if route is None else Path(route).expanduser().resolve(),
             highlight=highlight or (),
+            tiles=tiles,
+            tile_holes=tile_holes,
         )
     except core.EXPECTED_ERRORS as exc:
         raise ToolError(str(exc)) from exc
     return {
         **result.report.to_dict(),
+        "tile_paths": [tile.path for tile in result.tiles],
         "building_count": result.city.building_count,
         "filtered_count": result.city.filtered_count,
         "default_height_percent": round(result.default_height_percent, 1),

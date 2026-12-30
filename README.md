@@ -168,6 +168,47 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 - Polygons that touch become one. Of separate pieces only the largest is used, and holes are filled. Necks thinner than `2 mm` on the model are removed.
 - The frame around an area has straight walls and carries no text.
 
+### Large Models in Tiles
+
+![Six tiles of a Galata model, pulled apart](docs/assets/galata-tiles.png)
+
+```bash
+skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
+  --width-mm 360 --base-mm 6 --frame 10 --label "Galata" \
+  --tiles 2x3 --tile-holes 1.9x6 --out galata.3mf
+```
+
+- `--tiles 2x3` cuts the finished model into 2 columns and 3 rows, and writes one file per tile: `galata-r1c1.3mf` is the top left one. Buildings, streets and slopes continue in the next tile without a step.
+- `--width-mm` is the width of all tiles together, without the frame.
+- `--tile-holes` adds two holes to each shared side. `1.9x6` fits pieces of `1.75 mm` filament as pins, and `6.2x2.2` fits `6 x 2 mm` magnets. The base must be `2.2 mm` thicker than the hole is wide.
+- The preview shows the whole model.
+
+### Recipes and Batch Builds
+
+Keep the options of a model in a `TOML` file. The keys are the flags without the leading dashes:
+
+```toml
+# konak.toml
+lat = 38.4189
+lon = 27.1286
+radius = 300
+layers = true
+frame = 10
+label = "Konak"
+north-arrow = true
+out = "out/konak.3mf"
+```
+
+```bash
+skyline-3d build --config konak.toml
+skyline-3d build --config konak.toml --palette night --out out/konak-night.3mf
+skyline-3d batch konak.toml galata.toml
+```
+
+- Flags on the command line win over the recipe. Switches can be turned off again, for example with `--no-layers`.
+- Paths in a recipe are relative to the recipe file.
+- `batch` builds all recipes, also after one fails, and ends with a summary. The exit code is `1` if any recipe failed.
+
 ### Previews and Print Checks
 
 | `--preview city.html` | `--preview city.png` |
@@ -185,6 +226,7 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
+| `--config` | `TOML` recipe with any of the options below. Flags win over it. | None |
 | `--lat` | Center latitude, WGS84 degrees. | Required without `--place` or `--area` |
 | `--lon` | Center longitude, WGS84 degrees. | Required without `--place` or `--area` |
 | `--place` | Place name to use as the center, instead of `--lat` and `--lon`. | None |
@@ -205,6 +247,8 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 | `--route` | `GPX` file whose tracks and routes are raised on the ground. | None |
 | `--route-mm` | Width of the route in millimeters, `0.4` or more. | `1.2` |
 | `--highlight` | OSM id of a building that becomes its own part, such as `way/123`. Can be repeated. Requires `--layers` and `.3mf`. | None |
+| `--tiles` | Cuts the model into `COLUMNSxROWS` tiles, up to `10x10`, with one file per tile. | None |
+| `--tile-holes` | Holes for pins or magnets between tiles, `DIAMETERxDEPTH` in millimeters. Requires `--tiles`. | None |
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
 | `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
@@ -228,7 +272,11 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route` or `--highlight`.
+`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
+
+### `skyline-3d batch`
+
+Takes one or more recipe files: `skyline-3d batch a.toml b.toml`. Each recipe needs an `out` of its own.
 
 ### `skyline-3d inspect`
 
@@ -332,6 +380,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 ├── site/                 GitHub Pages site
 ├── src/skyline_3d/
 │   ├── cli.py            command line interface
+│   ├── recipe.py         TOML recipes for the CLI
 │   ├── mcp.py            MCP server
 │   └── core/             interface-independent data and geometry pipeline
 └── tests/                offline tests and sample data

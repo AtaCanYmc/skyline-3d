@@ -8,6 +8,7 @@ import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from skyline_3d import __version__
 from skyline_3d.core import (
@@ -25,12 +26,265 @@ from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
 from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
+from skyline_3d.core.tiles import parse_tiles, tile_paths
+from skyline_3d.recipe import RecipeError, clear_defaults, given, merge, read_recipe
 
 DEFAULT_FRAME_MM = 5.0
 OLD_DATA_DAYS = 90
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def _add_build_options(parser: argparse.ArgumentParser) -> None:
+    """Add the options that describe a model, shared by the command line and recipes."""
+    parser.add_argument("--lat", type=float, default=None, help="Center latitude (WGS84).")
+    parser.add_argument("--lon", type=float, default=None, help="Center longitude (WGS84).")
+    parser.add_argument(
+        "--place",
+        default=None,
+        help="Center on a place name instead of --lat and --lon. Sends the name to the geocoder.",
+    )
+    parser.add_argument(
+        "--geocoder-url",
+        default=DEFAULT_NOMINATIM_URL,
+        help="Nominatim search URL for --place (default: the public OpenStreetMap server).",
+    )
+    parser.add_argument(
+        "--rotate",
+        type=float,
+        default=0.0,
+        metavar="DEG",
+        help="Turn the city clockwise on the base by this angle in degrees (default: 0).",
+    )
+    parser.add_argument(
+        "--route",
+        type=Path,
+        default=None,
+        help="Raise the tracks and routes of a GPX file on the ground.",
+    )
+    parser.add_argument(
+        "--route-mm",
+        type=float,
+        default=DEFAULT_ROUTE_MM,
+        help=f"Width of the route in millimeters (default: {DEFAULT_ROUTE_MM}).",
+    )
+    parser.add_argument(
+        "--highlight",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="OSM id of a building that becomes its own part, such as way/123. Can be repeated. "
+        "Requires --layers and .3mf.",
+    )
+    parser.add_argument(
+        "--radius",
+        type=float,
+        default=None,
+        help=f"Half the side length of the area in meters (default: {DEFAULT_RADIUS_M:g}).",
+    )
+    parser.add_argument(
+        "--area",
+        type=Path,
+        default=None,
+        help="Use the polygon of a GeoJSON file, such as a district or an island, as the base. "
+        "Replaces --lat, --lon, --place, --radius and --shape.",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("blocks", "horizon"),
+        default="blocks",
+        help="Geometry mode: blocks (city plate) or horizon (skyline silhouette).",
+    )
+    parser.add_argument(
+        "--palette",
+        default=None,
+        help=f"Layer colors of a layered 3MF: {', '.join(PALETTES)}, or pairs such as "
+        f"water=#0F5C78 (default: {DEFAULT_PALETTE}).",
+    )
+    parser.add_argument(
+        "--bearing",
+        type=float,
+        default=0.0,
+        help="Horizon viewing direction in degrees clockwise from north (default: 0).",
+    )
+    parser.add_argument(
+        "--depth-mm",
+        type=float,
+        default=6.0,
+        help="Horizon silhouette thickness in millimeters (default: 6).",
+    )
+    parser.add_argument(
+        "--tiles",
+        default=None,
+        metavar="COLSxROWS",
+        help="Cut the finished model into tiles, for example 3x3. Writes one file per tile.",
+    )
+    parser.add_argument(
+        "--tile-holes",
+        default=None,
+        metavar="DxDEPTH",
+        help="Holes for pins or magnets between tiles, diameter x depth in millimeters, "
+        "for example 1.9x6 or 6.2x2.2. Requires --tiles.",
+    )
+    parser.add_argument(
+        "--shape",
+        choices=SHAPES,
+        default="square",
+        help="Base plate shape (default: square).",
+    )
+    parser.add_argument(
+        "--frame",
+        type=float,
+        nargs="?",
+        const=DEFAULT_FRAME_MM,
+        default=0.0,
+        metavar="MM",
+        help="Add a chamfered frame around the plate "
+        f"(width in millimeters, {DEFAULT_FRAME_MM:g} if omitted).",
+    )
+    parser.add_argument(
+        "--label",
+        default=None,
+        help="Raised text on the lower frame strip. Requires --frame.",
+    )
+    parser.add_argument(
+        "--sublabel",
+        default=None,
+        help="Smaller second line below --label. Requires --frame 9 or more.",
+    )
+    parser.add_argument(
+        "--north-arrow",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Raised north arrow on the upper frame strip. Requires --frame.",
+    )
+    parser.add_argument(
+        "--scale-bar",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Raised scale bar on the upper frame strip. Requires --frame.",
+    )
+    parser.add_argument(
+        "--terrain",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Shape the ground from Copernicus elevation data instead of a flat plate.",
+    )
+    parser.add_argument(
+        "--terrain-scale",
+        type=float,
+        default=1.0,
+        help="Extra vertical exaggeration for the ground only (default: 1.0).",
+    )
+    parser.add_argument(
+        "--terrain-style",
+        choices=TERRAIN_STYLES,
+        default="smooth",
+        help="Smooth slopes, or steps as in a layered cardboard model (default: smooth).",
+    )
+    parser.add_argument(
+        "--terrain-step-mm",
+        type=float,
+        default=1.0,
+        help="Height of one step with --terrain-style steps (default: 1.0).",
+    )
+    parser.add_argument(
+        "--wall-mount",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Cut a keyhole into the back of the plate. Requires --base-mm 5 or more.",
+    )
+    parser.add_argument(
+        "--engrave-credit",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Engrave the map credit, scale and coordinates into the underside of the plate.",
+    )
+    parser.add_argument(
+        "--width-mm",
+        type=float,
+        default=160.0,
+        help="Target base width in millimeters (default: 160).",
+    )
+    parser.add_argument(
+        "--base-mm",
+        type=float,
+        default=2.5,
+        help="Base plate thickness in millimeters (default: 2.5).",
+    )
+    parser.add_argument(
+        "--min-wall-mm",
+        type=float,
+        default=0.8,
+        help="Minimum feature width in millimeters (default: 0.8).",
+    )
+    parser.add_argument(
+        "--z-scale",
+        type=float,
+        default=1.0,
+        help="Vertical exaggeration multiplier (default: 1.0).",
+    )
+    parser.add_argument(
+        "--default-height-m",
+        type=float,
+        default=DEFAULT_HEIGHT_M,
+        help=f"Fallback building height in meters (default: {DEFAULT_HEIGHT_M}).",
+    )
+    parser.add_argument(
+        "--vary-default-height",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Vary fallback heights by up to 20%% per building. Tagged heights are kept.",
+    )
+    parser.add_argument(
+        "--min-tower-mm",
+        type=float,
+        default=0.0,
+        help="Widen tagged towers narrower than this to a printable width (default: off).",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=None,
+        help="Custom Overpass cache directory (default: ~/.cache/skyline-3d).",
+    )
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Bypass local Overpass disk cache.",
+    )
+    parser.add_argument(
+        "--input-osm",
+        type=Path,
+        default=None,
+        help="Read Overpass JSON from a local file instead of querying the network.",
+    )
+    parser.add_argument(
+        "--layers",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Include water, parks, and roads (relief/recess in STL; multi-object in 3MF).",
+    )
+    parser.add_argument(
+        "--preview",
+        type=Path,
+        default=None,
+        help="Write a preview: .svg for a top-down plan, .html for an offline 3D page, "
+        ".png for a picture.",
+    )
+    parser.add_argument(
+        "--allow-non-manifold",
+        action="store_true",
+        help="Allow exporting even if watertight validation fails.",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output mesh path (.stl or .3mf). Required, here or in the recipe.",
+    )
+
+
+def _build_parser(*, only_given: bool = False) -> argparse.ArgumentParser:
+    """Return the parser. With only_given, build options that are left out are None."""
     parser = argparse.ArgumentParser(
         prog="skyline-3d",
         description="Generate 3D-printable STL/3MF city block models from OpenStreetMap data.",
@@ -46,232 +300,17 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     build_p = subparsers.add_parser("build", help="Fetch OSM buildings and export a 3D mesh.")
-    build_p.add_argument("--lat", type=float, default=None, help="Center latitude (WGS84).")
-    build_p.add_argument("--lon", type=float, default=None, help="Center longitude (WGS84).")
     build_p.add_argument(
-        "--place",
-        default=None,
-        help="Center on a place name instead of --lat and --lon. Sends the name to the geocoder.",
-    )
-    build_p.add_argument(
-        "--geocoder-url",
-        default=DEFAULT_NOMINATIM_URL,
-        help="Nominatim search URL for --place (default: the public OpenStreetMap server).",
-    )
-    build_p.add_argument(
-        "--rotate",
-        type=float,
-        default=0.0,
-        metavar="DEG",
-        help="Turn the city clockwise on the base by this angle in degrees (default: 0).",
-    )
-    build_p.add_argument(
-        "--route",
+        "--config",
         type=Path,
         default=None,
-        help="Raise the tracks and routes of a GPX file on the ground.",
+        metavar="RECIPE",
+        help="Read options from a TOML file. Flags given here win over the file.",
     )
-    build_p.add_argument(
-        "--route-mm",
-        type=float,
-        default=DEFAULT_ROUTE_MM,
-        help=f"Width of the route in millimeters (default: {DEFAULT_ROUTE_MM}).",
-    )
-    build_p.add_argument(
-        "--highlight",
-        action="append",
-        default=[],
-        metavar="ID",
-        help="OSM id of a building that becomes its own part, such as way/123. Can be repeated. "
-        "Requires --layers and .3mf.",
-    )
-    build_p.add_argument(
-        "--radius",
-        type=float,
-        default=None,
-        help=f"Half the side length of the area in meters (default: {DEFAULT_RADIUS_M:g}).",
-    )
-    build_p.add_argument(
-        "--area",
-        type=Path,
-        default=None,
-        help="Use the polygon of a GeoJSON file, such as a district or an island, as the base. "
-        "Replaces --lat, --lon, --place, --radius and --shape.",
-    )
-    build_p.add_argument(
-        "--mode",
-        choices=("blocks", "horizon"),
-        default="blocks",
-        help="Geometry mode: blocks (city plate) or horizon (skyline silhouette).",
-    )
-    build_p.add_argument(
-        "--palette",
-        default=None,
-        help=f"Layer colors of a layered 3MF: {', '.join(PALETTES)}, or pairs such as "
-        f"water=#0F5C78 (default: {DEFAULT_PALETTE}).",
-    )
-    build_p.add_argument(
-        "--bearing",
-        type=float,
-        default=0.0,
-        help="Horizon viewing direction in degrees clockwise from north (default: 0).",
-    )
-    build_p.add_argument(
-        "--depth-mm",
-        type=float,
-        default=6.0,
-        help="Horizon silhouette thickness in millimeters (default: 6).",
-    )
-    build_p.add_argument(
-        "--shape",
-        choices=SHAPES,
-        default="square",
-        help="Base plate shape (default: square).",
-    )
-    build_p.add_argument(
-        "--frame",
-        type=float,
-        nargs="?",
-        const=DEFAULT_FRAME_MM,
-        default=0.0,
-        metavar="MM",
-        help="Add a chamfered frame around the plate "
-        f"(width in millimeters, {DEFAULT_FRAME_MM:g} if omitted).",
-    )
-    build_p.add_argument(
-        "--label",
-        default=None,
-        help="Raised text on the lower frame strip. Requires --frame.",
-    )
-    build_p.add_argument(
-        "--sublabel",
-        default=None,
-        help="Smaller second line below --label. Requires --frame 9 or more.",
-    )
-    build_p.add_argument(
-        "--north-arrow",
-        action="store_true",
-        help="Raised north arrow on the upper frame strip. Requires --frame.",
-    )
-    build_p.add_argument(
-        "--scale-bar",
-        action="store_true",
-        help="Raised scale bar on the upper frame strip. Requires --frame.",
-    )
-    build_p.add_argument(
-        "--terrain",
-        action="store_true",
-        help="Shape the ground from Copernicus elevation data instead of a flat plate.",
-    )
-    build_p.add_argument(
-        "--terrain-scale",
-        type=float,
-        default=1.0,
-        help="Extra vertical exaggeration for the ground only (default: 1.0).",
-    )
-    build_p.add_argument(
-        "--terrain-style",
-        choices=TERRAIN_STYLES,
-        default="smooth",
-        help="Smooth slopes, or steps as in a layered cardboard model (default: smooth).",
-    )
-    build_p.add_argument(
-        "--terrain-step-mm",
-        type=float,
-        default=1.0,
-        help="Height of one step with --terrain-style steps (default: 1.0).",
-    )
-    build_p.add_argument(
-        "--wall-mount",
-        action="store_true",
-        help="Cut a keyhole into the back of the plate. Requires --base-mm 5 or more.",
-    )
-    build_p.add_argument(
-        "--engrave-credit",
-        action="store_true",
-        help="Engrave the map credit, scale and coordinates into the underside of the plate.",
-    )
-    build_p.add_argument(
-        "--width-mm",
-        type=float,
-        default=160.0,
-        help="Target base width in millimeters (default: 160).",
-    )
-    build_p.add_argument(
-        "--base-mm",
-        type=float,
-        default=2.5,
-        help="Base plate thickness in millimeters (default: 2.5).",
-    )
-    build_p.add_argument(
-        "--min-wall-mm",
-        type=float,
-        default=0.8,
-        help="Minimum feature width in millimeters (default: 0.8).",
-    )
-    build_p.add_argument(
-        "--z-scale",
-        type=float,
-        default=1.0,
-        help="Vertical exaggeration multiplier (default: 1.0).",
-    )
-    build_p.add_argument(
-        "--default-height-m",
-        type=float,
-        default=DEFAULT_HEIGHT_M,
-        help=f"Fallback building height in meters (default: {DEFAULT_HEIGHT_M}).",
-    )
-    build_p.add_argument(
-        "--vary-default-height",
-        action="store_true",
-        help="Vary fallback heights by up to 20%% per building. Tagged heights are kept.",
-    )
-    build_p.add_argument(
-        "--min-tower-mm",
-        type=float,
-        default=0.0,
-        help="Widen tagged towers narrower than this to a printable width (default: off).",
-    )
-    build_p.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=None,
-        help="Custom Overpass cache directory (default: ~/.cache/skyline-3d).",
-    )
-    build_p.add_argument(
-        "--no-cache",
-        action="store_true",
-        help="Bypass local Overpass disk cache.",
-    )
-    build_p.add_argument(
-        "--input-osm",
-        type=Path,
-        default=None,
-        help="Read Overpass JSON from a local file instead of querying the network.",
-    )
-    build_p.add_argument(
-        "--layers",
-        action="store_true",
-        help="Include water, parks, and roads (relief/recess in STL; multi-object in 3MF).",
-    )
-    build_p.add_argument(
-        "--preview",
-        type=Path,
-        default=None,
-        help="Write a preview: .svg for a top-down plan, .html for an offline 3D page, "
-        ".png for a picture.",
-    )
-    build_p.add_argument(
-        "--allow-non-manifold",
-        action="store_true",
-        help="Allow exporting even if watertight validation fails.",
-    )
-    build_p.add_argument(
-        "--out",
-        type=Path,
-        required=True,
-        help="Output mesh path (.stl or .3mf).",
-    )
+    _add_build_options(build_p)
+
+    batch_p = subparsers.add_parser("batch", help="Build several TOML recipes in one run.")
+    batch_p.add_argument("recipes", type=Path, nargs="+", help="Recipe files.")
 
     inspect_p = subparsers.add_parser("inspect", help="Inspect an STL or 3MF mesh file.")
     inspect_p.add_argument("path", type=Path, help="Path to the mesh file.")
@@ -293,13 +332,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Print inspection metrics as JSON.",
     )
 
+    if only_given:
+        clear_defaults(build_p)
     return parser
 
 
 def _format_report(report: MeshReport) -> str:
     ex, ey, ez = report.extents_mm
     lines = [
-        f"Path:       {report.path or '<memory>'}",
+        f"Path:       {report.path or 'see tiles'}",
         f"Watertight: {report.is_watertight}",
         f"Volume:     {report.volume_mm3:.2f} mm^3",
         f"Extents:    {ex:.2f} x {ey:.2f} x {ez:.2f} mm",
@@ -351,6 +392,51 @@ def _resolve_center(args: argparse.Namespace) -> tuple[float | None, float | Non
     return place.lat, place.lon
 
 
+def _with_recipe(path: Path, flags: dict[str, Any]) -> argparse.Namespace:
+    """Return the options of a recipe, completed with defaults and overridden by flags."""
+    parser = argparse.ArgumentParser(add_help=False)
+    _add_build_options(parser)
+    args = merge(vars(parser.parse_args([])), read_recipe(path, _add_build_options), flags)
+    if args.out is None:
+        raise RecipeError(f"Recipe {path}: set the output file with out")
+    return args
+
+
+def _output_paths(args: argparse.Namespace) -> list[Path]:
+    """Return the files that a build writes."""
+    if args.tiles is None:
+        paths = [args.out]
+    else:
+        paths = tile_paths(args.out, parse_tiles(args.tiles, args.tile_holes))
+    return paths if args.preview is None else [*paths, args.preview]
+
+
+def _cmd_batch(args: argparse.Namespace) -> int:
+    """Build every recipe, also after one fails, and end with a summary."""
+    lines, written, failures = [], {}, 0
+    for recipe in args.recipes:
+        print(f"== {recipe}", flush=True)
+        try:
+            options = _with_recipe(recipe, {})
+            targets = _output_paths(options)
+            for target in targets:
+                if target.resolve() in written:
+                    owner = written[target.resolve()]
+                    raise RecipeError(f"{target} is already an output of {owner}")
+            written.update((target.resolve(), recipe) for target in targets)
+            _cmd_build(options)
+            lines.append(f"ok      {recipe}: {options.out}")
+        except EXPECTED_ERRORS as exc:
+            failures += 1
+            print(f"Error: {exc}", file=sys.stderr, flush=True)
+            reason = str(exc).removeprefix(f"Recipe {recipe}: ")
+            lines.append(f"failed  {recipe}: {reason}")
+        print()
+    print(f"Built {len(lines) - failures} of {len(lines)} recipes")
+    print("\n".join(lines))
+    return 1 if failures else 0
+
+
 def _cmd_build(args: argparse.Namespace) -> int:
     lat, lon = _resolve_center(args)
     result = build_model(
@@ -387,6 +473,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
         mode=args.mode,
         bearing_deg=args.bearing,
         depth_mm=args.depth_mm,
+        tiles=args.tiles,
+        tile_holes=args.tile_holes,
         preview=args.preview,
         input_osm=args.input_osm,
         cache_dir=args.cache_dir,
@@ -394,6 +482,9 @@ def _cmd_build(args: argparse.Namespace) -> int:
         allow_non_manifold=args.allow_non_manifold,
     )
     print(_format_report(result.report))
+    for tile in result.tiles:
+        x, y, z = tile.extents_mm
+        print(f"Tile:       {tile.path} ({x:.1f} x {y:.1f} x {z:.1f} mm)")
     if result.area is not None:
         area = result.area
         dropped = area.piece_count - 1
@@ -461,7 +552,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.command == "build":
+            if args.config is not None:
+                flags = given(_build_parser(only_given=True).parse_args(argv))
+                args = _with_recipe(args.config, flags)
+            elif args.out is None:
+                parser.error("the following arguments are required: --out")
             return _cmd_build(args)
+        if args.command == "batch":
+            return _cmd_batch(args)
         if args.command == "inspect":
             return _cmd_inspect(args)
     except EXPECTED_ERRORS as exc:
