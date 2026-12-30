@@ -9,8 +9,9 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [1. Complete City](#1-complete-city) | Full corners, real building shapes and dependable downloads. | In progress |
 | [2. Real Ground](#2-real-ground) | Hills, slopes and shores under the buildings. | Done |
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
-| [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | In progress |
+| [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Done |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | In progress |
+| [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Planned |
 
 ## What the Data Supports
 
@@ -81,17 +82,34 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Free outline (`--area district.geojson`).** Uses a district or an island as the shape of the base.
 - [x] **Richer labels.** A second line (`--sublabel`), a north arrow (`--north-arrow`) and a scale bar (`--scale-bar`) on the frame.
 - [x] **Areas by name (`--area-name "Bereketzade, Istanbul"`).** Takes the border of a district or an island straight from OpenStreetMap, without a `GeoJSON` file.
-- [ ] **Text on the skyline.** `--mode horizon` takes no text today. Put the label on the front of its foot. *Done when* the letters print without supports and take their own color in a `3MF`.
-- [ ] **Labels in other scripts.** The built-in font covers Latin letters only. Add Greek and Cyrillic first, so Athens and Sofia can be labeled in their own script.
+- [x] **Text on the skyline (`--mode horizon --label`).** Raised letters on the foot, which print without supports and are their own part in a layered `3MF`.
+- [x] **Labels in other scripts.** The built-in font covers Greek and Cyrillic, so Athens and Sofia can be labeled in their own script.
 
 ## 5. Series and Large Formats
 
 - [x] **Recipes (`--config izmir.toml`).** Keeps every option of a model in one file. Flags override the file.
 - [x] **Batch builds (`skyline-3d batch`).** Builds several recipes in one run, with a summary and exit code `1` when some fail.
 - [x] **Tiles (`--tiles 3x3`).** Splits a large city into parts with holes for pins or magnets. Neighbouring tiles share the same cut, so buildings, roads and terrain continue without a step.
-- [ ] **Tiles that fit the printer.** Choose the number of tiles from the bed size, as `inspect --bed` already reads it. *Done when* every tile fits the bed, including the frame.
-- [ ] **Whole labels on tiles.** With an even number of columns, the cut runs through the label. *Done when* the label, the arrow and the scale bar each stay on one tile.
+- [x] **Tiles that fit the printer (`--tiles auto --bed 220x220x250`).** Chooses the smallest number of tiles that fit the bed, including the frame.
+- [x] **Whole labels on tiles.** The label, the arrow and the scale bar move along the frame, so that no cut runs through them.
 - [ ] **Size presets.** Named sets for a coaster, a desk piece, a wall medallion and a keychain, each with tested wall and frame values.
+
+## 6. Easy to Use
+
+For people who make a model:
+
+- [ ] **Guided start (`skyline-3d new`).** Asks for the place, the size, the layers and the label, shows the match, then writes a recipe and builds it. *Done when* someone who knows no flag gets a watertight model and a recipe to reuse from one command.
+- [ ] **Quick check (`--dry-run`).** Reports the match, the scale, the number of buildings, the share of missing heights and the tiles without building the mesh. *Done when* every option error appears before the first download.
+- [ ] **Progress.** Names the current step, such as download, geometry or export, on the error stream. *Done when* a build of several minutes is never silent for more than a few seconds, and scripts can turn it off.
+- [ ] **Layers and palettes in the preview.** Switch parts on and off and try the built-in palettes in `model.html`, then copy the matching `--palette` value. It stays one offline file.
+- [ ] **Command builder on the website.** A form that turns choices into a command or a recipe to copy. It runs in the browser and sends nothing anywhere.
+
+For people who build on it:
+
+- [ ] **Recipe schema.** A `JSON` schema generated from the build options, so editors complete and check `TOML` recipes. *Done when* a test fails if an option is missing from it.
+- [ ] **Type information.** Ship `py.typed` and check the public API of `skyline_3d.core` with a type checker in CI.
+- [ ] **Grouped options in Python.** `build_model()` has more than 40 parameters. Group them into small option classes, and keep the current call working until the deprecation policy allows a change.
+- [ ] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish.
 
 ## Requirements for 1.0
 
@@ -107,8 +125,9 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 | Textures and photorealistic facades | They do not survive a print at city scale. |
 | Trees, vehicles and street furniture | Thinner than one extrusion width at common scales. |
 | Google 3D Tiles or scraped map data | The license terms do not fit files that people store and share. |
+| A full-screen terminal interface | A terminal cannot show the model, and it would be a third interface to keep in step. `skyline-3d new` and the preview cover the need. |
 | A hosted service with accounts | The project stays a local tool and library. |
 
 ## How a Feature Gets In
 
-Every feature must improve the printed object, work on real map data in at least two cities, and keep output watertight. New geometry needs a test and a fuzz run. Suggestions are welcome as [feature requests](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose).
+Every feature must improve the printed object or make it clearly easier to get one, work on real map data in at least two cities, and keep output watertight. New geometry needs a test and a fuzz run. Suggestions are welcome as [feature requests](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose).

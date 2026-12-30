@@ -27,10 +27,9 @@ from skyline_3d.core.plate import (
     build_frame_body,
     build_keyhole,
     city_area,
+    frame_text,
     keyhole_area,
     keyhole_place,
-    label_geometry,
-    marks_geometry,
     plate_outline,
     route_area,
     validate_plate_style,
@@ -369,6 +368,17 @@ def _build_plate(
     return plate, surface
 
 
+def raised_text(texts: list[Polygon | MultiPolygon], top: float, *, fused: bool) -> Manifold:
+    """Extrude letters on a flat surface, or slightly into it when they will be fused."""
+    embed = 0.2 if fused else 0.0
+    letters = [
+        extrude_polygon(poly, z_bottom=top - embed, height=LABEL_RISE_MM + embed)
+        for text in texts
+        for poly in _iter_polygons(text)
+    ]
+    return Manifold.batch_boolean([s for s in letters if s is not None], OpType.Add)
+
+
 def _build_trim(
     normalized: NormalizationResult, *, base_mm: float, style: PlateStyle, fused: bool
 ) -> dict[str, Manifold]:
@@ -386,28 +396,14 @@ def _build_trim(
         body = build_frame_body(outline, frame_mm=style.frame_mm, base_mm=base_mm)
     trim = {"frame": body - extrude_polygon(opening, z_bottom=-1.0, height=top + 2.0)}
     texts = []
-    if style.has_text and isinstance(normalized.shape, Polygon):
-        raise ValueError("Text needs a frame with a named shape. It cannot be used with --area.")
-    if style.label is not None:
-        texts.append(
-            label_geometry(
-                style.label,
-                shape=normalized.shape,
-                width_mm=normalized.width_mm,
-                frame_mm=style.frame_mm,
-                sublabel=style.sublabel,
+    if style.has_text:
+        if isinstance(normalized.shape, Polygon):
+            raise ValueError(
+                "Text needs a frame with a named shape. It cannot be used with --area."
             )
-        )
-    if style.north_deg is not None or style.bar_mm_per_m is not None:
-        texts.append(marks_geometry(style, shape=normalized.shape, width_mm=normalized.width_mm))
+        texts, _ = frame_text(style, shape=normalized.shape, width_mm=normalized.width_mm)
     if texts:
-        embed = 0.2 if fused else 0.0
-        letters = [
-            extrude_polygon(poly, z_bottom=top - embed, height=LABEL_RISE_MM + embed)
-            for text in texts
-            for poly in _iter_polygons(text)
-        ]
-        trim["label"] = Manifold.batch_boolean([s for s in letters if s is not None], OpType.Add)
+        trim["label"] = raised_text(texts, top, fused=fused)
     return trim
 
 

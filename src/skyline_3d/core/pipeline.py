@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from skyline_3d.core.export import (
     validate_parts,
 )
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
-from skyline_3d.core.mesh_horizon import build_horizon_mesh
+from skyline_3d.core.mesh_horizon import build_horizon_layers, build_horizon_mesh
 from skyline_3d.core.normalize import (
     DEFAULT_HEIGHT_M,
     DEFAULT_ROUTE_MM,
@@ -30,13 +30,21 @@ from skyline_3d.core.normalize import (
 )
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
-from skyline_3d.core.plate import PlateStyle, Shape, solid_area
+from skyline_3d.core.plate import PlateStyle, Shape, frame_text, plate_outline, solid_area
 from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
+from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.projection import CityGrid
 from skyline_3d.core.render import render_preview_png
 from skyline_3d.core.route import read_gpx
 from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
-from skyline_3d.core.tiles import parse_tiles, split_tiles, tile_path, validate_tiles
+from skyline_3d.core.tiles import (
+    AUTO,
+    fit_tiles,
+    parse_tiles,
+    split_tiles,
+    tile_path,
+    validate_tiles,
+)
 
 DEFAULT_RADIUS_M = 500.0
 MODES = ("blocks", "horizon")
@@ -59,6 +67,8 @@ class BuildResult:
     area: Area | None = None
     # One report per file when the model is cut into tiles. The report above covers all of it.
     tiles: tuple[MeshReport, ...] = ()
+    # Whether text on the frame is longer than a tile, so that a cut runs through it.
+    split_text: bool = False
 
     @property
     def default_height_percent(self) -> float:
@@ -120,6 +130,7 @@ def build_model(
     depth_mm: float = 6.0,
     tiles: str | None = None,
     tile_holes: str | None = None,
+    bed: str | None = None,
     preview: Path | None = None,
     input_osm: Path | None = None,
     cache_dir: Path | None = None,
@@ -130,7 +141,8 @@ def build_model(
 
     An area is a GeoJSON file, or a GeoJSON object such as find_area(name).outline. It replaces
     lat, lon, radius_m and shape. Pass None as lat and lon with it.
-    With tiles, out is the pattern for one file per tile, such as city-r1c2.stl.
+    With tiles, out is the pattern for one file per tile, such as city-r1c2.stl. The value "auto"
+    cuts the model into as few tiles as fit the bed, or writes out itself if it fits whole.
     """
     file_type = validate_output_path(out)
     if mode not in MODES:
@@ -176,11 +188,13 @@ def build_model(
         north_deg=CityGrid(lat, lon, rotate_deg).north_deg if north_arrow else None,
         bar_mm_per_m=width_mm / (2.0 * radius_m) if scale_bar else None,
     )
-    if mode == "horizon" and (layers or shape != "square" or style != PlateStyle()):
+    if mode == "horizon" and (
+        highlight or shape != "square" or replace(style, label=None) != PlateStyle()
+    ):
         raise ValueError(
             "Horizon mode has no city plate, so it cannot be combined with "
-            "--layers, --shape, --frame, --label, --sublabel, --north-arrow, --scale-bar, "
-            "--wall-mount or --engrave-credit."
+            "--shape, --frame, --sublabel, --north-arrow, --scale-bar, --wall-mount, "
+            "--engrave-credit or --highlight."
         )
 
     if mode == "horizon" and (rotate_deg != 0.0 or route is not None):
@@ -194,13 +208,23 @@ def build_model(
         )
     if tile_holes is not None and tiles is None:
         raise ValueError("Holes join neighbouring tiles. Add --tiles to use --tile-holes.")
-    layout = None if tiles is None else parse_tiles(tiles, tile_holes)
-    if layout is not None:
+    if (tiles == AUTO) != (bed is not None):
+        raise ValueError("Use --tiles auto together with --bed, for example --bed 220x220x250.")
+    layout = None
+    if tiles is not None:
         if mode == "horizon":
             raise ValueError("Horizon mode has no city plate, so it cannot use --tiles.")
         if wall_mount:
             raise ValueError("A keyhole holds one piece only. Use --tiles without --wall-mount.")
+        if bed is None:
+            layout = parse_tiles(tiles, tile_holes)
+        else:
+            west, south, east, north = plate_outline(outline, width_mm).bounds
+            size = (east - west + 2.0 * frame_mm, north - south + 2.0 * frame_mm)
+            layout = fit_tiles(size, parse_bed(bed), tile_holes)
+    if layout is not None:
         validate_tiles(layout, base_mm=base_mm)
+        style = replace(style, tile_grid=(layout.columns, layout.rows))
     route_lines = None if route is None else read_gpx(route)
 
     if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
@@ -216,7 +240,7 @@ def build_model(
         cache_dir=cache_dir,
         use_cache=use_cache,
         fixture_path=input_osm,
-        include_layers=layers,
+        include_layers=layers and mode != "horizon",
         rotate_deg=rotate_deg,
     )
     elevation = None
@@ -267,16 +291,31 @@ def build_model(
         render_preview_svg(city, preview)
 
     layered = layers and file_type == "3mf"
-    if layered:
+    if mode == "horizon":
+        options: dict[str, Any] = {
+            "bearing_deg": bearing_deg,
+            "base_mm": base_mm,
+            "depth_mm": depth_mm,
+            "ground": ground,
+            "label": label,
+        }
+        if layered:
+            meshes = build_horizon_layers(city, **options)
+        else:
+            meshes = {"buildings": build_horizon_mesh(city, **options)}
+    elif layered:
         meshes = build_blocks_layers(city, base_mm=base_mm, style=style, ground=ground)
-    elif mode == "horizon":
-        mesh = build_horizon_mesh(
-            city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm, ground=ground
-        )
-        meshes = {"buildings": mesh}
     else:
         # A single solid is one color, whatever it contains.
         meshes = {"buildings": build_blocks_mesh(city, base_mm=base_mm, style=style, ground=ground)}
+
+    if bed is not None:
+        height, limit = max(mesh.bounds[1][2] for mesh in meshes.values()), parse_bed(bed)[2]
+        if height > limit:
+            raise ValueError(
+                f"The model is {height:.0f} mm tall, but the printer allows {limit:g} mm. "
+                "Reduce --z-scale or --width-mm."
+            )
 
     def write(parts: dict[str, trimesh.Trimesh], path: Path) -> MeshReport:
         if layered:
@@ -290,9 +329,12 @@ def build_model(
         return export_mesh(parts["buildings"], path, allow_non_manifold=allow_non_manifold)
 
     tile_reports: tuple[MeshReport, ...] = ()
+    split_text = False
     if layout is None:
         report = write(meshes, out)
     else:
+        if style.has_text and isinstance(outline, str):
+            _, split_text = frame_text(style, shape=outline, width_mm=width_mm)
         pieces = split_tiles(
             meshes,
             layout,
@@ -317,4 +359,5 @@ def build_model(
         ground=ground,
         area=site,
         tiles=tile_reports,
+        split_text=split_text,
     )

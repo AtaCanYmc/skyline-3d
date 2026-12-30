@@ -54,6 +54,7 @@ def build_model(
     highlight: list[str] | None = None,
     tiles: str | None = None,
     tile_holes: str | None = None,
+    bed: str | None = None,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
 
@@ -63,8 +64,8 @@ def build_model(
     `frame_mm` (5 is a good value). `wall_mount` needs `base_mm` of 5 or more.
     `vary_default_height` estimates heights for untagged buildings. `terrain` shapes the ground
     from elevation data, and the returned `terrain_relief_mm` is 0 if the base stayed flat.
-    Mode "horizon" builds a skyline silhouette seen towards `bearing_deg` and takes none of the
-    plate options.
+    Mode "horizon" builds a skyline silhouette seen towards `bearing_deg`. It takes none of the
+    plate options except `label`, which lies on its foot and needs no frame.
     `engrave_credit` puts the map credit, scale and coordinates on the underside. `preview` is a
     second path: .html for an offline 3D page, .png for a picture, .svg for a plan.
     `rotate_deg` turns the city clockwise on the base. `route` is the path of a GPX file whose
@@ -78,6 +79,7 @@ def build_model(
     needs `frame_mm` of 9 or more. `north_arrow` and `scale_bar` go on the upper side of the frame.
     `tiles` such as "3x2" (columns x rows) cuts the finished model into one file per tile, named
     like city-r1c2.3mf after `out`. `width_mm` is then the width of all tiles together.
+    `tiles` "auto" with the printer size `bed`, such as "220x220x250", uses as few tiles as fit.
     `tile_holes` such as "6.2x2.2" adds holes for magnets or pins between them.
     Returns mesh metrics in millimeters and building counts.
     """
@@ -126,6 +128,7 @@ def build_model(
             highlight=highlight or (),
             tiles=tiles,
             tile_holes=tile_holes,
+            bed=bed,
         )
     except core.EXPECTED_ERRORS as exc:
         raise ToolError(str(exc)) from exc

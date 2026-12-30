@@ -94,8 +94,10 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
   --frame --label "Izmir 38.419N 27.129E" --out konak.3mf
 
 skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
-  --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
+  --mode horizon --bearing 0 --z-scale 2 --layers --label "Istanbul" --out skyline.3mf
 ```
+
+The label of a skyline lies on the foot in front of it. With `--layers` and `.3mf` the skyline, the foot and the label are separate parts with their own colors, and the foot uses the `frame` color.
 
 The images also use `--vary-default-height` and are drawn with the colors of the website viewer. The file itself uses `--palette`. For a wall piece, combine `--shape circle --frame --wall-mount --base-mm 5`.
 
@@ -180,7 +182,9 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
 ```
 
 - `--tiles 2x3` cuts the finished model into 2 columns and 3 rows, and writes one file per tile: `galata-r1c1.3mf` is the top left one. Buildings, streets and slopes continue in the next tile without a step.
+- `--tiles auto --bed 220x220x250` chooses the smallest number of tiles that fit the printer, including the frame. A model that fits whole is written to one file.
 - `--width-mm` is the width of all tiles together, without the frame.
+- The label, and the arrow with the scale bar, move along the frame to stay on one tile. Text that is longer than a tile stays in the middle and is cut, and `build` says so.
 - `--tile-holes` adds two holes to each shared side. `1.9x6` fits pieces of `1.75 mm` filament as pins, and `6.2x2.2` fits `6 x 2 mm` magnets. The base must be `2.2 mm` thicker than the hole is wide.
 - The preview shows the whole model.
 
@@ -249,11 +253,12 @@ skyline-3d batch konak.toml galata.toml
 | `--route` | `GPX` file whose tracks and routes are raised on the ground. | None |
 | `--route-mm` | Width of the route in millimeters, `0.4` or more. | `1.2` |
 | `--highlight` | OSM id of a building that becomes its own part, such as `way/123`. Can be repeated. Requires `--layers` and `.3mf`. | None |
-| `--tiles` | Cuts the model into `COLUMNSxROWS` tiles, up to `10x10`, with one file per tile. | None |
+| `--tiles` | Cuts the model into `COLUMNSxROWS` tiles, up to `10x10`, with one file per tile. `auto` fits them to `--bed`. | None |
+| `--bed` | Printer size for `--tiles auto`, such as `220x220x250` in millimeters. | None |
 | `--tile-holes` | Holes for pins or magnets between tiles, `DIAMETERxDEPTH` in millimeters. Requires `--tiles`. | None |
 | `--shape` | Base shape: `square`, `circle` or `octagon`. | `square` |
 | `--frame` | Adds a chamfered frame around the base. Takes a width from `2` to `30` mm, or `5` without a value. | Off |
-| `--label` | Raised text on the lower frame strip. Requires `--frame`. | None |
+| `--label` | Raised text on the lower frame strip, which requires `--frame`, or on the foot of `horizon`. | None |
 | `--sublabel` | Smaller second line below `--label`. Requires `--frame 9` or more. | None |
 | `--north-arrow` | Raised arrow to true north on the upper frame strip. Requires `--frame 5` or more. | Off |
 | `--scale-bar` | Raised scale bar on the upper frame strip. Requires `--frame 5` or more. | Off |
@@ -274,7 +279,7 @@ skyline-3d batch konak.toml galata.toml
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--area-name`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
+`horizon` cannot be combined with `--shape`, `--area`, `--area-name`, `--frame`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
 
 ### `skyline-3d batch`
 
@@ -362,7 +367,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 - **Sea:** Sea needs a coastline that crosses the base. A base entirely in open water, or an incomplete coastline, stays dry.
 - **Terrain:** The elevation data has a `30 m` grid and includes roofs and trees. Smoothing removes most of them, and also small cuttings and embankments. Where no data is published, such as Armenia, the base stays flat and `build` says so.
 - **Bridges:** Decks lie at ground level. The space below them is solid.
-- **Labels:** Latin letters, digits and common punctuation, written in capitals. Other scripts are rejected.
+- **Labels:** Latin, Greek and Cyrillic letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
 
 ## Development

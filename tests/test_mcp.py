@@ -133,3 +133,12 @@ def test_build_by_area_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     assert built["area_place"]["osm_id"] == "relation/7"
     with pytest.raises(ToolError, match="Use either area or area_name"):
         mcp_module.build_model(out=str(tmp_path / "b.stl"), area_name="Konak", area="a.geojson")
+
+
+def test_automatic_tiles_never_replace_a_tile(tmp_path: Path) -> None:
+    (tmp_path / "c-r2c1.stl").write_text("mine")
+    with pytest.raises(ToolError, match="already exists"):
+        mcp_module.build_model(
+            **PLACE, out=str(tmp_path / "c.stl"), tiles="auto", bed="100x100x100"
+        )
+    assert (tmp_path / "c-r2c1.stl").read_text() == "mine"
