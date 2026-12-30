@@ -481,3 +481,40 @@ def test_inspect_accepts_case_insensitive_content_type(client: TestClient) -> No
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["is_watertight"] is True
+
+
+def test_api_helpers_zip_bomb_unexpected_worker_error_and_view_mode(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+
+    import trimesh
+
+    # Direct in-process coverage for _measure_file and _build_files helpers.
+    box_path = tmp_path / "box.stl"
+    trimesh.creation.box((10.0, 10.0, 5.0)).export(str(box_path), file_type="stl")
+    measured = api._measure_file(box_path, (200.0, 200.0, 200.0), lambda _: None)
+    assert measured["is_watertight"] is True
+    assert measured["print"]["fits_bed"] is True
+
+    # Zip-bomb guard rejects archives whose unpacked size exceeds MAX_UNPACKED_BYTES.
+    bomb = tmp_path / "bomb.3mf"
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("3D/3dmodel.model", b"0" * 4096)
+    monkeypatch.setattr(api, "MAX_UNPACKED_BYTES", 1024)
+    with pytest.raises(ValueError, match="too large when it is unpacked"):
+        api._inspect(bomb, None, api.Limits(10.0, None))
+
+    # Unexpected exception inside worker.run is caught and masked in job.error.
+    def boom(*args: object, **kwargs: object) -> Any:
+        raise RuntimeError("internal secret crash")
+
+    monkeypatch.setattr(api.worker, "run", boom)
+    failed = _finish(client, client.post("/models", json=CENTER | {"format": "stl"}))
+    assert failed["status"] == "failed"
+    assert "secret" not in failed["error"]
+
+    # Invalid --max-minutes rejected cleanly by CLI parser.
+    with pytest.raises(SystemExit) as exc:
+        api.main(["--max-minutes", "0", "--openapi"])
+    assert exc.value.code == 2
