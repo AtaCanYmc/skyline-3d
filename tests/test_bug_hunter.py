@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import io
+import json
 import math
 import struct
 import urllib.error
@@ -14,11 +16,14 @@ import pytest
 import trimesh
 from shapely.geometry import Polygon, box
 
+from skyline_3d import completion
 from skyline_3d import recipe as recipe_mod
 from skyline_3d.cli import _add_build_options, main
 from skyline_3d.core import (
     area,
     coastline,
+    data_file,
+    normalize,
     palette,
     pipeline,
     places,
@@ -332,3 +337,51 @@ def test_recipe_rejects_duplicate_underscore_and_hyphen_keys(tmp_path: Path) -> 
     dup.write_text('base_mm = 3.0\nbase-mm = 4.0\nout = "city.stl"\n', encoding="utf-8")
     with pytest.raises(recipe_mod.RecipeError, match="duplicate option"):
         recipe_mod.read_recipe(dup, _add_build_options)
+
+
+def test_data_file_rejects_damaged_entry_and_cleans_tmp_on_write_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    damaged = tmp_path / "damaged.json"
+    damaged.write_text(
+        json.dumps({data_file.FORMAT_KEY: data_file.FORMAT_VERSION, "map": "not-a-dict"}),
+        encoding="utf-8",
+    )
+    df = data_file.DataFile(damaged)
+    with pytest.raises(data_file.DataFileError, match="damaged 'map' entry"):
+        df.get("map", {"lat": 38.4}, lambda: {})
+
+    # Damaged place value inside DataFile raises DataFileError instead of KeyError/TypeError.
+    bad_place = tmp_path / "bad_place.json"
+    bad_place.write_text(
+        json.dumps(
+            {
+                data_file.FORMAT_KEY: data_file.FORMAT_VERSION,
+                "place": {"request": {"name": "Izmir"}, "value": {"wrong": 1}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(data_file.DataFileError, match="damaged 'place' entry"):
+        places.find_place("Izmir", data=data_file.DataFile(bad_place))
+
+    # Write failure must not leak a .tmp file.
+    fresh = tmp_path / "fresh.json"
+
+    def fail_replace(self: Path, target: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="disk full"):
+        data_file.DataFile(fresh).get("map", {"a": 1}, lambda: {"ok": True})
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_completion_script_rejects_unknown_shell() -> None:
+    with pytest.raises(ValueError, match="Unsupported shell"):
+        completion.completion_script("powershell", argparse.ArgumentParser(), {})
+
+
+def test_close_gaps_zero_min_wall_returns_original() -> None:
+    square = box(0.0, 0.0, 10.0, 10.0)
+    assert normalize._close_gaps(square, 0.0) is square
