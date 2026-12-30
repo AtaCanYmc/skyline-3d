@@ -1,0 +1,23 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [documentation](https://atacanymc.com.tr/skyline-3d/docs/) has a search. Please mark the reply that solved your problem as the answer.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What do you want to make, and what have you tried?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or recipe
+      description: Remove your home address if you used it.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Version and operating system
+      description: Output of `skyline-3d --version`.

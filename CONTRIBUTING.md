@@ -2,6 +2,23 @@
 
 This document defines the development setup, code standards and pull request process of `skyline-3d`.
 
+Questions go to [Q&A](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/q-a), and [SUPPORT.md](.github/SUPPORT.md) lists the other places. The [code of conduct](.github/CODE_OF_CONDUCT.md) applies everywhere.
+
+## Finding Work
+
+- Issues with [`good first issue`](https://github.com/AtaCanYmc/skyline-3d/labels/good%20first%20issue) need no knowledge of the geometry code. Issues with [`help wanted`](https://github.com/AtaCanYmc/skyline-3d/labels/help%20wanted) often need a printer or a slicer that the maintainer does not have.
+- Comment on an issue before you start, so that nobody does the same work twice.
+- For a new feature, open a feature request first. The roadmap describes [how a feature gets in](docs/ROADMAP.md#how-a-feature-gets-in).
+
+| Label | Meaning |
+| :--- | :--- |
+| `needs triage` | Nobody has looked at it yet. |
+| `needs info` | Waiting for an answer from the author. |
+| `area: map data` | OpenStreetMap, elevation, heights and the cache. |
+| `area: geometry` | Meshes, terrain, tiles and frames. |
+| `area: printing` | Slicers, colors and test prints. |
+| `area: interfaces` | Command line, Python, HTTP API and MCP. |
+
 ## Development Setup
 
 Python `3.11+` is required.
@@ -34,10 +51,10 @@ pytest
 
 ## Website
 
-The GitHub Pages site is a set of static files under `site/` with no build step. Changes that reach `main` are published by `pages.yml`. To open it locally:
+The landing page is a set of static files under `site/`. MkDocs publishes `docs/` below it. Changes that reach `main` are published by `pages.yml`. To build both and open them locally:
 
 ```bash
-python -m http.server 8000 --directory site
+make site
 ```
 
 The command builder is `site/assets/builder.js`. Its tests run with Node.js and are skipped without it. After changing a build option, run `skyline-3d schema > site/recipe.schema.json`.

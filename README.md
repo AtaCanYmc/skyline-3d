@@ -102,6 +102,12 @@ The [documentation website](https://atacanymc.com.tr/skyline-3d/docs/) has a sea
 - Reference: [command line](docs/CLI.md), [Python library](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP server](docs/MCP.md)
 - Project: [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md), [security policy](SECURITY.md)
 
+## Community
+
+- [Q&A](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/q-a) for questions, and [Show and tell](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/show-and-tell) for your models and prints.
+- [Wiki](https://github.com/AtaCanYmc/skyline-3d/wiki) with city recipes, slicer results and tips for better map data.
+- [Issues](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose) for bugs and feature requests. Those with [`help wanted`](https://github.com/AtaCanYmc/skyline-3d/labels/help%20wanted) are a good place to start.
+
 ## Development
 
 | Command | What it does |

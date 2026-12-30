@@ -1,56 +1,57 @@
-name: Hata Bildirimi
-description: Beklenmeyen davranış, non-manifold mesh veya CLI hatası bildir.
-title: "fix: "
-labels: ["bug"]
+name: Bug report
+description: A command fails, or the model is wrong.
+labels: ["bug", "needs triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Yeni kayıt açmadan önce mevcut issue listesini kontrol edin.
-        Güvenlik açıklarını herkese açık issue olarak bildirmeyin; [SECURITY.md](../../SECURITY.md) dosyasını izleyin.
-
+        Check the [troubleshooting table](https://atacanymc.com.tr/skyline-3d/docs/cli/#troubleshooting) first. It covers missing buildings, flat cities, busy map servers and old map data.
   - type: textarea
     id: summary
     attributes:
-      label: Sorunun Özeti
-      description: Beklenen davranış ile gerçekleşen davranışı özetleyin.
+      label: What happened
+      description: What did you expect, and what did you get? Pictures of the model help.
     validations:
       required: true
-
   - type: textarea
     id: command
     attributes:
-      label: Çalıştırılan Komut ve Parametreler
-      description: Koordinat, yarıçap, mod ve diğer bayrakları paylaşın.
-      render: bash
-      placeholder: |
-        skyline-3d build --lat 38.4237 --lon 27.1428 --radius 500 --mode blocks --out out.stl
+      label: Command, recipe or code
+      description: The full command with its place or coordinates, so that others can build the same model. Remove your home address if you used it.
+      placeholder: skyline-3d build --lat 38.4237 --lon 27.1428 --radius 500 --layers --out konak.3mf
+      render: shell
     validations:
       required: true
-
   - type: textarea
-    id: logs
+    id: output
     attributes:
-      label: Hata Çıktısı / Log
+      label: Output
+      description: Everything the command printed, including the error.
       render: text
-
   - type: dropdown
-    id: slicer_issue
+    id: interface
     attributes:
-      label: Sorun Nerede Görülüyor?
+      label: Where do you use it?
       options:
-        - Overpass API / veri çekme
-        - Normalizasyon / yükseklik hesabı
-        - Mesh üretimi / non-manifold / açık kenar
-        - Slicer aşaması
-        - Diğer
+        - Command line
+        - Python library
+        - HTTP API or map page
+        - Container
+        - MCP server
     validations:
       required: true
-
   - type: input
-    id: env
+    id: version
     attributes:
-      label: Ortam
-      placeholder: "macOS / Python 3.12 / Anycubic Slicer Next"
+      label: Version
+      description: Output of `skyline-3d --version`.
+      placeholder: "0.1.5"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version
+      placeholder: Windows 11, Python 3.13
     validations:
       required: true

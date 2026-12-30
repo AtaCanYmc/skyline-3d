@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help
+    url: https://github.com/AtaCanYmc/skyline-3d/discussions/categories/q-a
+    about: Ask how to build, slice or print a model.
+  - name: Rough idea
+    url: https://github.com/AtaCanYmc/skyline-3d/discussions/categories/ideas
+    about: Discuss an idea before it becomes a feature request.
+  - name: Documentation
+    url: https://atacanymc.com.tr/skyline-3d/docs/
+    about: Guides for the command line, Python, the HTTP API, MCP and printing.
+  - name: Security vulnerability
+    url: https://github.com/AtaCanYmc/skyline-3d/security/advisories/new
+    about: Report it privately. Do not open a public issue.

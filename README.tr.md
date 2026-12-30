@@ -102,6 +102,14 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 - Başvuru: [komut satırı](docs/CLI.md), [Python kütüphanesi](docs/PYTHON.md), [HTTP API](docs/API.md), [MCP sunucusu](docs/MCP.md)
 - Proje: [mimari](docs/ARCHITECTURE.md), [yol haritası](docs/ROADMAP.md), [değişiklik günlüğü](CHANGELOG.md), [güvenlik politikası](SECURITY.md)
 
+## Topluluk
+
+Bu sayfaların dili İngilizcedir.
+
+- Sorular için [Q&A](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/q-a), modellerin ve baskıların için [Show and tell](https://github.com/AtaCanYmc/skyline-3d/discussions/categories/show-and-tell).
+- Şehir tarifleri, dilimleyici sonuçları ve daha iyi harita verisi için ipuçları [wiki](https://github.com/AtaCanYmc/skyline-3d/wiki) sayfalarında.
+- Hata ve özellik önerileri için [issues](https://github.com/AtaCanYmc/skyline-3d/issues/new/choose). Başlamak için [`help wanted`](https://github.com/AtaCanYmc/skyline-3d/labels/help%20wanted) etiketlilere bak.
+
 ## Geliştirme
 
 | Komut | Yaptığı iş |
