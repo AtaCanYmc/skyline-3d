@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -75,6 +76,27 @@ def test_build_download_and_delete(client: TestClient, tmp_path: Path) -> None:
     assert client.delete(url).status_code == 204
     assert client.get(url).status_code == 404
     assert client.get(job["files"][0]["url"]).status_code == 404
+
+
+def test_files_can_disappear_while_they_are_requested(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = _finish(client, client.post("/models", json=CENTER | {"format": "stl"}))
+    url, size = job["files"][0]["url"], job["files"][0]["size_bytes"]
+    folder = client.app.state.jobs.get(job["id"]).folder  # type: ignore[attr-defined]
+    read = api._chunks
+
+    def delete_first(file: Any) -> Iterator[bytes]:
+        shutil.rmtree(folder, ignore_errors=True)
+        yield from read(file)
+
+    # A download that has started gets the whole file.
+    monkeypatch.setattr(api, "_chunks", delete_first)
+    assert len(client.get(url).content) == size
+    # Later requests, which may have found the job just before it was deleted, do not crash.
+    shutil.rmtree(folder, ignore_errors=True)
+    assert client.get(f"/models/{job['id']}").json()["files"] == job["files"]
+    assert client.get(url).status_code == 404
 
 
 def test_route_and_tiles(client: TestClient) -> None:

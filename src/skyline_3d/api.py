@@ -5,22 +5,23 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import mimetypes
 import os
 import shutil
 import tempfile
 import threading
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, BinaryIO, Literal
 
 try:
     import uvicorn
     from fastapi import FastAPI, HTTPException, Request, Response
-    from fastapi.responses import FileResponse
+    from fastapi.responses import StreamingResponse
     from pydantic import BaseModel, ConfigDict, Field
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 except ImportError as exc:
@@ -37,6 +38,7 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1")
 # A build can need more than a gigabyte of memory, so only one runs at a time.
 MAX_WAITING = 10
 MAX_FINISHED = 20
+CHUNK_BYTES = 256 * 1024
 
 Status = Literal["queued", "running", "done", "failed"]
 
@@ -156,7 +158,8 @@ class _Job:
     status: Status = "queued"
     step: str | None = None
     error: str | None = None
-    files: dict[str, Path] = field(default_factory=dict)
+    # Size in bytes by name. The files can be deleted while a request looks at the job.
+    files: dict[str, int] = field(default_factory=dict)
     result: dict[str, Any] | None = None
 
 
@@ -224,7 +227,7 @@ class _Jobs:
         try:
             job.result = _facts(core.build_model(**job.options, progress=step))
             written = sorted((job.folder / "files").iterdir())
-            job.files = {path.name: path for path in written}
+            job.files = {path.name: path.stat().st_size for path in written}
             status = "done"
         except _ClosedError:
             job.error = "The server was stopped."
@@ -294,6 +297,12 @@ def _metrics(report: core.MeshReport) -> dict[str, Any]:
     return {name: value for name, value in report.to_dict().items() if name != "path"}
 
 
+def _chunks(file: BinaryIO) -> Iterator[bytes]:
+    with file:
+        while chunk := file.read(CHUNK_BYTES):
+            yield chunk
+
+
 def _http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, PlaceNotFoundError):
         return HTTPException(404, str(exc))
@@ -333,10 +342,10 @@ def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
         files = [
             ModelFile(
                 name=name,
-                size_bytes=path.stat().st_size,
+                size_bytes=size,
                 url=str(request.url_for("download_file", model_id=job.id, name=name)),
             )
-            for name, path in (job.files.items() if status == "done" else ())
+            for name, size in (job.files.items() if status == "done" else ())
         ]
         return ModelJob(
             id=job.id,
@@ -380,14 +389,25 @@ def create_app(allowed_hosts: Sequence[str] = LOCAL_HOSTS) -> FastAPI:
         """Return the state of a build, and its files and metrics once it is done."""
         return describe(request, find_job(request, model_id))
 
-    @app.get("/models/{model_id}/files/{name}", response_class=FileResponse)
-    def download_file(model_id: str, name: str, request: Request) -> FileResponse:
+    @app.get("/models/{model_id}/files/{name}", response_class=StreamingResponse)
+    def download_file(model_id: str, name: str, request: Request) -> StreamingResponse:
         """Download a file of a finished build."""
         job = find_job(request, model_id)
-        path = job.files.get(name) if job.status == "done" else None
-        if path is None:
+        if job.status != "done" or name not in job.files:
             raise HTTPException(404, "File not found.")
-        return FileResponse(path, filename=name)
+        # The file is opened before the answer starts, so deleting the job cannot break it off.
+        try:
+            file = (job.folder / "files" / name).open("rb")
+        except FileNotFoundError:
+            raise HTTPException(404, "File not found.") from None
+        return StreamingResponse(
+            _chunks(file),
+            media_type=mimetypes.guess_type(name)[0] or "application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Content-Length": str(job.files[name]),
+            },
+        )
 
     @app.delete("/models/{model_id}", status_code=204)
     def delete_model(model_id: str, request: Request) -> None:
