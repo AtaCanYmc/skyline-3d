@@ -22,7 +22,7 @@ RECORD = Path(__file__).parent / "fixtures" / "public_interface.json"
 
 def _value(value: object) -> Any:
     """Return a default as JSON. Paths differ between computers."""
-    if value is inspect.Parameter.empty or value is dataclasses.MISSING:
+    if value is inspect.Parameter.empty:
         return "required"
     if isinstance(value, Path):
         return "a path"
@@ -30,8 +30,23 @@ def _value(value: object) -> Any:
 
 
 def _parameters(function: Any) -> dict[str, Any]:
-    parameters = inspect.signature(function).parameters.values()
-    return {str(p).split(":")[0].split("=")[0].strip(): _value(p.default) for p in parameters}
+    """Describe what a caller relies on: names, defaults, and the order of positional arguments."""
+    factories = {
+        field.name: field.default_factory
+        for field in (dataclasses.fields(function) if dataclasses.is_dataclass(function) else ())
+        if field.default_factory is not dataclasses.MISSING
+    }
+    described: dict[str, Any] = {}
+    for position, parameter in enumerate(inspect.signature(function).parameters.values()):
+        factory = factories.get(parameter.name)
+        entry = {
+            "default": _value(factory() if factory else parameter.default),
+            "kind": parameter.kind.name,
+        }
+        if parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
+            entry["position"] = position
+        described[parameter.name] = entry
+    return described
 
 
 def _cli() -> dict[str, Any]:
@@ -54,16 +69,10 @@ def _cli() -> dict[str, Any]:
 
 
 def _python() -> dict[str, Any]:
-    names: dict[str, Any] = {}
-    for name in core.__all__:
-        item = getattr(core, name)
-        if dataclasses.is_dataclass(item):
-            names[name] = [field.name for field in dataclasses.fields(item)]
-        elif inspect.isfunction(item):
-            names[name] = _parameters(item)
-        else:
-            names[name] = "exported"
-    return names
+    items = {name: getattr(core, name) for name in core.__all__}
+    return {
+        name: _parameters(item) if callable(item) else "exported" for name, item in items.items()
+    }
 
 
 def _mcp() -> dict[str, Any]:

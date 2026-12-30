@@ -13,6 +13,8 @@ HINT = "See docs/STABILITY.md. If this is intended, run: python tests/public_int
 
 
 def _flat(value: Any, path: str = "") -> dict[str, Any]:
+    if value in ({}, []):  # A command without arguments is public too.
+        return {path: "empty"}
     if isinstance(value, dict):
         return {
             k: v for key, item in value.items() for k, v in _flat(item, f"{path}/{key}").items()
@@ -31,5 +33,5 @@ def test_public_interface_changes_only_on_purpose() -> None:
     changed = sorted(k for k in recorded.keys() & current.keys() if recorded[k] != current[k])
     added = sorted(current.keys() - recorded.keys())
     assert not removed, f"Removed from the public interface. {HINT}"
-    assert not changed, f"Another default in the public interface. {HINT}"
+    assert not changed, f"Another default, order or kind in the public interface. {HINT}"
     assert not added, f"New in the public interface. {HINT}"
