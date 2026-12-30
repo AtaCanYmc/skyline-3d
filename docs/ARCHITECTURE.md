@@ -84,6 +84,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - A free outline can be concave, so its frame is the grown outline with straight walls. The keyhole goes above the center of gravity, and the engraved credit shrinks until it fits.
 - Water that reaches a curved edge is cut slightly beyond it. The city area ends just inside the outline, and a wall of a few microns would stay there otherwise.
 - `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included. Its label lies flat on the foot. As separate parts, the foot is the `frame` layer, because every palette sets the label off from the frame.
+- `inlays.py` turns layers into loose pieces. It works in 2D, then reuses the solid model with one deep recess for all pockets. Offsets use round corners, because mitred ones can return an invalid outline for street networks.
 - `tiles.py` cuts the finished meshes along shared planes, after everything else. Neighbouring tiles therefore match in every layer, and options need no special case for tiles. The only exception is text: `PlateStyle.tile_grid` tells `plate.py` where the cuts will be, and the text moves along the frame to avoid them.
 - `fit_tiles()` chooses the layout from the size of the framed base before the download, so the text knows the cuts. The height is checked on the finished mesh.
 - The holes between tiles are cut before the split, so both halves line up. They stay inside the area where the base has its full thickness.

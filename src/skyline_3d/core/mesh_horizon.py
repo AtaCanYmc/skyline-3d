@@ -13,10 +13,10 @@ from shapely.geometry import Polygon, box
 from skyline_3d.core.geometry import GRID_MM
 from skyline_3d.core.mesh_blocks import (
     SEAMS_MM,
-    _survives_file_roundtrip,
     building_solids,
     extrude_polygon,
     raised_text,
+    survives_file_roundtrip,
     to_trimesh,
 )
 from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
@@ -194,6 +194,6 @@ def build_horizon_layers(
     for lift_mm in (0.0, *SEAMS_MM):
         solids["buildings"] = strip.trim_by_plane((0.0, 0.0, 1.0), base_mm + lift_mm)
         layers = {name: to_trimesh(solid) for name, solid in solids.items()}
-        if _survives_file_roundtrip(layers["buildings"]):
+        if survives_file_roundtrip(layers["buildings"]):
             break
     return layers

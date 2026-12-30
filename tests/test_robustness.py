@@ -264,7 +264,7 @@ def test_pinched_result_is_rebuilt_with_another_seam(
         return original(*args, **kwargs)
 
     monkeypatch.setattr(mesh_blocks, inner, record)
-    monkeypatch.setattr(mesh_blocks, "_survives_file_roundtrip", lambda mesh: len(seams) > 1)
+    monkeypatch.setattr(mesh_blocks, "survives_file_roundtrip", lambda mesh: len(seams) > 1)
     builder(_normalized())  # type: ignore[operator]
     assert seams == list(mesh_blocks.SEAMS_MM[:2])
 

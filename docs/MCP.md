@@ -198,6 +198,12 @@ Builds a model and writes it to `out`. The center is required: either `lat` with
 | `bed` | string | `null` | Printer size for `auto`, such as `220x220x250`. |
 | `tile_holes` | string | `null` | Holes for pins or magnets, such as `1.9x6`. |
 
+**Inlays**
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `inlay_gap_mm` | number | `0.0` | Gap around loose pieces for water, parks, roads and the route, such as `0.15`. `0` is off. |
+
 The options follow the same rules as on the command line. See [which options work together](CLI.md#which-options-work-together).
 
 ### Example
@@ -227,6 +233,7 @@ The options follow the same rules as on the command line. See [which options wor
   "vertex_count": 19143,
   "area_place": null,
   "tile_paths": [],
+  "inlay_paths": [],
   "building_count": 604,
   "filtered_count": 28,
   "default_height_percent": 98.7,
@@ -250,6 +257,7 @@ Numbers are rounded in this example.
 | `triangle_count`, `vertex_count` | Size of the mesh. |
 | `area_place` | Place that matched `area_name`, with the fields of `find_place`. Check it. |
 | `tile_paths` | One path per tile, or an empty list. |
+| `inlay_paths` | One path per file of loose pieces, or an empty list. |
 | `building_count` | Buildings on the model. |
 | `filtered_count` | Buildings that were too small or thin to print. |
 | `default_height_percent` | Share of buildings without a height in the map. These heights are not real. |

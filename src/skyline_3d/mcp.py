@@ -14,6 +14,7 @@ except ImportError as exc:
     raise SystemExit("MCP support is not installed. Run: pip install 'skyline-3d[mcp]'") from exc
 
 from skyline_3d import __version__, core
+from skyline_3d.core.inlays import inlay_paths
 from skyline_3d.core.print_report import parse_bed
 
 server = MCPServer("skyline-3d", version=__version__)
@@ -54,6 +55,7 @@ def build_model(
     highlight: list[str] | None = None,
     tiles: str | None = None,
     tile_holes: str | None = None,
+    inlay_gap_mm: float = 0.0,
     bed: str | None = None,
 ) -> dict[str, Any]:
     """Build a 3D-printable city model from OpenStreetMap buildings around a WGS84 point.
@@ -83,6 +85,9 @@ def build_model(
     like city-r1c2.3mf after `out`. `width_mm` is then the width of all tiles together.
     `tiles` "auto" with the printer size `bed`, such as "220x220x250", uses as few tiles as fit.
     `tile_holes` such as "6.2x2.2" adds holes for magnets or pins between them.
+    `inlay_gap_mm` such as 0.15 suits printers with one filament: water, parks, roads and the route
+    become separate files such as city-water.stl, to print in their own color and press into the
+    base. It needs `layers`, and works without `terrain`, `tiles` and `highlight`.
     Returns mesh metrics in millimeters and building counts.
     """
     path = Path(out).expanduser().resolve()
@@ -91,6 +96,8 @@ def build_model(
     taken = [target for target in (path, preview_path) if target is not None and target.exists()]
     if tiles is not None:
         taken += path.parent.glob(f"{glob.escape(path.stem)}-r*c*{glob.escape(path.suffix)}")
+    if inlay_gap_mm:
+        taken += [target for target in inlay_paths(path).values() if target.exists()]
     if taken:
         raise ToolError(f"Output already exists: {taken[0]}. Choose another path.")
     if area_name is not None and area is not None:
@@ -131,6 +138,7 @@ def build_model(
             highlight=highlight or (),
             tiles=tiles,
             tile_holes=tile_holes,
+            inlay_gap_mm=inlay_gap_mm,
             bed=bed,
         )
     except core.EXPECTED_ERRORS as exc:
@@ -139,6 +147,7 @@ def build_model(
         **result.report.to_dict(),
         "area_place": None if match is None else asdict(match.place),
         "tile_paths": [tile.path for tile in result.tiles],
+        "inlay_paths": [inlay.path for inlay in result.inlays],
         **result.facts(),
     }
 

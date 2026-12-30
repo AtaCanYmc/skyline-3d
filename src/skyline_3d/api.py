@@ -132,6 +132,9 @@ class ModelRequest(BaseModel):
     depth_mm: float = Field(6.0, description="Thickness of the skyline.")
     tiles: str | None = Field(None, description='Columns x rows such as "3x2", or "auto".')
     tile_holes: str | None = Field(None, description='Holes between tiles, such as "6.2x2.2".')
+    inlay_gap_mm: float = Field(
+        0.0, description="Gap around loose layers to press into the base, such as 0.15."
+    )
     bed: str | None = Field(None, description='Printer size for "auto", such as "220x220x250".')
     use_cache: bool = Field(True, description="False requests fresh map data.")
     dry_run: bool = Field(
@@ -375,6 +378,7 @@ def _message(exc: Exception, options: dict[str, Any]) -> str:
 
 def _facts(result: core.BuildResult) -> dict[str, Any]:
     tiles = [_metrics(tile) | {"file": Path(tile.path or "").name} for tile in result.tiles]
+    inlays = [_metrics(inlay) | {"file": Path(inlay.path or "").name} for inlay in result.inlays]
     layout = result.layout
     return {
         **({} if result.built is None else _metrics(result.built)),
@@ -383,6 +387,7 @@ def _facts(result: core.BuildResult) -> dict[str, Any]:
         "size_mm": result.size_mm,
         "tile_grid": None if layout is None else (layout.columns, layout.rows),
         "tiles": tiles,
+        "inlays": inlays,
         "map_credit": OSM_CREDIT,
     }
 

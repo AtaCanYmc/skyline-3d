@@ -19,9 +19,9 @@ from skyline_3d.core.mesh_blocks import (
     SEAMS_MM,
     _build_layers,
     _build_mesh,
-    _survives_file_roundtrip,
     build_blocks_layers,
     build_blocks_mesh,
+    survives_file_roundtrip,
 )
 from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
 from skyline_3d.core.plate import (
@@ -90,7 +90,7 @@ def assert_printable(mesh: trimesh.Trimesh) -> None:
     validate_mesh(mesh)
     assert mesh.is_watertight
     assert mesh.volume > 0.0
-    assert _survives_file_roundtrip(mesh)
+    assert survives_file_roundtrip(mesh)
     np.testing.assert_allclose(mesh.bounds[0], 0.0, atol=2e-3)
 
 
@@ -237,9 +237,9 @@ def test_water_reaches_the_edge_of_a_curved_plate(shape: str) -> None:
     result = plate(outline, water=water.intersection(city_area(outline, 160.0)))
     for seam in SEAMS_MM:
         mesh = _build_mesh(result, base_mm=2.5, style=PlateStyle(), seam_overlap_mm=seam)
-        assert _survives_file_roundtrip(mesh)
+        assert survives_file_roundtrip(mesh)
         layers = _build_layers(result, base_mm=2.5, style=PlateStyle(), seam_overlap_mm=seam)
-        assert all(_survives_file_roundtrip(layer) for layer in layers.values())
+        assert all(survives_file_roundtrip(layer) for layer in layers.values())
     # Nothing is left standing above the water bed at the edge.
     south = 0.0 if isinstance(outline, str) else outline.bounds[1]
     top = mesh.vertices[mesh.vertices[:, 2] > 2.0] + (0.0, south, 0.0)

@@ -23,6 +23,7 @@ from skyline_3d.core.export import (
     validate_output_path,
     validate_parts,
 )
+from skyline_3d.core.inlays import build_inlays, inlay_paths, validate_inlays
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh, estimated_roofs
 from skyline_3d.core.mesh_horizon import (
     FOOT_DEPTH_FACTOR,
@@ -93,6 +94,8 @@ class BuildResult:
     area: Area | None = None
     # One report per file when the model is cut into tiles. The report above covers all of it.
     tiles: tuple[MeshReport, ...] = ()
+    # One report per file of loose pieces. The report above covers the city without them.
+    inlays: tuple[MeshReport, ...] = ()
     # Whether text on the frame is longer than a tile, so that a cut runs through it.
     split_text: bool = False
     # Width and depth of the whole model, with its frame.
@@ -176,6 +179,7 @@ def build_model(
     min_tower_mm: float = 0.0,
     layers: bool = False,
     palette: str | None = None,
+    inlay_gap_mm: float = 0.0,
     shape: str = "square",
     frame_mm: float = 0.0,
     label: str | None = None,
@@ -213,6 +217,8 @@ def build_model(
     lat, lon, radius_m and shape. Pass None as lat and lon with it.
     With tiles, out is the pattern for one file per tile, such as city-r1c2.stl. The value "auto"
     cuts the model into as few tiles as fit the bed, or writes out itself if it fits whole.
+    With inlay_gap_mm, water, parks, roads and the route become loose pieces with this gap around
+    them. They are written next to out, such as city-water.stl, and out has pockets for them.
     A dry run downloads the data and prepares the city, but builds no mesh and writes no file.
     A data file keeps the downloads. It is written once and read by every later build.
     Progress is called with a short text at the start of each step.
@@ -290,6 +296,13 @@ def build_model(
             "Horizon mode cannot be combined with --rotate or --route. "
             "Use --bearing to choose the viewing direction."
         )
+    if inlay_gap_mm:
+        if not layers or terrain or mode == "horizon" or tiles is not None or highlight:
+            raise ValueError(
+                "Inlays are the flat layers of a city plate. Use --inlay-gap-mm with --layers and "
+                "without --terrain, --tiles, --highlight and --mode horizon."
+            )
+        validate_inlays(inlay_gap_mm, base_mm=base_mm)
     if highlight and not (layers and file_type == "3mf"):
         raise ValueError(
             "A highlighted building is a separate object. Use --highlight with --layers and .3mf."
@@ -445,6 +458,12 @@ def build_model(
             meshes = build_horizon_layers(city, **options)
         else:
             meshes = {"buildings": build_horizon_mesh(city, **options)}
+    elif inlay_gap_mm:
+        body, loose, depth = build_inlays(city, gap_mm=inlay_gap_mm, base_mm=base_mm, style=style)
+        meshes = {"buildings": body}
+        for name, piece in loose.items():
+            # Previews and colors show the finished city, with every piece in its pocket.
+            meshes[name] = piece.copy().apply_translation((0.0, 0.0, base_mm - depth))
     elif layered:
         meshes = build_blocks_layers(city, base_mm=base_mm, style=style, ground=ground)
     else:
@@ -468,10 +487,17 @@ def build_model(
                 all_layers=tuple(meshes),
                 allow_non_manifold=allow_non_manifold,
             )
-        return export_mesh(parts["buildings"], path, allow_non_manifold=allow_non_manifold)
+        (mesh,) = parts.values()
+        return export_mesh(mesh, path, allow_non_manifold=allow_non_manifold)
 
     tile_reports: tuple[MeshReport, ...] = ()
-    if layout is None:
+    inlay_reports: tuple[MeshReport, ...] = ()
+    if inlay_gap_mm:
+        step("Writing the model and its inlays")
+        report = write({"buildings": body}, out)
+        paths = inlay_paths(out)
+        inlay_reports = tuple(write({name: piece}, paths[name]) for name, piece in loose.items())
+    elif layout is None:
         step("Writing the model")
         report = write(meshes, out)
     else:
@@ -503,4 +529,4 @@ def build_model(
             "without a height in the map",
             estimated=estimated,
         )
-    return replace(result, built=report, tiles=tile_reports)
+    return replace(result, built=report, tiles=tile_reports, inlays=inlay_reports)
