@@ -53,7 +53,7 @@ Details that span modules:
 - **Route and highlight**: the route is cut by buildings and cuts parks. In layered files `highlight` is subtracted from `buildings`, so the two parts never overlap, and `buildings` can be missing.
 - **Free outlines**: `shape` is a name or, with `--area`, a polygon in plate millimeters that can be concave. Do not use convex hulls on it. `build_ground(outline=...)` anchors the ground inside the outline, and `_to_plate_origin` shifts the mesh by the bounds of the outline.
 - **Water at a curved rim**: use `_Site.water_cut()` to carve the plate. A cut that stops at `city_area()` leaves a wall of microns that pinches. Its reach must depend on the seam, or retries fail at the same point.
-- **Tiles**: `tiles.py` cuts the finished meshes, so new geometry needs nothing for tiles. Both neighbours must use the same plane. Never move or simplify only one side.
+- **Tiles**: `tiles.py` cuts the finished meshes, so new geometry needs nothing for tiles. Both neighbours must use the same plane. Never move or simplify only one side. Text is the exception: `PlateStyle.tile_grid` must match the layout, so that labels avoid the cuts. `--tiles auto` can write `out` itself or any tile name, and both batch and MCP protect all of them.
 - **Recipes**: `recipe.py` turns TOML keys into flags. Define build options in `_add_build_options()` with a default that is not `None` unless unset means unset, and use `BooleanOptionalAction` for switches so a flag can undo a recipe.
 - **Place lookup**: `places.find_place()` and `find_area()` run before `build_model()`, because interfaces show the match first. Tests monkeypatch `places._request`.
 - **Previews**: `.svg` comes from the 2D city, `.html` and `.png` from the finished meshes. `viewer.html` is a `string.Template`, so a literal dollar sign is written twice. It must stay free of network requests. The site has its own viewer in `site/assets/viewer.js`.
@@ -67,7 +67,7 @@ Details that span modules:
 - **Expected errors**: `EXPECTED_ERRORS` in `pipeline.py` lists what interfaces report as a message. The CLI turns them into exit code 1, the MCP server into a `ToolError`. Anything else is a bug and surfaces as a traceback.
 - **MCP**: `mcp` is an optional extra, so `core` and `cli.py` must not import it. The server uses the 2.x SDK (`MCPServer`, not `FastMCP`) and talks over stdout, so never print from `core`. `build_model` refuses to overwrite files because the path is chosen by a model.
 
-`--mode horizon` replaces stage 3 with `mesh_horizon.py` and takes no plate options. Open milestones are in `docs/ROADMAP.md`.
+`--mode horizon` replaces stage 3 with `mesh_horizon.py` and takes no plate options except `label`. Open milestones are in `docs/ROADMAP.md`.
 
 ## Project rules
 

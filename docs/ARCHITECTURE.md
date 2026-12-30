@@ -76,11 +76,12 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - When `3MF` and `--layers` are used together, `base`, `water`, `roads`, `parks` and `buildings` are produced as separate solids.
 - The route stands `0.6 mm` above the ground. In a single solid it reaches down to the bed of the water that it crosses.
 - Highlighted buildings become the `highlight` part. Where solids overlap, it stays complete and `buildings` is cut one seam wider.
-- `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed.
+- `plate.py` owns the base outline, the frame, the label and the keyhole. `lettering.py` holds a built-in stroke font, so no font file or font dependency is needed. Greek and Cyrillic capitals that look like Latin ones share their strokes.
 - A free outline can be concave, so its frame is the grown outline with straight walls. The keyhole goes above the center of gravity, and the engraved credit shrinks until it fits.
 - Water that reaches a curved edge is cut slightly beyond it. The city area ends just inside the outline, and a wall of a few microns would stay there otherwise.
-- `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included.
-- `tiles.py` cuts the finished meshes along shared planes, after everything else. Neighbouring tiles therefore match in every layer, and options need no special case for tiles.
+- `mesh_horizon.py` projects each building onto the axis across the viewing direction and extrudes the union of the resulting outlines, roofs included. Its label lies flat on the foot. As separate parts, the foot is the `frame` layer, because every palette sets the label off from the frame.
+- `tiles.py` cuts the finished meshes along shared planes, after everything else. Neighbouring tiles therefore match in every layer, and options need no special case for tiles. The only exception is text: `PlateStyle.tile_grid` tells `plate.py` where the cuts will be, and the text moves along the frame to avoid them.
+- `fit_tiles()` chooses the layout from the size of the framed base before the download, so the text knows the cuts. The height is checked on the finished mesh.
 - The holes between tiles are cut before the split, so both halves line up. They stay inside the area where the base has its full thickness.
 - A cut can leave microscopic edges between parts. `tiles.py` tries other edge limits for a part, then moves the plane by a few microns for both neighbours.
 - The choice of geometry engine is recorded in [ADR-0001](adr/0001-geometry-engine.md).

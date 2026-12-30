@@ -87,12 +87,12 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 
 ## Tiles
 
-- Choose `--tiles` so that each tile fits the bed, including the frame. `build` prints the size of every tile.
+- `--tiles auto --bed 220x220x250` chooses the tiles for your printer, including the frame. Use a bed size a few millimeters smaller if the slicer needs room for a brim. `build` prints the size of every tile.
 - Print all tiles with the same filament, layer height and orientation. Shrinkage then stays the same on both sides of a joint.
 - An elephant foot keeps tiles apart. Turn on its compensation in the slicer.
 - Test the fit of pins or magnets on one tile first. Holes come out smaller on many printers, and `--tile-holes` accepts any diameter from `1 mm`.
 - Check the polarity of magnets before you glue them.
-- With an even number of columns, the cut runs through the middle of the label.
+- With an even number of columns, the label moves to the left so that no cut runs through it.
 
 ## Low Data Areas and Towers
 
@@ -110,6 +110,8 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 ## Skyline Mode
 
 `--mode horizon` stands upright on a foot that is three times as deep as the silhouette. City outlines are low at this scale, so `--z-scale 2` or more usually reads better. `--bearing 90` looks east, with north on the left.
+
+`--label` puts raised text on the foot in front of the silhouette. It faces up, so it prints without supports, and needs `--depth-mm 3` or more. With one extruder, change the filament at the top of the foot to give the letters and the skyline another color.
 
 ## Checks Before Printing
 

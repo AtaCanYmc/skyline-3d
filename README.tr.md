@@ -94,8 +94,10 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers \
   --frame --label "Izmir 38.419N 27.129E" --out konak.3mf
 
 skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 \
-  --mode horizon --bearing 0 --z-scale 2 --out skyline.stl
+  --mode horizon --bearing 0 --z-scale 2 --layers --label "Istanbul" --out skyline.3mf
 ```
+
+Ufuk çizgisinin yazısı, önündeki ayağın üzerinde durur. `--layers` ve `.3mf` ile silüet, ayak ve yazı kendi rengi olan ayrı parçalar olur; ayak `frame` rengini kullanır.
 
 Görsellerde ayrıca `--vary-default-height` kullanıldı ve web sitesi görüntüleyicisinin renkleri var. Dosyanın kendisi `--palette` renklerini taşır. Duvar için `--shape circle --frame --wall-mount --base-mm 5` bayraklarını birleştir.
 
@@ -180,7 +182,9 @@ skyline-3d build --lat 41.0256 --lon 28.9742 --radius 400 --layers --terrain \
 ```
 
 - `--tiles 2x3` biten modeli 2 sütun ve 3 satıra böler, karo başına bir dosya yazar: `galata-r1c1.3mf` sol üst karodur. Binalar, sokaklar ve yokuşlar komşu karoda basamaksız devam eder.
+- `--tiles auto --bed 220x220x250`, çerçeve dahil yazıcıya sığan en az sayıda karoyu seçer. Bütün olarak sığan model tek dosyaya yazılır.
 - `--width-mm`, çerçeve hariç bütün karoların toplam genişliğidir.
+- Yazı ile ok ve ölçek çubuğu, tek karoda kalmak için çerçeve boyunca kayar. Karodan uzun yazı ortada kalır ve kesilir, `build` bunu yazar.
 - `--tile-holes` ortak kenarların her birine iki delik açar. `1.9x6` pim olarak `1.75 mm` filament parçalarına, `6.2x2.2` ise `6 x 2 mm` mıknatıslara uyar. Kaide, delik çapından `2.2 mm` daha kalın olmalıdır.
 - Önizleme modelin tamamını gösterir.
 
@@ -249,11 +253,12 @@ skyline-3d batch konak.toml galata.toml
 | `--route` | İzleri ve rotaları zeminde kabartılacak `GPX` dosyası. | Yok |
 | `--route-mm` | Rotanın genişliği, milimetre, en az `0.4`. | `1.2` |
 | `--highlight` | Ayrı parça olacak binanın OSM kimliği, örneğin `way/123`. Tekrarlanabilir. `--layers` ve `.3mf` gerektirir. | Yok |
-| `--tiles` | Modeli `SÜTUNxSATIR` karoya böler, en çok `10x10`, karo başına bir dosya yazar. | Yok |
+| `--tiles` | Modeli `SÜTUNxSATIR` karoya böler, en çok `10x10`, karo başına bir dosya yazar. `auto`, karoları `--bed` ölçüsüne göre seçer. | Yok |
+| `--bed` | `--tiles auto` için yazıcı ölçüsü, milimetre, örneğin `220x220x250`. | Yok |
 | `--tile-holes` | Karolar arasında pim veya mıknatıs delikleri, milimetre olarak `ÇAPxDERİNLİK`. `--tiles` gerektirir. | Yok |
 | `--shape` | Kaide şekli: `square`, `circle` veya `octagon`. | `square` |
 | `--frame` | Kaidenin çevresine pahlı çerçeve ekler. `2` ile `30` mm arası genişlik alır, değer verilmezse `5`. | Kapalı |
-| `--label` | Çerçevenin alt şeridine kabartma yazı. `--frame` gerektirir. | Yok |
+| `--label` | Çerçevenin alt şeridine (`--frame` gerektirir) veya `horizon` ayağına kabartma yazı. | Yok |
 | `--sublabel` | `--label` altında daha küçük ikinci satır. `--frame 9` veya üzeri gerektirir. | Yok |
 | `--north-arrow` | Çerçevenin üst şeridinde gerçek kuzeyi gösteren kabartma ok. `--frame 5` veya üzeri gerektirir. | Kapalı |
 | `--scale-bar` | Çerçevenin üst şeridinde kabartma ölçek çubuğu. `--frame 5` veya üzeri gerektirir. | Kapalı |
@@ -274,7 +279,7 @@ skyline-3d batch konak.toml galata.toml
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--area`, `--area-name`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
+`horizon`; `--shape`, `--area`, `--area-name`, `--frame`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
 
 ### `skyline-3d batch`
 
@@ -362,7 +367,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 - **Deniz:** Deniz için kaideden geçen bir kıyı çizgisi gerekir. Tamamı açık denizde kalan kaide veya eksik kıyı çizgisi kuru kalır.
 - **Arazi:** Yükseklik verisi `30 m` aralıklıdır, çatıları ve ağaçları da içerir. Yumuşatma bunların çoğunu, küçük yarma ve dolgularla birlikte siler. Ermenistan gibi verinin yayımlanmadığı yerlerde kaide düz kalır ve `build` bunu yazar.
 - **Köprüler:** Köprü yüzeyi zemin hizasındadır, altı doludur.
-- **Yazı:** Latin harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
+- **Yazı:** Latin, Yunan ve Kiril harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
 
 ## Geliştirme
