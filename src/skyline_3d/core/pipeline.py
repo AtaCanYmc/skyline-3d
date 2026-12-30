@@ -11,6 +11,8 @@ from typing import Any
 
 import numpy as np
 import trimesh
+from shapely import union_all
+from shapely.affinity import translate
 from shapely.errors import ShapelyError
 from shapely.geometry import Polygon
 
@@ -487,5 +489,19 @@ def build_model(
         render_preview_png(meshes, preview, colors=colors)
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
-        render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
+        estimated = None
+        if mode != "horizon" and city.missing_height_count:
+            footprints = [b.geometry for b in city.buildings if b.height_source == "default"]
+            # The finished model starts at the corner of its frame.
+            estimated = translate(union_all(footprints), frame_mm - west, frame_mm - south)
+        render_preview_html(
+            meshes,
+            preview,
+            colors=colors,
+            title=label or out.stem,
+            credit=credit,
+            heights=f". {city.building_count} buildings, {city.missing_height_count} of them "
+            "without a height in the map",
+            estimated=estimated,
+        )
     return replace(result, built=report, tiles=tile_reports)

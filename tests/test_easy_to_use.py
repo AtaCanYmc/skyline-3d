@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import tomllib
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -350,3 +352,61 @@ def test_skyline_that_touches_the_foot_in_one_point_stays_closed() -> None:
         mesh.merge_vertices()
         assert mesh.is_watertight
         assert mesh.volume > 0.0
+
+
+# --- Estimated heights in the 3D preview ---
+
+
+@pytest.mark.parametrize("suffix", ["stl", "3mf"])
+def test_preview_marks_the_buildings_without_a_height(tmp_path: Path, suffix: str) -> None:
+    def square(number: int, west: float, tags: dict[str, str]) -> dict[str, Any]:
+        ring = [(38.0, west), (38.0, west + 0.001), (38.001, west + 0.001), (38.001, west)]
+        points = [{"lat": lat, "lon": lon} for lat, lon in [*ring, ring[0]]]
+        return {
+            "type": "way",
+            "id": number,
+            "tags": {"building": "yes", **tags},
+            "geometry": points,
+        }
+
+    # The two buildings share a wall.
+    elements = [square(1, 26.999, {"height": "30"}), square(2, 27.0, {})]
+    source = tmp_path / "map.json"
+    source.write_text(json.dumps({"elements": elements}), encoding="utf-8")
+    page = tmp_path / "model.html"
+    build_model(
+        38.0005,
+        27.0,
+        tmp_path / f"city.{suffix}",
+        radius_m=200.0,
+        input_osm=source,
+        layers=suffix == "3mf",
+        frame_mm=5.0,
+        preview=page,
+    )
+    text = page.read_text(encoding="utf-8")
+    assert "2 buildings, 1 of them without a height in the map" in text
+    model = json.loads(text.split('type="application/json">')[1].split("</script>")[0])
+    mask = model["estimated"]
+    blob = zlib.decompress(base64.b64decode(model["data"]))
+    points = np.frombuffer(blob, "<u2", mask["vertices"] * 3, mask["positionOffset"])
+    points = points.reshape(-1, 3)[:, :2] * model["step"]
+    corners = points[np.frombuffer(blob, "<u4", mask["indices"], mask["indexOffset"])]
+    a, b, c = corners.reshape(-1, 3, 2).transpose(1, 0, 2)
+    area = 0.5 * abs(np.cross(np.c_[b - a, 0 * a[:, 0]], np.c_[c - a, 0 * a[:, 0]])[:, 2]).sum()
+    # The untagged building is the eastern one. The frame moves the center to 85 mm.
+    assert points.min(axis=0) == pytest.approx((85.0, 62.8), abs=0.1)
+    assert points.max(axis=0) == pytest.approx((120.1, 107.2), abs=0.1)
+    assert area == pytest.approx(35.1 * 44.4, rel=0.01)
+
+
+def test_preview_has_nothing_to_mark_when_every_height_is_known(tmp_path: Path) -> None:
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    for element in payload["elements"]:
+        element.setdefault("tags", {})["height"] = "12"
+    source, page = tmp_path / "map.json", tmp_path / "model.html"
+    source.write_text(json.dumps(payload), encoding="utf-8")
+    build_model(LAT, LON, tmp_path / "c.stl", radius_m=200.0, input_osm=source, preview=page)
+    text = page.read_text(encoding="utf-8")
+    assert '"estimated": null' in text
+    assert "0 of them without a height" in text

@@ -10,9 +10,13 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
+import manifold3d
 import numpy as np
+import shapely
 import trimesh
 from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.geometry.polygon import orient
 
 from skyline_3d.core.normalize import NormalizationResult
 from skyline_3d.core.palette import PALETTES
@@ -115,6 +119,18 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     return out_path
 
 
+def _triangles(area: BaseGeometry) -> tuple[np.ndarray, np.ndarray]:
+    """Return the corners and the triangles of a flat area."""
+    corners, triangles, count = [np.empty((0, 2))], [np.empty((0, 3), dtype=np.int64)], 0
+    for polygon in shapely.get_parts(area):
+        rings = [orient(polygon).exterior, *orient(polygon).interiors]
+        points = [np.asarray(ring.coords)[:-1] for ring in rings]
+        triangles.append(np.asarray(manifold3d.triangulate(points)) + count)
+        corners += points
+        count += sum(len(ring) for ring in points)
+    return np.concatenate(corners), np.concatenate(triangles)
+
+
 def render_preview_html(
     layers: dict[str, trimesh.Trimesh],
     out_path: Path,
@@ -122,8 +138,15 @@ def render_preview_html(
     colors: dict[str, str],
     title: str,
     credit: str,
+    heights: str = "",
+    estimated: BaseGeometry | None = None,
 ) -> Path:
-    """Write one self-contained page that shows the model in 3D without a network."""
+    """Write one self-contained page that shows the model in 3D without a network.
+
+    Heights is added to the size and tells where the heights come from. Estimated covers the
+    buildings whose height is not in the map, in the coordinates of the model. The page can
+    mark them.
+    """
     if not layers:
         raise ValueError("Cannot render HTML preview for an empty model.")
     bounds = np.array([mesh.bounds for mesh in layers.values()])
@@ -146,6 +169,19 @@ def render_preview_html(
         entry["indexOffset"] = len(blob)
         blob += mesh.faces.astype("<u4").tobytes()
         entries.append(entry)
+    mask = None
+    if estimated is not None:
+        # Buildings that touch share triangles, so the page marks an area and not triangles.
+        corners, triangles = _triangles(estimated)
+        flat = np.zeros((len(corners), 3))
+        flat[:, :2] = corners - low[:2]
+        mask = {"vertices": len(corners), "indices": int(triangles.size)}
+        blob += b"\0" * (-len(blob) % 4)
+        mask["positionOffset"] = len(blob)
+        blob += np.clip(np.round(flat / step), 0, 65535).astype("<u2").tobytes()
+        blob += b"\0" * (-len(blob) % 4)
+        mask["indexOffset"] = len(blob)
+        blob += triangles.astype("<u4").tobytes()
     yaw, pitch = view_angles(size)
     model = {
         "size": size.tolist(),
@@ -153,6 +189,7 @@ def render_preview_html(
         "yaw": yaw,
         "pitch": pitch,
         "layers": entries,
+        "estimated": mask,
         "palettes": {
             palette: {name: hex_to_rgb(tones.get(name, colors[name])) for name in layers}
             for palette, tones in PALETTES.items()
@@ -161,7 +198,7 @@ def render_preview_html(
     }
     page = Template(_TEMPLATE.read_text(encoding="utf-8")).substitute(
         title=html.escape(title),
-        details=f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm",
+        details=html.escape(f"{size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm{heights}"),
         credit=html.escape(credit),
         model=json.dumps(model).replace("</", "<\\/"),
     )

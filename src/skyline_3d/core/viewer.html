@@ -22,6 +22,10 @@
   #cut { flex: 1 1 12rem; min-height: 1.75rem; }
   #parts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
   #parts[hidden] { display: none; }
+  #estimated[hidden] { display: none; }
+  #estimated { gap: .4rem; min-height: 1.75rem; }
+  #estimated .swatch { background: #ffc83d; }
+  #estimated input { width: 1.1rem; height: 1.1rem; margin: 0; }
   #parts label { gap: .4rem; min-height: 1.75rem; }
   #parts input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; }
   #names { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; padding: 0; border: 0; }
@@ -45,6 +49,7 @@
     <label>Palette <select></select></label>
     <span id="flag" hidden><code></code> <button type="button">Copy</button> <span role="status"></span></span>
   </div>
+  <label id="estimated" hidden><input type="checkbox"> <span class="swatch"></span> Mark buildings without a height in the map</label>
   <label>Print layer <input id="cut" type="range" min="1" step="1" disabled><output></output></label>
   <p>$details</p>
   <p>$credit</p>
@@ -59,7 +64,7 @@ const LAYER_MM = 0.2;
 const [sizeX, sizeY, sizeZ] = model.size;
 const span = Math.max(sizeX, sizeY);
 const reach = Math.hypot(sizeX, sizeY, sizeZ);
-const state = { yaw: model.yaw, pitch: model.pitch, zoom: 1, cut: sizeZ + 1, frame: 0 };
+const state = { yaw: model.yaw, pitch: model.pitch, zoom: 1, cut: sizeZ + 1, frame: 0, mark: false };
 
 const VERTEX = `#version 300 es
 in vec3 position;
@@ -79,6 +84,12 @@ void main() {
   color = vec4(floor(h) / 255.0, fract(h), 0.0, 1.0);
 }`;
 
+// The blue channel of the height map holds the buildings with an estimated height.
+const MASK_FRAGMENT = `#version 300 es
+precision highp float;
+out vec4 color;
+void main() { color = vec4(0.0, 0.0, 1.0, 1.0); }`;
+
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 world;
@@ -87,6 +98,7 @@ uniform float cut;
 uniform float span;
 uniform float top;
 uniform sampler2D heights;
+uniform bool mark;
 out vec4 color;
 float heightAt(vec2 p) {
   vec2 s = texture(heights, p / span).rg;
@@ -109,10 +121,13 @@ void main() {
     float a = float(i) * 0.785;
     crowded += clamp((heightAt(p.xy + vec2(cos(a), sin(a)) * span / 100.0) - p.z) / 3.0, 0.0, 1.0);
   }
+  // Just inside the solid, so that a wall belongs to its building and not to the neighbour.
+  bool estimated = mark && n.z > -0.5 && texture(heights, (world - n * 0.1).xy / span).b > 0.5;
+  vec3 paint = estimated ? vec3(1.0, 0.784, 0.239) : tint;
   float line = abs(fract(world.z / 0.2) - 0.5) * 2.0;
   float visible = (1.0 - abs(n.z)) * clamp(1.0 - fwidth(world.z) * 8.0, 0.0, 1.0);
   float value = (0.5 + 0.12 * n.z) * (1.0 - 0.055 * crowded) + 0.52 * max(dot(n, light), 0.0) * lit;
-  color = vec4(tint * value * (1.0 - 0.14 * line * visible), 1.0);
+  color = vec4(paint * value * (1.0 - 0.14 * line * visible), 1.0);
 }`;
 
 function fail(text) {
@@ -165,7 +180,7 @@ async function start() {
   const mainProgram = program(FRAGMENT);
   gl.enable(gl.DEPTH_TEST);
 
-  const layers = model.layers.map((layer) => {
+  const upload = (layer) => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -175,12 +190,17 @@ async function start() {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(buffer, layer.indexOffset, layer.indices), gl.STATIC_DRAW);
     return { ...layer, vao, visible: true };
-  });
+  };
+  const layers = model.layers.map(upload);
+  const mask = model.estimated && upload(model.estimated);
+  const maskProgram = program(MASK_FRAGMENT);
+  const mark = mainProgram.at("mark");
   const drawLayers = (tint) => {
     for (const layer of layers) {
       if (!layer.visible) continue;
-      if (tint) gl.uniform3fv(tint, layer.color);
       gl.bindVertexArray(layer.vao);
+      if (tint) gl.uniform3fv(tint, layer.color);
+      if (tint) gl.uniform1i(mark, state.mark && ["buildings", "highlight"].includes(layer.name));
       gl.drawElements(gl.TRIANGLES, layer.indices, gl.UNSIGNED_INT, 0);
     }
   };
@@ -199,10 +219,12 @@ async function start() {
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 2048, 2048);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-  gl.useProgram(heightProgram.handle);
   const s = 2 / span;
-  gl.uniformMatrix4fv(heightProgram.at("camera"), false, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, -1.8 / sizeZ, 0, -1, -1, 0.9, 1]);
-  gl.uniform1f(heightProgram.at("unit"), model.step);
+  for (const topDown of [maskProgram, heightProgram]) {
+    gl.useProgram(topDown.handle);
+    gl.uniformMatrix4fv(topDown.at("camera"), false, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, -1.8 / sizeZ, 0, -1, -1, 0.9, 1]);
+    gl.uniform1f(topDown.at("unit"), model.step);
+  }
   gl.uniform1f(heightProgram.at("top"), sizeZ * 1.01);
   // Hidden parts throw no shadow, so the heights are drawn again after each change.
   const drawHeights = () => {
@@ -212,6 +234,15 @@ async function start() {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(heightProgram.handle);
     drawLayers(null);
+    if (mask) {
+      gl.useProgram(maskProgram.handle);
+      gl.disable(gl.DEPTH_TEST);
+      gl.colorMask(false, false, true, false);
+      gl.bindVertexArray(mask.vao);
+      gl.drawElements(gl.TRIANGLES, mask.indices, gl.UNSIGNED_INT, 0);
+      gl.colorMask(true, true, true, true);
+      gl.enable(gl.DEPTH_TEST);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(mainProgram.handle);
     gl.clearColor(0, 0, 0, 0);
@@ -281,6 +312,15 @@ async function start() {
         getSelection().selectAllChildren(code);
         status.textContent = "Selected, copy it with the keyboard";
       }
+    });
+  }
+
+  if (mask) {
+    const label = document.getElementById("estimated");
+    label.hidden = false;
+    label.querySelector("input").addEventListener("change", (event) => {
+      state.mark = event.target.checked;
+      redraw();
     });
   }
 
