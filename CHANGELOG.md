@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.5](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.4...v0.1.5) (2026-12-30)
+
+
+### Features
+
+* **core:** draw squares, pedestrian streets and rails, and keep map data ([#36](https://github.com/AtaCanYmc/skyline-3d/issues/36)) ([c380149](https://github.com/AtaCanYmc/skyline-3d/commit/c380149b8edc02cb7ce6ce42d59c2a3a0530ceb5))
+
+
+### Bug Fixes
+
+* **core:** harden data file atomic writes, damaged entries, completion and gap closing ([#38](https://github.com/AtaCanYmc/skyline-3d/issues/38)) ([993721b](https://github.com/AtaCanYmc/skyline-3d/commit/993721b315bcc931932578c41290394d67895254))
+
+
+### Documentation
+
+* add guides for the command line and the MCP server ([#35](https://github.com/AtaCanYmc/skyline-3d/issues/35)) ([b4e843d](https://github.com/AtaCanYmc/skyline-3d/commit/b4e843db4b5dd573069810dd73074885f67893be))
+* **roadmap:** add measured gaps in streets, rails and tunnels ([#34](https://github.com/AtaCanYmc/skyline-3d/issues/34)) ([bf5f3c9](https://github.com/AtaCanYmc/skyline-3d/commit/bf5f3c95d16ce02fb5f6dd8b1ddbb334efa1def9))
+* **site:** make the website and the package easier to find ([#37](https://github.com/AtaCanYmc/skyline-3d/issues/37)) ([8b3f7c1](https://github.com/AtaCanYmc/skyline-3d/commit/8b3f7c1dcc38373e792799a329db1974ce5cb1c7))
+* **site:** show current features and start with the guided setup ([#32](https://github.com/AtaCanYmc/skyline-3d/issues/32)) ([74a4109](https://github.com/AtaCanYmc/skyline-3d/commit/74a4109246d14ab9ac0d9ed5af6323f62a6044f0))
+
 ## [0.1.4](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.3...v0.1.4) (2026-12-30)
 
 
