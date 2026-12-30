@@ -33,7 +33,7 @@ skyline-3d build --lat 40.7527 --lon -73.9772 --radius 350 --rotate 29 --layers 
 
 ## Hızlı Başlangıç
 
-Python `3.11+` gereklidir.
+Çoğu model için Python `3.11+` ve `2 GB` boş bellek yeterlidir. Ayrıntılar için [sistem gereksinimlerine (İngilizce)](docs/CLI.md#system-requirements) bak.
 
 ```bash
 pip install skyline-3d
