@@ -1,5 +1,7 @@
 # skyline-3d
 
+![skyline-3d: 3D printable city models from OpenStreetMap, with a model of Midtown Manhattan](site/assets/social.png)
+
 [![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/skyline-3d?color=0f4a58)](https://pypi.org/project/skyline-3d/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f4a58.svg)](LICENSE)
@@ -9,12 +11,10 @@
 
 `skyline-3d` makes 3D printable city models from OpenStreetMap. Give it a place name or a coordinate, and this Python CLI and library builds a watertight `STL` or `3MF` file of the buildings, with streets, water, parks and terrain if you like.
 
-![3D model of the area around Galata Tower with white buildings, grey roads and green parks](docs/assets/galata.png)
-
-This command produced the model in the image:
+This command produces the model in the banner:
 
 ```bash
-skyline-3d build --lat 41.0256 --lon 28.9742 --radius 250 --layers --out galata.3mf
+skyline-3d build --lat 40.7527 --lon -73.9772 --radius 350 --rotate 29 --layers --out manhattan.3mf
 ```
 
 ## Contents
