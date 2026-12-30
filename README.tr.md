@@ -250,6 +250,8 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 
 ## CLI Kullanımı
 
+[Komut satırı kılavuzu (İngilizce)](docs/CLI.md) seçenekleri gruplar halinde, birlikte çalışan seçenekleri, çıktıyı ve tarifleri anlatır.
+
 ### `skyline-3d build`
 
 | Bayrak | Açıklama | Varsayılan |
@@ -410,9 +412,11 @@ MCP istemcisine eklenecek yapılandırma:
 
 | Araç | Açıklama |
 | :--- | :--- |
-| `build_model` | Koordinattan `STL` veya `3MF` üretir. Var olan bir dosyanın üzerine yazmaz. |
+| `build_model` | Koordinattan veya adı verilen ilçeden `STL` veya `3MF` üretir. Var olan bir dosyanın üzerine yazmaz. |
 | `find_place` | Yer adını arar, koordinatını ve OSM kimliğini döndürür. |
-| `inspect_model` | Var olan bir dosyanın su geçirmezlik, hacim ve boyut bilgilerini döndürür. |
+| `inspect_model` | Var olan bir dosyanın su geçirmezlik, hacim, boyut ve baskı bilgilerini döndürür. |
+
+[MCP kılavuzu (İngilizce)](docs/MCP.md) yaygın istemcilerin kurulumunu, bütün parametreleri, sonuçları ve güvenliği anlatır.
 
 ## Nasıl Çalışır
 
@@ -474,6 +478,8 @@ Katkı kuralları [CONTRIBUTING.md](CONTRIBUTING.md) dosyasındadır.
 
 Ayrıntılı dokümanlar İngilizcedir.
 
+- [Komut Satırı Kılavuzu](docs/CLI.md)
+- [MCP Sunucusu Kılavuzu](docs/MCP.md)
 - [Mimari ve Veri Hattı](docs/ARCHITECTURE.md)
 - [3D Baskı Kılavuzu](docs/PRINTING.md)
 - [Yol Haritası](docs/ROADMAP.md)

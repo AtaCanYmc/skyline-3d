@@ -250,6 +250,8 @@ While a build runs in a terminal, the current step and its elapsed time appear o
 
 ## CLI Usage
 
+The [command line guide](docs/CLI.md) explains the options in groups, the combinations that work, the output and the recipes.
+
 ### `skyline-3d build`
 
 | Flag | Description | Default |
@@ -410,9 +412,11 @@ Add this to your MCP client configuration:
 
 | Tool | Description |
 | :--- | :--- |
-| `build_model` | Builds an `STL` or `3MF` from a coordinate. Never overwrites an existing file. |
+| `build_model` | Builds an `STL` or `3MF` from a coordinate or a named district. Never overwrites an existing file. |
 | `find_place` | Looks up a place name and returns its coordinates and OSM id. |
-| `inspect_model` | Returns watertightness, volume and size of an existing file. |
+| `inspect_model` | Returns watertightness, volume, size and print checks of an existing file. |
+
+The [MCP guide](docs/MCP.md) covers the setup of common clients, every parameter, the results and security.
 
 ## How It Works
 
@@ -472,6 +476,8 @@ Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 
+- [Command line guide](docs/CLI.md)
+- [MCP server guide](docs/MCP.md)
 - [Architecture and data pipeline](docs/ARCHITECTURE.md)
 - [3D printing guide](docs/PRINTING.md)
 - [Roadmap](docs/ROADMAP.md)

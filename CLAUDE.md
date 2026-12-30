@@ -78,7 +78,7 @@ Details that span modules:
 
 - Changes to mesh generation or fusion need a test asserting `is_watertight` and positive volume.
 - Tests must not call the live Overpass API. Use `tests/fixtures/`, or monkeypatch `osm._post_overpass`.
-- When adding or changing a CLI flag, update both READMEs and the relevant file in `docs/`.
+- When adding or changing a CLI flag, update both READMEs and `docs/CLI.md`. New MCP parameters go into `docs/MCP.md`. `tests/test_guides.py` fails if an option or a default is missing there.
 - `README.md` and `README.tr.md`, and `site/en/index.html` and `site/index.html`, are English and Turkish translations of each other. Change both.
 - Docs, code, comments, CLI output and commit messages are in English. The only Turkish files are `README.tr.md`, `site/index.html`, and the issue and PR templates.
 - Commits follow Conventional Commits with a scope, e.g. `fix(normalize): ...`. Branches are `feat/...`, `fix/...`, `docs/...`, `refactor/...`.
