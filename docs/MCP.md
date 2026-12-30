@@ -149,6 +149,7 @@ Builds a model and writes it to `out`. The center is required: either `lat` with
 | `width_mm` | number | `160.0` | Side length of the base in millimeters, without the frame. |
 | `base_mm` | number | `2.5` | Base thickness in millimeters. |
 | `z_scale` | number | `1.0` | Vertical scale of the whole model. |
+| `estimate_heights` | boolean | `false` | Gives buildings without a height the median of the known heights in the area. Needs 20 of them. |
 | `vary_default_height` | boolean | `false` | Varies the height of buildings without a height tag. |
 | `min_tower_mm` | number | `0.0` | Widens tagged towers that are narrower than this. |
 
@@ -229,6 +230,7 @@ The options follow the same rules as on the command line. See [which options wor
   "building_count": 604,
   "filtered_count": 28,
   "default_height_percent": 98.7,
+  "default_height_m": 9.0,
   "map_data_timestamp": "2026-12-29T22:34:30Z",
   "terrain_relief_mm": 0.0,
   "terrain_credit": null
@@ -251,6 +253,7 @@ Numbers are rounded in this example.
 | `building_count` | Buildings on the model. |
 | `filtered_count` | Buildings that were too small or thin to print. |
 | `default_height_percent` | Share of buildings without a height in the map. These heights are not real. |
+| `default_height_m` | Height that these buildings got, before `vary_default_height`. |
 | `map_data_timestamp` | Time of the OpenStreetMap data. |
 | `terrain_relief_mm` | Height of the terrain on the model. `0` means that the base stayed flat. |
 | `terrain_credit` | Credit that must be kept when a terrain model is shared. |

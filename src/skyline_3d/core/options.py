@@ -33,6 +33,7 @@ class BuildingOptions:
     min_wall_mm: float = 0.8
     min_tower_mm: float = 0.0
     default_height_m: float = DEFAULT_HEIGHT_M
+    estimate_heights: bool = False
     vary_default_height: bool = False
     highlight: Collection[str] = ()
 

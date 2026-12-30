@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 from pathlib import Path
@@ -16,7 +17,12 @@ from skyline_3d.core.coastline import sea_from_coastlines
 from skyline_3d.core.lettering import text_strokes
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
 from skyline_3d.core.mesh_horizon import build_horizon_mesh, horizon_profile
-from skyline_3d.core.normalize import NormalizationResult, normalize_buildings, vary_height
+from skyline_3d.core.normalize import (
+    MIN_KNOWN_HEIGHTS,
+    NormalizationResult,
+    normalize_buildings,
+    vary_height,
+)
 from skyline_3d.core.osm import (
     RawBuilding,
     RawFeature,
@@ -134,6 +140,57 @@ def test_variation_never_touches_tagged_heights() -> None:
     assert by_id["way/b"].height_m != 9.0
     assert by_id["way/b"].height_source == "default"
     assert {b.height_m for b in city(*raw).buildings} == {20.0, 9.0}
+
+
+def tagged_grid(count: int, height: str = "18") -> list[RawBuilding]:
+    """Small buildings with a height, in the south of the plate."""
+    return [
+        building(f"known{i}", -180 + 40 * (i % 10), -180 + 40 * (i // 10), 10, height)
+        for i in range(count)
+    ]
+
+
+def test_missing_heights_follow_the_known_ones() -> None:
+    raw = [*tagged_grid(MIN_KNOWN_HEIGHTS), building("tower", 0, 0, 10, "200")]
+    # Buildings that are not on the model do not count: too far away, or too small to print.
+    raw += [building("far", 900, 0, 10, "90"), building("new", 60, 60, 10)]
+    raw += [building(f"kiosk{i}", -100 + 5 * i, 100, 0.5, "3") for i in range(40)]
+    result = city(*raw, estimate_heights=True)
+    by_id = {b.osm_id: b for b in result.buildings}
+    assert (result.default_height_m, result.known_height_count) == (18.0, MIN_KNOWN_HEIGHTS + 1)
+    assert by_id["way/new"].height_m == 18.0
+    assert by_id["way/new"].height_source == "default"
+    assert result.missing_height_count == 1
+    assert by_id["way/tower"].height_m == 200.0
+    assert city(*raw).default_height_m == 9.0
+    assert_printable(build_blocks_mesh(result))
+
+    varied = city(*raw, estimate_heights=True, vary_default_height=True)
+    height = next(b.height_m for b in varied.buildings if b.osm_id == "way/new")
+    assert height != 18.0
+    assert 18.0 * 0.8 <= height <= 18.0 * 1.2
+
+
+def test_too_few_known_heights_keep_the_default() -> None:
+    raw = [*tagged_grid(MIN_KNOWN_HEIGHTS - 1), building("new", 60, 60, 10)]
+    result = city(*raw, estimate_heights=True, default_height_m=7.0)
+    assert (result.default_height_m, result.known_height_count) == (7.0, MIN_KNOWN_HEIGHTS - 1)
+    assert {b.height_m for b in result.buildings} == {18.0, 7.0}
+
+
+def test_output_names_the_estimated_height(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "mitte.json"
+    data.write_bytes(gzip.decompress((FIXTURE.parent / "cities" / "mitte.json.gz").read_bytes()))
+    options = ["--estimate-heights", "--dry-run", "--out", str(tmp_path / "c.stl")]
+    mitte = ["--lat", "52.5219", "--lon", "13.4010", "--radius", "150", "--rotate", "20"]
+    assert main(["build", *mitte, "--layers", "--data", str(data), *options]) == 0
+    assert "where the map has none, the median of" in capsys.readouterr().out
+
+    sample = ["--lat", "38.4237", "--lon", "27.1428", "--radius", "200"]
+    assert main(["build", *sample, "--input-osm", str(FIXTURE), *options]) == 0
+    assert f"needs {MIN_KNOWN_HEIGHTS} buildings with a height" in capsys.readouterr().out
 
 
 def test_narrow_tagged_tower_is_widened() -> None:

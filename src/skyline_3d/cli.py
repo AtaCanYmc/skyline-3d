@@ -28,7 +28,7 @@ from skyline_3d.core import (
 )
 from skyline_3d.core.area import read_area
 from skyline_3d.core.data_file import DataFile
-from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
+from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM, MIN_KNOWN_HEIGHTS
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M
 from skyline_3d.core.places import DEFAULT_NOMINATIM_URL
@@ -262,6 +262,13 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
         type=float,
         default=DEFAULT_HEIGHT_M,
         help=f"Fallback building height in meters (default: {DEFAULT_HEIGHT_M}).",
+    )
+    parser.add_argument(
+        "--estimate-heights",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Give buildings without a height the median of the known heights in the area. "
+        f"Needs {MIN_KNOWN_HEIGHTS} of them, or the default height stays.",
     )
     parser.add_argument(
         "--vary-default-height",
@@ -613,6 +620,7 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
             min_wall_mm=args.min_wall_mm,
             z_scale=args.z_scale,
             default_height_m=args.default_height_m,
+            estimate_heights=args.estimate_heights,
             vary_default_height=args.vary_default_height,
             min_tower_mm=args.min_tower_mm,
             layers=args.layers,
@@ -672,6 +680,16 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
         f"(filtered: {result.city.filtered_count}, "
         f"default height: {result.default_height_percent:.1f}%)"
     )
+    if args.estimate_heights and result.city.missing_height_count:
+        known = result.city.known_height_count
+        text = f"Heights:    {result.city.default_height_m:.1f} m where the map has none"
+        if known >= MIN_KNOWN_HEIGHTS:
+            print(f"{text}, the median of {known} buildings")
+        else:
+            print(
+                f"{text}. An estimate needs {MIN_KNOWN_HEIGHTS} buildings with a height, "
+                f"and the model has {known}."
+            )
     age = result.map_age_days()
     if age is not None:
         fix = "Use --no-cache" if args.data is None else f"Delete {args.data} and use --no-cache"

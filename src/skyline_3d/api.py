@@ -86,6 +86,9 @@ class ModelRequest(BaseModel):
     default_height_m: float = Field(
         DEFAULT_HEIGHT_M, description="Height of buildings without a height tag."
     )
+    estimate_heights: bool = Field(
+        False, description="Use the median of the known heights in the area as the default."
+    )
     vary_default_height: bool = Field(False, description="Vary the default height by up to 20%.")
     min_tower_mm: float = Field(0.0, description="Widen thin towers to this width.")
     layers: bool = Field(False, description="Add sea, water, parks, and roads with rails.")

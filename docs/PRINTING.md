@@ -96,6 +96,7 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 
 ## Low Data Areas and Towers
 
+- `--estimate-heights` gives untagged buildings the median of the known heights in the area. It suits cities where at least 20 buildings on the model have a height.
 - `--vary-default-height` gives untagged buildings heights within 20% of the default. These are estimates, and the `build` output says so.
 - `--min-tower-mm 1.6` keeps minarets and clock towers that would be thinner than four extrusion widths. It applies only to buildings with a height tag of `15 m` or more.
 

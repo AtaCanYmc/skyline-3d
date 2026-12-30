@@ -43,6 +43,7 @@ def build_model(
     terrain: bool = False,
     terrain_scale: float = 1.0,
     terrain_style: Literal["smooth", "steps"] = "smooth",
+    estimate_heights: bool = False,
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     mode: Literal["blocks", "horizon"] = "blocks",
@@ -61,8 +62,10 @@ def build_model(
     water, parks and roads. `palette` colors a layered 3MF: classic, night, terracotta, or
     pairs such as "water=#0F5C78". `label` is raised text on the frame and needs
     `frame_mm` (5 is a good value). `wall_mount` needs `base_mm` of 5 or more.
-    `vary_default_height` estimates heights for untagged buildings. `terrain` shapes the ground
-    from elevation data, and the returned `terrain_relief_mm` is 0 if the base stayed flat.
+    `estimate_heights` gives buildings without a height the median of the known heights in the
+    area, and `vary_default_height` varies them by up to 20%. The returned `default_height_m` is
+    the height that was used. `terrain` shapes the ground from elevation data, and the returned
+    `terrain_relief_mm` is 0 if the base stayed flat.
     Mode "horizon" builds a skyline silhouette seen towards `bearing_deg`. It takes none of the
     plate options except `label`, which lies on its foot and needs no frame.
     `engrave_credit` puts the map credit, scale and coordinates on the underside. `preview` is a
@@ -118,6 +121,7 @@ def build_model(
             terrain=terrain,
             terrain_scale=terrain_scale,
             terrain_style=terrain_style,
+            estimate_heights=estimate_heights,
             vary_default_height=vary_default_height,
             min_tower_mm=min_tower_mm,
             mode=mode,

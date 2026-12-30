@@ -18,9 +18,8 @@ Milestones have names instead of version numbers, because Release Please sets th
 
 In this order:
 
-1. **Default height from the neighbourhood.** See [Complete City](#1-complete-city).
-2. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
-3. **Size presets and print profiles.** They need the results of the test prints.
+1. **Slicers and test prints.** One small and one dense city, in Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work. See [Ready to Print](#3-ready-to-print).
+2. **Size presets and print profiles.** They need the results of the test prints.
 
 ## What the Data Supports
 
@@ -76,7 +75,7 @@ Fixes what is wrong or missing in the models of today.
 - [x] **No tunnels on the surface.** Streets and tracks in tunnels are left out. Bridges and passages through buildings stay.
 - [x] **Pedestrian streets and squares.** Pedestrian and living streets are part of the roads, including mapped areas. Buildings, fountains and lawns on a square stay visible.
 - [x] **Rail and tram lines.** Surface tracks are drawn with the roads, so the built-in palettes stay within four filaments. Parallel tracks merge where the ground between them is too thin to print.
-- [ ] **Default height from the neighbourhood.** Use the median of the tagged buildings in the area instead of `9 m`, as an option. In Ankara this halves the mean error, from `10.2 m` to `5.2 m`. *Done when* the option needs a minimum number of tagged buildings, is tested on buildings that were left out of the median, and the output names the value.
+- [x] **Default height from the neighbourhood (`--estimate-heights`).** Buildings without a height get the median of the known heights on the model, if there are at least 20. On held-out buildings in Ankara, the mean error falls [from `12.5 m` to `4.3 m`](adr/0002-building-height-sources.md).
 - [ ] **External heights.** [Overture Maps adds no height](adr/0002-building-height-sources.md) in Ankara, Istanbul and Izmir. GHS-OBAT is still open. *Done when* it is measured against tagged buildings in Ankara, and license and credit are settled.
 - [x] **Estimated heights in the 3D preview.** `model.html` tells how many buildings have no height in the map, and can mark them.
 

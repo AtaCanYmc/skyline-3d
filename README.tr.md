@@ -282,6 +282,7 @@ skyline-3d build --place "Galata Tower" --layers --tiles auto --bed 180x180x180 
 | `--min-wall-mm` | Bundan ince bina kesitleri elenir, milimetre. | `0.8` |
 | `--z-scale` | Dikey ölçek çarpanı. | `1.0` |
 | `--default-height-m` | Yükseklik etiketi olmayan binalara verilen yükseklik, metre. | `9.0` |
+| `--estimate-heights` | Yüksekliği olmayan binalara, alandaki bilinen yüksekliklerin ortancasını verir. En az 20 bilinen yükseklik gerekir. | Kapalı |
 | `--vary-default-height` | Varsayılan yükseklikleri bina başına en çok %20 değiştirir. Etiketli yükseklikler korunur. | Kapalı |
 | `--min-tower-mm` | Etiketi `15 m` veya üzeri olan ve bundan dar kalan kuleleri genişletir, milimetre. `0` kapalıdır. | `0` |
 | `--layers` | Deniz, su ve parkları, meydan ve raylarla birlikte yolları ekler. | Kapalı |
@@ -469,7 +470,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 
 `height` etiketi çatıyı içerir. `building:levels` kullanıldığında çatı üstüne eklenir. `gabled`, `hipped`, `pyramidal`, `dome` ve `skillion` çatılar desteklenir, diğer şekiller düz kalır.
 
-`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.7` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Oran bu binaları yine varsayılan sayar.
+`build` her çalıştığında varsayılan yükseklik kullanan binaların oranını yazar. Galata örneğinde bu oran `%98.7` olduğu için binaların çoğu aynı yüksekliktedir. `--vary-default-height` bu düz görünümü tahmini yüksekliklerle kırar. Modelde yüksekliği bilinen en az 20 bina varsa `--estimate-heights`, `9 m` yerine onların ortancasını kullanır. Oran bu binaları yine varsayılan sayar.
 
 ## Sınırlar
 
