@@ -155,7 +155,7 @@ The walk in the images is invented.
 | The base follows the border of a district or the shore of an island. | The frame has room for a second line, true north and a scale. |
 
 ```bash
-skyline-3d build --area district.geojson --layers --terrain \
+skyline-3d build --area-name "Bereketzade, Istanbul" --layers --terrain \
   --frame --wall-mount --base-mm 5 --out district.3mf
 
 skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circle \
@@ -163,6 +163,7 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
   --north-arrow --scale-bar --palette night --out konak-round.3mf
 ```
 
+- `--area-name` takes the border of a named district, neighborhood or island from OpenStreetMap. It uses the first match that has a border and is at least `100 m` wide, and prints its full name, OSM id and size before it builds. Large districts take minutes to download and build.
 - `--area` reads polygons from a `GeoJSON` file in WGS84. You can draw one on [geojson.io](https://geojson.io/) or export a boundary from [Overpass Turbo](https://overpass-turbo.eu/).
 - The area sets the center and the scale. `--width-mm` is its longer side, and it can be up to `40 km` across.
 - Polygons that touch become one. Of separate pieces only the largest is used, and holes are filled. Necks thinner than `2 mm` on the model are removed.
@@ -227,11 +228,12 @@ skyline-3d batch konak.toml galata.toml
 | Flag | Description | Default |
 | :--- | :--- | :--- |
 | `--config` | `TOML` recipe with any of the options below. Flags win over it. | None |
-| `--lat` | Center latitude, WGS84 degrees. | Required without `--place` or `--area` |
-| `--lon` | Center longitude, WGS84 degrees. | Required without `--place` or `--area` |
+| `--lat` | Center latitude, WGS84 degrees. | Required without `--place`, `--area` or `--area-name` |
+| `--lon` | Center longitude, WGS84 degrees. | Required without `--place`, `--area` or `--area-name` |
 | `--place` | Place name to use as the center, instead of `--lat` and `--lon`. | None |
 | `--area` | `GeoJSON` file with a polygon that becomes the outline of the base. Replaces `--lat`, `--lon`, `--place`, `--radius` and `--shape`. | None |
-| `--geocoder-url` | Nominatim search URL for `--place`. | Public OpenStreetMap server |
+| `--area-name` | Name of a district or an island whose border becomes the outline of the base. Replaces the same flags as `--area`. | None |
+| `--geocoder-url` | Nominatim search URL for `--place` and `--area-name`. | Public OpenStreetMap server |
 | `--out` | Output path: `.stl` or `.3mf`. | Required |
 | `--radius` | Half the side length of the square area, in meters. | `500` |
 | `--width-mm` | Side length of the base in millimeters. | `160` |
@@ -272,7 +274,7 @@ skyline-3d batch konak.toml galata.toml
 
 The scale is `width_mm / (2 * radius)`. A larger radius fits a wider area on the same base, so buildings get smaller. A frame is added outside `--width-mm`.
 
-`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
+`horizon` cannot be combined with `--layers`, `--shape`, `--area`, `--area-name`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` or `--tiles`. `--tiles` cannot be combined with `--wall-mount`.
 
 ### `skyline-3d batch`
 
@@ -308,7 +310,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `--place` and `find_place()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
+Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `--place`, `--area-name`, `find_place()` and `find_area()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
 ## MCP Server
 

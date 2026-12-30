@@ -155,7 +155,7 @@ Görsellerdeki yürüyüş uydurmadır.
 | Kaide bir ilçenin sınırını veya bir adanın kıyısını izler. | Çerçevede ikinci satıra, gerçek kuzeye ve ölçeğe yer var. |
 
 ```bash
-skyline-3d build --area district.geojson --layers --terrain \
+skyline-3d build --area-name "Bereketzade, Istanbul" --layers --terrain \
   --frame --wall-mount --base-mm 5 --out district.3mf
 
 skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circle \
@@ -163,6 +163,7 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 --layers --shape circl
   --north-arrow --scale-bar --palette night --out konak-round.3mf
 ```
 
+- `--area-name`, adı verilen ilçenin, mahallenin veya adanın sınırını OpenStreetMap'ten alır. Sınırı olan ve en az `100 m` genişlikteki ilk eşleşmeyi kullanır; tam adını, OSM kimliğini ve boyutunu üretimden önce yazar. Büyük ilçelerin indirilmesi ve üretilmesi dakikalar sürer.
 - `--area`, WGS84 koordinatlı bir `GeoJSON` dosyasındaki poligonları okur. Poligonu [geojson.io](https://geojson.io/) üzerinde çizebilir veya bir sınırı [Overpass Turbo](https://overpass-turbo.eu/) ile dışa aktarabilirsin.
 - Merkezi ve ölçeği alan belirler. `--width-mm` alanın uzun kenarıdır, alan en çok `40 km` genişliğinde olabilir.
 - Birbirine değen poligonlar birleşir. Ayrı parçalardan yalnızca en büyüğü kullanılır, delikler doldurulur. Modelde `2 mm`den ince kalan boyunlar çıkarılır.
@@ -227,11 +228,12 @@ skyline-3d batch konak.toml galata.toml
 | Bayrak | Açıklama | Varsayılan |
 | :--- | :--- | :--- |
 | `--config` | Aşağıdaki seçenekleri içerebilen `TOML` tarifi. Bayraklar tariften önceliklidir. | Yok |
-| `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
-| `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place` veya `--area` yoksa zorunlu |
+| `--lat` | Merkez nokta enlemi, WGS84 derece. | `--place`, `--area` veya `--area-name` yoksa zorunlu |
+| `--lon` | Merkez nokta boylamı, WGS84 derece. | `--place`, `--area` veya `--area-name` yoksa zorunlu |
 | `--place` | `--lat` ve `--lon` yerine merkez olarak kullanılacak yer adı. | Yok |
 | `--area` | Poligonu kaidenin dış hattı olacak `GeoJSON` dosyası. `--lat`, `--lon`, `--place`, `--radius` ve `--shape` yerine geçer. | Yok |
-| `--geocoder-url` | `--place` için Nominatim arama adresi. | Herkese açık OpenStreetMap sunucusu |
+| `--area-name` | Sınırı kaidenin dış hattı olacak ilçe veya ada adı. `--area` ile aynı bayrakların yerine geçer. | Yok |
+| `--geocoder-url` | `--place` ve `--area-name` için Nominatim arama adresi. | Herkese açık OpenStreetMap sunucusu |
 | `--out` | Çıktı dosya yolu: `.stl` veya `.3mf`. | Zorunlu |
 | `--radius` | Kare alanın yarım kenar uzunluğu, metre. | `500` |
 | `--width-mm` | Kaidenin kenar uzunluğu, milimetre. | `160` |
@@ -272,7 +274,7 @@ skyline-3d batch konak.toml galata.toml
 
 Ölçek `width_mm / (2 * radius)` ile hesaplanır. Yarıçapı büyütmek daha geniş bir alanı aynı kaideye sığdırır, binalar küçülür. Çerçeve `--width-mm` ölçüsünün dışına eklenir.
 
-`horizon`; `--layers`, `--shape`, `--area`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
+`horizon`; `--layers`, `--shape`, `--area`, `--area-name`, `--frame`, `--label`, `--sublabel`, `--north-arrow`, `--scale-bar`, `--wall-mount`, `--engrave-credit`, `--rotate`, `--route`, `--highlight` ve `--tiles` ile birlikte kullanılamaz. `--tiles` ile `--wall-mount` da birlikte kullanılamaz.
 
 ### `skyline-3d batch`
 
@@ -308,7 +310,7 @@ result = build_model(
 print(result.report.volume_mm3, result.default_height_percent)
 ```
 
-`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `--place` ve `find_place()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
+`input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `--place`, `--area-name`, `find_place()` ve `find_area()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
 ## MCP Sunucusu
 

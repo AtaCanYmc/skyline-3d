@@ -80,7 +80,7 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Rotation (`--rotate`).** Turns the city on the base, to align a street grid or a shoreline with the frame.
 - [x] **Free outline (`--area district.geojson`).** Uses a district or an island as the shape of the base.
 - [x] **Richer labels.** A second line (`--sublabel`), a north arrow (`--north-arrow`) and a scale bar (`--scale-bar`) on the frame.
-- [ ] **Areas by name.** Use the boundary of a district or an island straight from OpenStreetMap, without a `GeoJSON` file. *Done when* a neighborhood in Istanbul and an island build from their names, and a place without a boundary gives a clear error. Bereketzade and Île de la Cité have one, Alsancak is only a point.
+- [x] **Areas by name (`--area-name "Bereketzade, Istanbul"`).** Takes the border of a district or an island straight from OpenStreetMap, without a `GeoJSON` file.
 - [ ] **Text on the skyline.** `--mode horizon` takes no text today. Put the label on the front of its foot. *Done when* the letters print without supports and take their own color in a `3MF`.
 - [ ] **Labels in other scripts.** The built-in font covers Latin letters only. Add Greek and Cyrillic first, so Athens and Sofia can be labeled in their own script.
 

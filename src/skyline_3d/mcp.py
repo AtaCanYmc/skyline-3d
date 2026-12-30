@@ -27,6 +27,7 @@ def build_model(
     lon: float | None = None,
     radius_m: float | None = None,
     area: str | None = None,
+    area_name: str | None = None,
     width_mm: float = 160.0,
     base_mm: float = 2.5,
     z_scale: float = 1.0,
@@ -71,7 +72,9 @@ def build_model(
     become their own part, which needs `layers` and .3mf. Use `find_place` for coordinates and ids.
     `radius_m` is 500 by default. `area` is the path of a GeoJSON file with a polygon in WGS84,
     such as a district, that becomes the outline of the plate. It replaces `lat`, `lon`, `radius_m`
-    and `shape`, and takes no text on the frame. `sublabel` is a second line below `label` and
+    and `shape`, and takes no text on the frame. `area_name` does the same with the border of a
+    named district or island from OpenStreetMap. Check `area_place` in the result: it is the place
+    that matched the name. `sublabel` is a second line below `label` and
     needs `frame_mm` of 9 or more. `north_arrow` and `scale_bar` go on the upper side of the frame.
     `tiles` such as "3x2" (columns x rows) cuts the finished model into one file per tile, named
     like city-r1c2.3mf after `out`. `width_mm` is then the width of all tiles together.
@@ -86,13 +89,17 @@ def build_model(
         taken += path.parent.glob(f"{glob.escape(path.stem)}-r*c*{glob.escape(path.suffix)}")
     if taken:
         raise ToolError(f"Output already exists: {taken[0]}. Choose another path.")
+    if area_name is not None and area is not None:
+        raise ToolError("Use either area or area_name, not both.")
     try:
+        match = None if area_name is None else core.find_area(area_name)
+        outline = None if area is None else Path(area).expanduser().resolve()
         result = core.build_model(
             lat,
             lon,
             path,
             radius_m=radius_m,
-            area=None if area is None else Path(area).expanduser().resolve(),
+            area=outline if match is None else match.outline,
             width_mm=width_mm,
             base_mm=base_mm,
             z_scale=z_scale,
@@ -124,6 +131,7 @@ def build_model(
         raise ToolError(str(exc)) from exc
     return {
         **result.report.to_dict(),
+        "area_place": None if match is None else asdict(match.place),
         "tile_paths": [tile.path for tile in result.tiles],
         "building_count": result.city.building_count,
         "filtered_count": result.city.filtered_count,

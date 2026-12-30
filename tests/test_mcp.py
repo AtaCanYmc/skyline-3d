@@ -14,6 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from skyline_3d import mcp as mcp_module
 from skyline_3d.core import osm
+from skyline_3d.core.places import NamedArea, Place
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 PLACE = {"lat": 38.4237, "lon": 27.1428, "radius_m": 200.0}
@@ -119,3 +120,16 @@ def test_terrain_reports_its_relief_and_credit(
     flat = mcp_module.build_model(**PLACE, out=str(tmp_path / "flat.stl"))
     assert flat["terrain_relief_mm"] == 0.0
     assert flat["terrain_credit"] is None
+
+
+def test_build_by_area_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    place = Place("Konak", PLACE["lat"], PLACE["lon"], "relation/7")
+    west, south, east, north = 27.141, 38.422, 27.1445, 38.425
+    ring = [[west, south], [east, south], [east, north], [west, north], [west, south]]
+    border = NamedArea(place, {"type": "Polygon", "coordinates": [ring]})
+    monkeypatch.setattr(mcp_module.core, "find_area", lambda name: border)
+    built = mcp_module.build_model(out=str(tmp_path / "a.stl"), area_name="Konak")
+    assert built["is_watertight"] is True
+    assert built["area_place"]["osm_id"] == "relation/7"
+    with pytest.raises(ToolError, match="Use either area or area_name"):
+        mcp_module.build_model(out=str(tmp_path / "b.stl"), area_name="Konak", area="a.geojson")

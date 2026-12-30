@@ -63,7 +63,7 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - `roofs.py` describes a roof as a convex envelope over the whole footprint, before clipping. The roof height comes from `roof:height`, `roof:levels` or `roof:angle`, or is estimated from the width of the building.
 - Piers, `man_made=bridge` areas and roads tagged `bridge` are cut out of the water layer, so the base shows through as a deck.
 - `CityGrid` in `projection.py` is the only place that converts between WGS84 and the plate. `--rotate` turns this grid, so the search area, the map and the elevation samples always agree.
-- `area.py` reads the outline of the base from a `GeoJSON` file. The square around the area is the search area, so everything after this step works as for a square base and is clipped to the outline.
+- `area.py` reads the outline of the base from a `GeoJSON` file or object. The square around the area is the search area, so everything after this step works as for a square base and is clipped to the outline.
 - `route.py` reads `GPX` files. The route is simplified, widened and clipped, then buildings are cut out of it. Parks make room for the route.
 - `--highlight` marks buildings by OSM id after overlaps are resolved. An id that is not on the base is an error.
 - `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
@@ -117,6 +117,8 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 ### Place Names (`places.py`)
 
 `find_place()` runs before the pipeline and returns coordinates and an OSM id. It follows the usage policy of the public Nominatim server: one request per second within a process, a user agent that names the project, and cached answers. The interfaces show the match, because a name can fit several places.
+
+`find_area()` asks for ten matches and returns the first one with a border of `100 m` or more, because the best match is often a station or a building. The border is a `GeoJSON` object, which `area.py` reads in the same way as a file.
 
 ## Cross-Module Rules
 

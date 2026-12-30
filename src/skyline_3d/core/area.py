@@ -1,4 +1,4 @@
-"""A district or an island from a GeoJSON file as the outline of the plate."""
+"""A district or an island in GeoJSON as the outline of the plate."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from shapely import affinity, set_precision, union_all
@@ -60,33 +61,40 @@ def _outer_rings(node: object, depth: int = 0) -> list[object]:
     return [polygon[0] for polygon in polygons if isinstance(polygon, list) and polygon]
 
 
-def _read_rings(path: Path) -> list[np.ndarray]:
+def _read_document(path: Path) -> object:
     try:
-        document = json.loads(path.read_text(encoding="utf-8-sig"))
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (ValueError, RecursionError) as exc:
         raise AreaError(f"Area file {path} is not valid GeoJSON: {exc}") from exc
+
+
+def _read_rings(document: object, label: str) -> list[np.ndarray]:
     rings = []
     for ring in _outer_rings(document):
         try:
             points = np.array([(point[0], point[1]) for point in ring], dtype=float)
         except (TypeError, ValueError, IndexError, KeyError) as exc:
-            raise AreaError(f"Area file {path} has a point without coordinates.") from exc
+            raise AreaError(f"{label} has a point without coordinates.") from exc
         if len(points) < 4:
             continue
         if not (np.abs(points) <= (180.0, 90.0)).all():
             raise AreaError(
-                f"Area file {path} has a point outside the world. "
+                f"{label} has a point outside the world. "
                 "Expected longitude and latitude in degrees (WGS84)."
             )
         rings.append(points)
     if not rings:
-        raise AreaError(f"Area file {path} has no polygon.")
+        raise AreaError(f"{label} has no polygon.")
     return rings
 
 
-def read_area(path: Path, *, rotate_deg: float = 0.0) -> Area:
-    """Read the largest connected piece of a GeoJSON file. Holes in it are filled."""
-    rings = _read_rings(path)
+def read_area(source: Path | dict[str, Any], *, rotate_deg: float = 0.0) -> Area:
+    """Read the largest connected piece of a GeoJSON file or object. Holes in it are filled."""
+    if isinstance(source, dict):
+        label, document = "The GeoJSON area", source
+    else:
+        label, document = f"Area file {source}", _read_document(source)
+    rings = _read_rings(document, label)
 
     def project(grid: CityGrid) -> Polygon | MultiPolygon | None:
         pieces = []
@@ -100,7 +108,7 @@ def read_area(path: Path, *, rotate_deg: float = 0.0) -> Area:
     # The first grid only finds the center. The second one is the grid of the model.
     first = project(CityGrid(lat, lon, rotate_deg))
     if first is None:
-        raise AreaError(f"Area file {path} has no polygon with an area.")
+        raise AreaError(f"{label} has no polygon with an area.")
     west, south, east, north = _largest(first).bounds
     if max(east - west, north - south) > 2.0 * MAX_RADIUS_M:
         raise AreaError(
@@ -113,7 +121,7 @@ def read_area(path: Path, *, rotate_deg: float = 0.0) -> Area:
     lat, lon = float(lats[0]), float(lons[0])
     placed = project(CityGrid(lat, lon, rotate_deg))
     if placed is None:
-        raise AreaError(f"Area file {path} has no polygon with an area.")
+        raise AreaError(f"{label} has no polygon with an area.")
     outline = _largest(placed)
     return Area(
         lat=lat,
