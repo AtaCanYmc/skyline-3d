@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import uuid
+import zipfile
 from collections.abc import AsyncIterator, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from typing import Any, BinaryIO, Literal
 
 try:
     import uvicorn
+    from anyio import CapacityLimiter, to_thread
     from fastapi import FastAPI, HTTPException, Request, Response
     from fastapi.responses import StreamingResponse
     from pydantic import BaseModel, ConfigDict, Field
@@ -32,6 +34,7 @@ from skyline_3d.core.area import read_area
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M, OSM_CREDIT
 from skyline_3d.core.places import PlaceNotFoundError
+from skyline_3d.core.print_report import parse_bed
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,16 @@ MAX_WAITING = 10
 MAX_RADIUS_M = 5000.0
 MAX_FINISHED = 20
 CHUNK_BYTES = 256 * 1024
+MAX_UPLOAD_BYTES = 100_000_000
+# A small archive can unpack to any size.
+MAX_UNPACKED_BYTES = 1_000_000_000
+UPLOAD_TYPE = "application/octet-stream"
+UPLOAD_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {UPLOAD_TYPE: {"schema": {"type": "string", "format": "binary"}}},
+    }
+}
 
 Status = Literal["queued", "running", "done", "failed"]
 
@@ -102,6 +115,9 @@ class ModelRequest(BaseModel):
     tile_holes: str | None = Field(None, description='Holes between tiles, such as "6.2x2.2".')
     bed: str | None = Field(None, description='Printer size for "auto", such as "220x220x250".')
     use_cache: bool = Field(True, description="False requests fresh map data.")
+    dry_run: bool = Field(
+        False, description="Load the data and report scale, size and buildings without a model."
+    )
 
 
 class PlaceMatch(BaseModel):
@@ -305,7 +321,7 @@ def _check(options: dict[str, Any], max_radius_m: float) -> None:
 
     # build_model() checks every option before it reports its first step.
     try:
-        core.build_model(**options, dry_run=True, progress=stop)
+        core.build_model(**{**options, "dry_run": True}, progress=stop)
     except _ValidError:
         pass
     except core.EXPECTED_ERRORS as exc:
@@ -327,12 +343,49 @@ def _message(exc: Exception, options: dict[str, Any]) -> str:
 
 def _facts(result: core.BuildResult) -> dict[str, Any]:
     tiles = [_metrics(tile) | {"file": Path(tile.path or "").name} for tile in result.tiles]
-    return {**_metrics(result.report), **result.facts(), "tiles": tiles, "map_credit": OSM_CREDIT}
+    layout = result.layout
+    return {
+        **({} if result.built is None else _metrics(result.built)),
+        **result.facts(),
+        "scale": round(result.scale, 1),
+        "size_mm": result.size_mm,
+        "tile_grid": None if layout is None else (layout.columns, layout.rows),
+        "tiles": tiles,
+        "map_credit": OSM_CREDIT,
+    }
 
 
 def _metrics(report: core.MeshReport) -> dict[str, Any]:
     """Metrics of a mesh without its path, which means nothing to a client."""
     return {name: value for name, value in report.to_dict().items() if name != "path"}
+
+
+async def _save_upload(request: Request, path: Path) -> None:
+    """Write the body of a request to a file, and stop when it is too large."""
+    size = 0
+    with path.open("wb") as file:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_UPLOAD_BYTES:
+                raise HTTPException(
+                    413, f"The file is larger than {MAX_UPLOAD_BYTES // 1_000_000} MB."
+                )
+            file.write(chunk)
+
+
+def _inspect(path: Path, bed: str | None) -> dict[str, Any]:
+    """Measure an uploaded file. Raises a ValueError if it cannot be read."""
+    try:
+        size = None if bed is None else parse_bed(bed)
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                unpacked = sum(entry.file_size for entry in archive.infolist())
+            if unpacked > MAX_UNPACKED_BYTES:
+                raise ValueError("The 3MF file is too large when it is unpacked.")
+        report, checks = core.inspect_print(path, allow_non_manifold=True, bed=size)
+    except core.EXPECTED_ERRORS as exc:
+        raise ValueError(str(exc).replace(f"{path.parent}{os.sep}", "")) from exc
+    return {**_metrics(report), "print": checks.to_dict()}
 
 
 def _chunks(file: BinaryIO) -> Iterator[bytes]:
@@ -361,6 +414,8 @@ def create_app(
         finally:
             app.state.jobs.close()
 
+    # Large files need much memory, so they are measured one after another.
+    one_at_a_time = CapacityLimiter(1)
     app = FastAPI(
         title="skyline-3d",
         version=__version__,
@@ -425,6 +480,22 @@ def create_app(
             raise _http_error(exc) from exc
         response.headers["Location"] = str(request.url_for("read_model", model_id=job.id))
         return describe(request, job)
+
+    @app.post("/inspect", openapi_extra=UPLOAD_BODY)
+    async def inspect_file(
+        request: Request, format: Literal["stl", "3mf"], bed: str | None = None
+    ) -> dict[str, Any]:
+        """Check an STL or 3MF file, sent as the body. Nothing is kept."""
+        # A page of another website cannot send this type without asking the server first.
+        if request.headers.get("content-type", "").split(";")[0].strip() != UPLOAD_TYPE:
+            raise HTTPException(415, f"Send the file with the content type {UPLOAD_TYPE}.")
+        with tempfile.TemporaryDirectory(prefix="skyline-3d-api-") as folder:
+            path = Path(folder).resolve() / f"model.{format}"
+            await _save_upload(request, path)
+            try:
+                return await to_thread.run_sync(_inspect, path, bed, limiter=one_at_a_time)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
 
     @app.get("/models/{model_id}")
     def read_model(model_id: str, request: Request) -> ModelJob:

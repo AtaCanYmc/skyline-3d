@@ -7,6 +7,7 @@
 - [Endpoints](#endpoints)
 - [Options](#options)
 - [Job](#job)
+- [Check a File](#check-a-file)
 - [Errors](#errors)
 - [Limits](#limits)
 - [Security and Privacy](#security-and-privacy)
@@ -53,6 +54,7 @@ Replace `ID` with the `id` of the first answer.
 | `POST /models` | `202` | Checks the options and queues a build. The `Location` header holds the address of the job. |
 | `GET /models/{id}` | `200` | State of a job, and its files and metrics once it is done. |
 | `GET /models/{id}/files/{name}` | `200` | Download of a file. |
+| `POST /inspect?format=stl` | `200` | Checks an `STL` or `3MF` file. See [Check a File](#check-a-file). |
 | `DELETE /models/{id}` | `204` | Deletes a job with its files. A running build stops after its current step. |
 
 ## Options
@@ -132,6 +134,7 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | Field | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `use_cache` | boolean | `true` | False requests fresh map data. |
+| `dry_run` | boolean | `false` | Load the data and report scale, size and buildings without a model. |
 
 `area` and `route` hold the content of a file. The API never takes a path on the server.
 
@@ -147,7 +150,28 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | `files` | `name`, `size_bytes` and `url` of each file. Tiles are named like `city-r1c2.3mf`. |
 | `result` | Metrics of the finished model. |
 
-`result` has the mesh and building fields of the [MCP server](MCP.md#result) without its paths. It adds `tiles`, with the metrics of each tile, and `map_credit`, which must be kept when a model is shared.
+`result` has the mesh and building fields of the [MCP server](MCP.md#result) without its paths. It adds these:
+
+| Field | Meaning |
+| :--- | :--- |
+| `scale` | The model is this many times smaller than the city. |
+| `size_mm` | Width and depth of the whole model with its frame. |
+| `tile_grid` | Columns and rows, or `null` for one piece. |
+| `tiles` | Metrics of each tile and the name of its file. |
+| `map_credit` | Credit that must be kept when a model is shared. |
+
+With `dry_run`, the job ends without files, and `result` has no mesh fields.
+
+## Check a File
+
+Send the content of the file as the body. `format` is `stl` or `3mf`. `bed` is optional and fills `fits_bed`:
+
+```bash
+curl -s 'http://localhost:8000/inspect?format=3mf&bed=220x220x250' \
+  -H 'Content-Type: application/octet-stream' --data-binary @galata.3mf
+```
+
+The answer has the fields of [`inspect_model`](MCP.md#inspect_model) without the path. The file is deleted right after the check. A file that is not watertight is reported with `is_watertight: false` instead of an error.
 
 ## Errors
 
@@ -155,7 +179,9 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | :--- | :--- |
 | `400` | The host name in the URL is not allowed. See `--allowed-host`. |
 | `404` | Unknown job or file, or no match for a place name. |
-| `422` | Wrong options, or an area above `--max-radius`. No map data was downloaded. |
+| `413` | The file to check is larger than 100 MB. |
+| `415` | The file to check was not sent as `application/octet-stream`. |
+| `422` | A file that cannot be read, wrong options, or an area above `--max-radius`. No map data was downloaded. |
 | `502` | The place server did not answer. |
 | `503` | Too many builds are waiting. |
 
@@ -166,6 +192,7 @@ Problems that appear later, such as a busy map server, end the job with `failed`
 ## Limits
 
 - One build runs at a time, because a large one can need more than a gigabyte of memory. Up to 10 more wait.
+- One file is checked at a time. It can have 100 MB, and a `3MF` can unpack to 1 GB.
 - The files of the latest 20 finished jobs are kept. All files are deleted when the server stops.
 - The radius of an area is at most 5000 m. Change it with `--max-radius`. For `area` and `area_name`, it is half the longer side.
 - A build that is deleted while it runs, or when the server stops, ends after its current step. The step `Building the model` can take minutes for a large city, and the next build starts after it.
@@ -179,6 +206,6 @@ Problems that appear later, such as a busy map server, end the job with `failed`
 
 ## Bruno Collection
 
-The folder [`bruno/`](../bruno) is a collection for [Bruno](https://www.usebruno.com/). Open it in the application, choose the environment `local` and start the server. The requests build, check, download and delete a small model of Konak, and show the common errors.
+The folder [`bruno/`](../bruno) is a collection for [Bruno](https://www.usebruno.com/). Open it in the application, choose the environment `local` and start the server. The requests build, check, download and delete a small model of Konak, plan a second one, check a file, and show the common errors.
 
 `make api-test` runs the collection on the command line against a server with sample data. It needs no map server, but `bru` from `npm install -g @usebruno/cli`.

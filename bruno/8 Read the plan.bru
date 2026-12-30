@@ -1,0 +1,35 @@
+meta {
+  name: Read the plan
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/models/{{planId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: neq failed
+}
+
+script:post-response {
+  const job = res.getBody();
+  if (job.status === "queued" || job.status === "running") {
+    await bru.sleep(1000);
+    bru.runner.setNextRequest("Read the plan");
+  }
+}
+
+tests {
+  const job = res.getBody();
+  if (job.status === "done") {
+    test("the plan has a scale and tiles, but no files", function () {
+      expect(job.result.scale).to.equal(2500);
+      expect(job.result.tile_grid).to.eql([2, 2]);
+      expect(job.files).to.eql([]);
+    });
+  }
+}
