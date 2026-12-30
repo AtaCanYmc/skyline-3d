@@ -58,6 +58,10 @@ result = build_model(
 | `TileOptions` | Tiles, printer size and holes. |
 | `DataOptions` | Saved data, local input file and cache. |
 
+## Stability
+
+Names in `skyline_3d.core.__all__` follow the [deprecation policy](STABILITY.md). Import from `skyline_3d.core`, because the modules below it can change in any release.
+
 ## Network and Errors
 
 Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `skyline-3d new`, `--place`, `--area-name`, `find_place()` and `find_area()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.

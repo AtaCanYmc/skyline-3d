@@ -79,6 +79,7 @@ Documentation is written in English. Two items also have a Turkish version, and 
 - For new mesh generation or union changes, add a unit test asserting that the output is `is_watertight` and has a positive volume.
 - If `tests/test_reference_models.py` fails after an intended geometry change, run `python tests/reference_models.py` and explain the new measurements in the pull request.
 - Do not run tests that make real network requests to the Overpass API. Use the sample responses under `tests/fixtures/`.
+- If `tests/test_public_interface.py` fails, check the [deprecation policy](docs/STABILITY.md). Adding something is fine. Removing or changing something needs a deprecation first. Then run `python tests/public_interface.py` to record it.
 - When you add or change a CLI flag, update the relevant files in `docs/`. Update both READMEs only if their examples or limits change.
 - A new page in `docs/` needs an entry and a description in `mkdocs.yml`. `make site` shows the result, and `make site-build` fails on broken links.
 

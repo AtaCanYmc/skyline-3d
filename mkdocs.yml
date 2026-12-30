@@ -65,6 +65,7 @@ extra:
     PYTHON.md: Build 3D printable city models from Python with build_model() and its typed option groups.
     API.md: Run skyline-3d as an HTTP API with a map page, background jobs, limits and a container image.
     MCP.md: Connect skyline-3d to an AI assistant over the Model Context Protocol, with every tool and parameter.
+    STABILITY.md: Which parts of the skyline-3d command line, Python library, HTTP API and MCP server stay stable, and how options are deprecated.
     ARCHITECTURE.md: How skyline-3d turns OpenStreetMap data into a watertight mesh, stage by stage.
     ROADMAP.md: Open work, measured gaps in the map data, and features that are not planned for skyline-3d.
     adr/0001-geometry-engine.md: Why skyline-3d builds its geometry with Manifold and boolean unions.
@@ -99,6 +100,7 @@ nav:
       - Python library: PYTHON.md
       - HTTP API: API.md
       - MCP server: MCP.md
+      - Stability: STABILITY.md
   - Project:
       - Architecture: ARCHITECTURE.md
       - "ADR-0001: Geometry engine": adr/0001-geometry-engine.md

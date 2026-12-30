@@ -27,6 +27,7 @@ These pages describe the current `main` branch. The [changelog](../CHANGELOG.md)
 | [Python library](PYTHON.md) | `build_model()` and its option groups. |
 | [HTTP API](API.md) | Map page, endpoints, limits and the container. |
 | [MCP server](MCP.md) | Setup for AI assistants and every tool parameter. |
+| [Stability](STABILITY.md) | What you can build on, and how options are deprecated. |
 
 ## Project
 

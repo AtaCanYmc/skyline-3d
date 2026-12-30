@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | Median of the known heights accepted. Overture Maps rejected. GHS-OBAT open until it can be measured |
+| **Status** | Median of the known heights accepted. Overture Maps and GlobalBuildingAtlas rejected. GHS-OBAT open until it can be measured |
 | **Date** | 2026-12-30 |
 | **Decision owner** | AtaCanYmc |
 
@@ -61,9 +61,13 @@ In Konak, 68 of the 87 known heights belong to buildings that are not printed. W
 ## Decision
 
 1. Overture Maps is not added. It would cost a large dependency for reading its files and give no new height in the areas that need it most. Other countries, where it includes measured heights, were not checked.
-2. GHS-OBAT is not added yet. Its server was unavailable on the day of the measurement. The [catalog entry](https://gee-community-catalog.org/projects/ghs_obat/) states a mean error of `2.89 m` with a tendency to be too low, taken from a height grid and not from single buildings. It is published as one file per country, which does not suit a tool that downloads small areas.
-3. `--estimate-heights` uses the median of the tagged buildings that are printed. It needs no other source, license or download. The nearest buildings were not clearly better, so the simpler rule was chosen. It needs 20 known heights.
-4. The option is off by default. It does not help in every city, as Konak shows, and existing commands should keep their models.
+2. GHS-OBAT is not added yet. Its server was unavailable on the day of the measurement, also on a second try after release `0.1.6`: every address of the data leads to a page about unavailable services. The catalog names `CC BY 4.0` as its license. The [catalog entry](https://gee-community-catalog.org/projects/ghs_obat/) states a mean error of `2.89 m` with a tendency to be too low, taken from a height grid and not from single buildings. It is published as one file per country, which does not suit a tool that downloads small areas.
+3. GlobalBuildingAtlas is not added, not even as an option. It estimates a height for single buildings from satellite images, and was looked at on 2026-12-30. It was not measured, because three findings settle the question without a measurement:
+   - **License.** The heights are `CC BY-NC 4.0`. Its [authors](https://github.com/zhu-xlab/GlobalBuildingAtlas#why-are-there-no-lod1-geojson-files-anymore-why-is-the-dataset-split) say that this conflicts with the ODbL of OpenStreetMap, and split their own files for that reason. Filling gaps in OpenStreetMap buildings is the same combination. That `skyline-3d` is free does not change it, and people who sell their prints could not use such models.
+   - **Access.** The authors ask not to query their map service automatically. The files are tiles of 5 by 5 degrees. The buildings and heights of the tile with Ankara are `2.6 GB`, and of the tile with Istanbul `4.2 GB`.
+   - **Accuracy.** The [paper](https://essd.copernicus.org/articles/17/6647/2025/) states a root mean square error of `5.5 m` on average and `5.9 m` in Asia, and that tall districts come out too low. This is another measure than the mean error in the tables above, so the figures cannot be compared directly.
+4. `--estimate-heights` uses the median of the tagged buildings that are printed. It needs no other source, license or download. The nearest buildings were not clearly better, so the simpler rule was chosen. It needs 20 known heights.
+5. The option is off by default. It does not help in every city, as Konak shows, and existing commands should keep their models.
 
 ## Consequences
 

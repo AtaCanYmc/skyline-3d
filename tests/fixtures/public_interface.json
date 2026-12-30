@@ -1,0 +1,1076 @@
+{
+  "cli": {
+    "build": {
+      "--config": {
+        "default": null
+      },
+      "--dry-run": {
+        "default": false
+      },
+      "-q --quiet": {
+        "default": false
+      },
+      "--lat": {
+        "default": null
+      },
+      "--lon": {
+        "default": null
+      },
+      "--place": {
+        "default": null
+      },
+      "--geocoder-url": {
+        "default": "https://nominatim.openstreetmap.org/search"
+      },
+      "--rotate": {
+        "default": 0.0
+      },
+      "--route": {
+        "default": null
+      },
+      "--route-mm": {
+        "default": 1.2
+      },
+      "--highlight": {
+        "default": "[]"
+      },
+      "--radius": {
+        "default": null
+      },
+      "--area": {
+        "default": null
+      },
+      "--area-name": {
+        "default": null
+      },
+      "--mode": {
+        "default": "blocks",
+        "choices": [
+          "blocks",
+          "horizon"
+        ]
+      },
+      "--palette": {
+        "default": null
+      },
+      "--bearing": {
+        "default": 0.0
+      },
+      "--depth-mm": {
+        "default": 6.0
+      },
+      "--tiles": {
+        "default": null
+      },
+      "--bed": {
+        "default": null
+      },
+      "--tile-holes": {
+        "default": null
+      },
+      "--inlay-gap-mm": {
+        "default": 0.0
+      },
+      "--shape": {
+        "default": "square",
+        "choices": [
+          "square",
+          "circle",
+          "octagon"
+        ]
+      },
+      "--frame": {
+        "default": 0.0
+      },
+      "--label": {
+        "default": null
+      },
+      "--sublabel": {
+        "default": null
+      },
+      "--north-arrow --no-north-arrow": {
+        "default": false
+      },
+      "--scale-bar --no-scale-bar": {
+        "default": false
+      },
+      "--terrain --no-terrain": {
+        "default": false
+      },
+      "--terrain-scale": {
+        "default": 1.0
+      },
+      "--terrain-style": {
+        "default": "smooth",
+        "choices": [
+          "smooth",
+          "steps"
+        ]
+      },
+      "--terrain-step-mm": {
+        "default": 1.0
+      },
+      "--wall-mount --no-wall-mount": {
+        "default": false
+      },
+      "--engrave-credit --no-engrave-credit": {
+        "default": false
+      },
+      "--width-mm": {
+        "default": 160.0
+      },
+      "--base-mm": {
+        "default": 2.5
+      },
+      "--min-wall-mm": {
+        "default": 0.8
+      },
+      "--z-scale": {
+        "default": 1.0
+      },
+      "--default-height-m": {
+        "default": 9.0
+      },
+      "--estimate-heights --no-estimate-heights": {
+        "default": false
+      },
+      "--vary-default-height --no-vary-default-height": {
+        "default": false
+      },
+      "--min-tower-mm": {
+        "default": 0.0
+      },
+      "--cache-dir": {
+        "default": null
+      },
+      "--no-cache": {
+        "default": false
+      },
+      "--data": {
+        "default": null
+      },
+      "--input-osm": {
+        "default": null
+      },
+      "--layers --no-layers": {
+        "default": false
+      },
+      "--preview": {
+        "default": null
+      },
+      "--allow-non-manifold": {
+        "default": false
+      },
+      "--out": {
+        "default": null
+      }
+    },
+    "new": {
+      "-q --quiet": {
+        "default": false
+      }
+    },
+    "batch": {
+      "recipes": {
+        "default": null
+      },
+      "-q --quiet": {
+        "default": false
+      }
+    },
+    "schema": {},
+    "completion": {
+      "shell": {
+        "default": null,
+        "choices": [
+          "bash",
+          "zsh",
+          "fish"
+        ]
+      }
+    },
+    "inspect": {
+      "path": {
+        "default": null
+      },
+      "--allow-non-manifold": {
+        "default": false
+      },
+      "--bed": {
+        "default": null
+      },
+      "--json": {
+        "default": false
+      }
+    }
+  },
+  "python": {
+    "EXPECTED_ERRORS": "exported",
+    "BuildResult": {
+      "built": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "city": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "map_timestamp": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "ground": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 3
+      },
+      "area": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 4
+      },
+      "tiles": {
+        "default": "()",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 5
+      },
+      "inlays": {
+        "default": "()",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 6
+      },
+      "split_text": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 7
+      },
+      "size_mm": {
+        "default": "(0.0, 0.0)",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 8
+      },
+      "scale": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 9
+      },
+      "layout": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 10
+      }
+    },
+    "BuildingOptions": {
+      "z_scale": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "min_wall_mm": {
+        "default": 0.8,
+        "kind": "KEYWORD_ONLY"
+      },
+      "min_tower_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "default_height_m": {
+        "default": 9.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "estimate_heights": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "vary_default_height": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "highlight": {
+        "default": "()",
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "DataFile": {
+      "path": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "read_only": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "DataOptions": {
+      "data": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "input_osm": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "cache_dir": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "use_cache": {
+        "default": true,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "MeshReport": {
+      "path": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "is_watertight": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "volume_mm3": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "bounds_min_mm": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 3
+      },
+      "bounds_max_mm": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 4
+      },
+      "extents_mm": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 5
+      },
+      "triangle_count": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 6
+      },
+      "vertex_count": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 7
+      }
+    },
+    "ModelOptions": "exported",
+    "NamedArea": {
+      "place": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "outline": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      }
+    },
+    "Place": {
+      "name": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "lat": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "lon": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "osm_id": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 3
+      }
+    },
+    "PlateOptions": {
+      "width_mm": {
+        "default": 160.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "base_mm": {
+        "default": 2.5,
+        "kind": "KEYWORD_ONLY"
+      },
+      "shape": {
+        "default": "square",
+        "kind": "KEYWORD_ONLY"
+      },
+      "frame_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "label": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "sublabel": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "north_arrow": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "scale_bar": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "wall_mount": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "engrave_credit": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "inlay_gap_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "PrintReport": {
+      "part_volumes_mm3": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "flat_levels": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "thinnest_wall_mm": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "thinnest_wall_at_mm": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 3
+      },
+      "fits_bed": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 4
+      }
+    },
+    "SkylineOptions": {
+      "mode": {
+        "default": "horizon",
+        "kind": "KEYWORD_ONLY"
+      },
+      "bearing_deg": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "depth_mm": {
+        "default": 6.0,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "TerrainOptions": {
+      "terrain": {
+        "default": true,
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_scale": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_style": {
+        "default": "smooth",
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_step_mm": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "TileOptions": {
+      "tiles": {
+        "default": "auto",
+        "kind": "KEYWORD_ONLY"
+      },
+      "bed": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "tile_holes": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "build_model": {
+      "lat": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "lon": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "out": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "groups": {
+        "default": "required",
+        "kind": "VAR_POSITIONAL",
+        "position": 3
+      },
+      "radius_m": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "area": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "width_mm": {
+        "default": 160.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "base_mm": {
+        "default": 2.5,
+        "kind": "KEYWORD_ONLY"
+      },
+      "min_wall_mm": {
+        "default": 0.8,
+        "kind": "KEYWORD_ONLY"
+      },
+      "z_scale": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "default_height_m": {
+        "default": 9.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "estimate_heights": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "vary_default_height": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "min_tower_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "layers": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "palette": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "inlay_gap_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "shape": {
+        "default": "square",
+        "kind": "KEYWORD_ONLY"
+      },
+      "frame_mm": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "label": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "sublabel": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "north_arrow": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "scale_bar": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_scale": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_style": {
+        "default": "smooth",
+        "kind": "KEYWORD_ONLY"
+      },
+      "terrain_step_mm": {
+        "default": 1.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "wall_mount": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "engrave_credit": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "rotate_deg": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "highlight": {
+        "default": "()",
+        "kind": "KEYWORD_ONLY"
+      },
+      "route": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "route_mm": {
+        "default": 1.2,
+        "kind": "KEYWORD_ONLY"
+      },
+      "mode": {
+        "default": "blocks",
+        "kind": "KEYWORD_ONLY"
+      },
+      "bearing_deg": {
+        "default": 0.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "depth_mm": {
+        "default": 6.0,
+        "kind": "KEYWORD_ONLY"
+      },
+      "tiles": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "tile_holes": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "bed": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "preview": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "data": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "input_osm": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "cache_dir": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "use_cache": {
+        "default": true,
+        "kind": "KEYWORD_ONLY"
+      },
+      "allow_non_manifold": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "dry_run": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "progress": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "find_area": {
+      "query": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "data": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "cache_dir": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "use_cache": {
+        "default": true,
+        "kind": "KEYWORD_ONLY"
+      },
+      "endpoint": {
+        "default": "https://nominatim.openstreetmap.org/search",
+        "kind": "KEYWORD_ONLY"
+      },
+      "timeout": {
+        "default": 30.0,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "find_place": {
+      "query": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "data": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "cache_dir": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      },
+      "use_cache": {
+        "default": true,
+        "kind": "KEYWORD_ONLY"
+      },
+      "endpoint": {
+        "default": "https://nominatim.openstreetmap.org/search",
+        "kind": "KEYWORD_ONLY"
+      },
+      "timeout": {
+        "default": 30.0,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "inspect_mesh": {
+      "path": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "allow_non_manifold": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      }
+    },
+    "inspect_print": {
+      "path": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "allow_non_manifold": {
+        "default": false,
+        "kind": "KEYWORD_ONLY"
+      },
+      "bed": {
+        "default": null,
+        "kind": "KEYWORD_ONLY"
+      }
+    }
+  },
+  "mcp": {
+    "build_model": {
+      "out": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "lat": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      },
+      "lon": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 2
+      },
+      "radius_m": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 3
+      },
+      "area": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 4
+      },
+      "area_name": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 5
+      },
+      "width_mm": {
+        "default": 160.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 6
+      },
+      "base_mm": {
+        "default": 2.5,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 7
+      },
+      "z_scale": {
+        "default": 1.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 8
+      },
+      "layers": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 9
+      },
+      "palette": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 10
+      },
+      "shape": {
+        "default": "square",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 11
+      },
+      "frame_mm": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 12
+      },
+      "label": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 13
+      },
+      "sublabel": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 14
+      },
+      "north_arrow": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 15
+      },
+      "scale_bar": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 16
+      },
+      "wall_mount": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 17
+      },
+      "engrave_credit": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 18
+      },
+      "terrain": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 19
+      },
+      "terrain_scale": {
+        "default": 1.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 20
+      },
+      "terrain_style": {
+        "default": "smooth",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 21
+      },
+      "estimate_heights": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 22
+      },
+      "vary_default_height": {
+        "default": false,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 23
+      },
+      "min_tower_mm": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 24
+      },
+      "mode": {
+        "default": "blocks",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 25
+      },
+      "bearing_deg": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 26
+      },
+      "preview": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 27
+      },
+      "rotate_deg": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 28
+      },
+      "route": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 29
+      },
+      "highlight": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 30
+      },
+      "tiles": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 31
+      },
+      "tile_holes": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 32
+      },
+      "inlay_gap_mm": {
+        "default": 0.0,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 33
+      },
+      "bed": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 34
+      }
+    },
+    "find_place": {
+      "name": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      }
+    },
+    "inspect_model": {
+      "path": {
+        "default": "required",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 0
+      },
+      "bed": {
+        "default": null,
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "position": 1
+      }
+    }
+  },
+  "api": {
+    "endpoints": [
+      "DELETE /models/{model_id}",
+      "GET /health",
+      "GET /models/{model_id}",
+      "GET /models/{model_id}/files/{name}",
+      "GET /places",
+      "POST /inspect",
+      "POST /models"
+    ],
+    "fields": {
+      "Health": {
+        "status": "optional",
+        "version": "optional",
+        "max_radius_m": "required"
+      },
+      "ModelFile": {
+        "name": "required",
+        "size_bytes": "required",
+        "url": "required"
+      },
+      "ModelJob": {
+        "id": "required",
+        "status": "required",
+        "step": "required",
+        "error": "required",
+        "area_place": "required",
+        "files": "required",
+        "result": "required"
+      },
+      "ModelRequest": {
+        "format": "optional",
+        "preview": "optional",
+        "lat": "optional",
+        "lon": "optional",
+        "radius_m": "optional",
+        "area": "optional",
+        "area_name": "optional",
+        "width_mm": "optional",
+        "base_mm": "optional",
+        "min_wall_mm": "optional",
+        "z_scale": "optional",
+        "default_height_m": "optional",
+        "estimate_heights": "optional",
+        "vary_default_height": "optional",
+        "min_tower_mm": "optional",
+        "layers": "optional",
+        "palette": "optional",
+        "shape": "optional",
+        "frame_mm": "optional",
+        "label": "optional",
+        "sublabel": "optional",
+        "north_arrow": "optional",
+        "scale_bar": "optional",
+        "terrain": "optional",
+        "terrain_scale": "optional",
+        "terrain_style": "optional",
+        "terrain_step_mm": "optional",
+        "wall_mount": "optional",
+        "engrave_credit": "optional",
+        "rotate_deg": "optional",
+        "highlight": "optional",
+        "route": "optional",
+        "route_mm": "optional",
+        "mode": "optional",
+        "bearing_deg": "optional",
+        "depth_mm": "optional",
+        "tiles": "optional",
+        "tile_holes": "optional",
+        "inlay_gap_mm": "optional",
+        "bed": "optional",
+        "use_cache": "optional",
+        "dry_run": "optional"
+      },
+      "PlaceMatch": {
+        "name": "required",
+        "lat": "required",
+        "lon": "required",
+        "osm_id": "required"
+      }
+    }
+  }
+}
