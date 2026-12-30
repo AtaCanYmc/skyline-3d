@@ -378,8 +378,11 @@ def _inspect(path: Path, bed: str | None) -> dict[str, Any]:
     try:
         size = None if bed is None else parse_bed(bed)
         if zipfile.is_zipfile(path):
-            with zipfile.ZipFile(path) as archive:
-                unpacked = sum(entry.file_size for entry in archive.infolist())
+            try:
+                with zipfile.ZipFile(path) as archive:
+                    unpacked = sum(entry.file_size for entry in archive.infolist())
+            except Exception as exc:  # A damaged archive raises many types, like a damaged mesh.
+                raise ValueError(f"Could not read the 3MF file: {exc}") from exc
             if unpacked > MAX_UNPACKED_BYTES:
                 raise ValueError("The 3MF file is too large when it is unpacked.")
         report, checks = core.inspect_print(path, allow_non_manifold=True, bed=size)

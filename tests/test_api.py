@@ -149,6 +149,16 @@ def test_inspect_refuses_what_it_cannot_measure(
         assert "skyline-3d-api-" not in answer.text
     assert "bed" in post(b"x", "format=stl&bed=big").json()["detail"].lower()
     assert post(b"x", **{"Content-Type": "text/plain"}).status_code == 415
+    damaged = io.BytesIO()
+    with zipfile.ZipFile(damaged, "w") as archive:
+        archive.writestr("a", "1")
+        archive.writestr("b", "2")
+    content = damaged.getvalue()
+    last = content.rindex(b"PK\x01\x02")
+    answer = post(content[:last] + b"XXXX" + content[last + 4 :], "format=3mf")
+    assert answer.status_code == 422
+    assert "Could not read" in answer.json()["detail"]
+
     monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 10)
     assert post(b"x" * 11).status_code == 413
 
