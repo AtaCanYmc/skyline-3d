@@ -24,6 +24,7 @@ htmlcov/
 
 # Generated outputs
 out/
+_site/
 
 # IDE and OS
 .idea/

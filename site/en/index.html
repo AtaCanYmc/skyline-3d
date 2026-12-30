@@ -36,7 +36,7 @@
   "url": "https://atacanymc.com.tr/skyline-3d/en/",
   "image": "https://atacanymc.com.tr/skyline-3d/assets/social.png",
   "applicationCategory": "DesignApplication",
-  "operatingSystem": "macOS, Linux",
+  "operatingSystem": "macOS, Linux, Windows",
   "inLanguage": "en",
   "isAccessibleForFree": true,
   "license": "https://github.com/AtaCanYmc/skyline-3d/blob/main/LICENSE",
@@ -66,7 +66,7 @@
       <a href="#features">Features</a>
       <a href="#install">Install</a>
       <a href="#builder">Build a command</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.md#documentation">Documentation</a>
+      <a href="../docs/">Documentation</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d">GitHub</a>
       <a href="../" lang="tr" hreflang="tr">Türkçe</a>
     </header>
@@ -145,7 +145,7 @@
     <section class="section gallery" id="features">
       <div class="intro">
         <h2>Make it your own city</h2>
-        <p>Every model below was built from real map data. The route is one we drew.</p>
+        <p>Every model below was built from real map data. The route is one we drew. The <a href="../docs/examples/">examples</a> show the command for each kind of model.</p>
       </div>
       <ul>
         <li><img src="../assets/gallery/galata-terrain.jpg" width="900" height="620" loading="lazy" alt="Galata on its hill, with streets that follow the slope"><h3>Hills</h3><p><code>--terrain</code> raises the ground from elevation data.</p></li>
@@ -163,7 +163,7 @@
       <div class="intro">
         <h2>Install it and build your first model</h2>
         <p>You need Python 3.11 or newer. <code>skyline-3d new</code> asks a few questions, finds the place, saves your answers as a recipe and builds the model if you like.</p>
-        <p class="note">Every option, batch builds, shell completion and the Python library are described in the <a href="https://github.com/AtaCanYmc/skyline-3d#readme">README</a>.</p>
+        <p class="note">Every option, batch builds, shell completion and the Python library are described in the <a href="../docs/">documentation</a>.</p>
       </div>
       <div class="steps">
         <div><h3>Install</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">python -m venv .venv
@@ -182,7 +182,7 @@ pip install skyline-3d</code></pre></div></div>
       <div class="intro">
         <h2>Put your command together</h2>
         <p>Choose what the model should look like, then copy the command, or a recipe that you can save and change later. The form works in your browser and sends nothing.</p>
-        <noscript><p class="note">The form needs JavaScript. The <a href="https://github.com/AtaCanYmc/skyline-3d#cli-usage">README</a> lists every option.</p></noscript>
+        <noscript><p class="note">The form needs JavaScript. The <a href="../docs/cli/">command line guide</a> lists every option.</p></noscript>
       </div>
       <form id="builder-form" class="builder" hidden novalidate autocomplete="off" data-empty="Enter a place." data-command-hint="Add --dry-run to check the options and the size before you build." data-recipe-hint="Save it as {file}, then run: skyline-3d build --config {file}">
         <div class="fields">
@@ -213,7 +213,18 @@ pip install skyline-3d</code></pre></div></div>
       </form>
     </section>
 
-    <section class="section split">
+    <section class="section split" id="map">
+      <div class="intro">
+        <h2>Choose the area on a map</h2>
+        <p>The optional server has a page for it. Drag the map until the square holds your area, build the model, turn it and download the files.</p>
+        <div class="code"><button type="button" data-copy="map-server" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="map-server">pip install "skyline-3d[api]"
+skyline-3d-api</code></pre></div>
+        <p>Then open <code>http://localhost:8000</code>. The server runs on your own computer, and other programs can use it as an <a href="../docs/api/">HTTP API</a>.</p>
+      </div>
+      <img src="../assets/map-page.jpg" width="1200" height="771" loading="lazy" alt="Page with a map of Galata, a square that marks the area, and a form for the size and the layers">
+    </section>
+
+    <section class="section split white">
       <div class="intro">
         <h2>Check it before you print</h2>
         <p>Two conditions are checked before any model is written: no open edges, and a positive volume. <code>inspect</code> runs the same check on an existing STL or 3MF file.</p>
@@ -240,7 +251,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split white">
+    <section class="section split">
       <div class="intro">
         <h2>Build from an AI assistant</h2>
         <p>The MCP server offers <code>find_place</code>, <code>build_model</code> and <code>inspect_model</code>. Install it with <code>pip install "skyline-3d[mcp]"</code> and add it to your client. It never overwrites an existing file.</p>
@@ -254,13 +265,13 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
 }</code></pre></div></div>
     </section>
 
-    <section class="section split" id="faq">
+    <section class="section split white" id="faq">
       <div class="intro">
         <h2>Common questions</h2>
         <p>What to know before you start.</p>
       </div>
       <ul class="answers">
-        <li><h3>Does it run in the browser?</h3><p>No. The model is built on your own computer with Python. The form above only puts the command together. There is no account and no fee.</p></li>
+        <li><h3>Does it run in the browser?</h3><p>This website only puts the command together. The model is built on your own computer with Python, from a terminal or from a <a href="#map">map page</a> in your browser. There is no account and no fee.</p></li>
         <li><h3>Does it work for my city?</h3><p>It works wherever buildings are mapped in OpenStreetMap. Buildings without a height tag get the default height.</p></li>
         <li><h3>Which slicer opens the files?</h3><p>Every slicer opens the STL. The 3MF carries parts and filament numbers in the form that Bambu Studio and OrcaSlicer read. So far we have only tested it with Anycubic Slicer Next.</p></li>
         <li><h3>Can I sell the prints?</h3><p>The OpenStreetMap licence allows commercial use, with credit. <code>--engrave-credit</code> cuts the credit into the underside. See the <a href="https://www.openstreetmap.org/copyright">OpenStreetMap copyright page</a> for details.</p></li>
@@ -270,11 +281,15 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
 
   <footer>
     <nav aria-label="Documentation">
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/CLI.md">Command line guide</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/MCP.md">MCP guide</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ARCHITECTURE.md">Architecture</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/PRINTING.md">Printing guide</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">Roadmap</a>
+      <a href="../docs/getting-started/">Getting started</a>
+      <a href="../docs/examples/">Examples</a>
+      <a href="../docs/cli/">Command line guide</a>
+      <a href="../docs/python/">Python library</a>
+      <a href="../docs/api/">HTTP API</a>
+      <a href="../docs/mcp/">MCP guide</a>
+      <a href="../docs/architecture/">Architecture</a>
+      <a href="../docs/printing/">Printing guide</a>
+      <a href="../docs/roadmap/">Roadmap</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/CONTRIBUTING.md">Contributing</a>
     </nav>
     <p>Map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, licensed under ODbL. Keep this credit when you share a model.</p>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {% set title = config.site_name ~ " documentation" if page and page.is_homepage else page.title ~ " | " ~ config.site_name if page else config.site_name %}
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ title | striptags }}">
+  {% if page and page.meta.description %}<meta property="og:description" content="{{ page.meta.description }}">{% endif %}
+  {% if page %}<meta property="og:url" content="{{ page.canonical_url }}">{% endif %}
+  <meta property="og:image" content="https://atacanymc.com.tr/skyline-3d/assets/social.png">
+  <meta property="og:image:alt" content="3D print model of Midtown Manhattan, with white skyscrapers and dark streets between them">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}

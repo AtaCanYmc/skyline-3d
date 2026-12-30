@@ -36,7 +36,7 @@
   "url": "https://atacanymc.com.tr/skyline-3d/",
   "image": "https://atacanymc.com.tr/skyline-3d/assets/social.png",
   "applicationCategory": "DesignApplication",
-  "operatingSystem": "macOS, Linux",
+  "operatingSystem": "macOS, Linux, Windows",
   "inLanguage": "tr",
   "isAccessibleForFree": true,
   "license": "https://github.com/AtaCanYmc/skyline-3d/blob/main/LICENSE",
@@ -66,7 +66,7 @@
       <a href="#features">Özellikler</a>
       <a href="#install">Kurulum</a>
       <a href="#builder">Komut hazırla</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md#dokümantasyon">Dokümantasyon</a>
+      <a href="docs/">Dokümantasyon</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d">GitHub</a>
       <a href="en/" lang="en" hreflang="en">English</a>
     </header>
@@ -145,7 +145,7 @@
     <section class="section gallery" id="features">
       <div class="intro">
         <h2>Kendi şehrine göre uyarla</h2>
-        <p>Aşağıdaki modellerin hepsi gerçek harita verisinden üretildi. Rotayı biz çizdik.</p>
+        <p>Aşağıdaki modellerin hepsi gerçek harita verisinden üretildi. Rotayı biz çizdik. Her model türünün komutu <a href="docs/examples/">örneklerde</a> (İngilizce).</p>
       </div>
       <ul>
         <li><img src="assets/gallery/galata-terrain.jpg" width="900" height="620" loading="lazy" alt="Tepesinin üzerinde Galata, yokuşu izleyen sokaklarla"><h3>Tepeler</h3><p><code>--terrain</code> zemini yükseklik verisine göre kaldırır.</p></li>
@@ -163,7 +163,7 @@
       <div class="intro">
         <h2>Kur ve ilk modelini üret</h2>
         <p>Python 3.11 veya üzeri gerekir. <code>skyline-3d new</code> birkaç soru sorar, yeri bulur, yanıtlarını bir tarife yazar ve istersen modeli üretir.</p>
-        <p class="note">Bütün seçenekler, toplu üretim, kabuk tamamlama ve Python kütüphanesi <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md">README</a> dosyasında anlatılıyor.</p>
+        <p class="note">Bütün seçenekler, toplu üretim, kabuk tamamlama ve Python kütüphanesi <a href="docs/">dokümanlarda</a> anlatılıyor (İngilizce).</p>
       </div>
       <div class="steps">
         <div><h3>Kur</h3><div class="code"><button type="button" data-copy="step-1" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-1">python -m venv .venv
@@ -182,7 +182,7 @@ pip install skyline-3d</code></pre></div></div>
       <div class="intro">
         <h2>Komutunu hazırla</h2>
         <p>Modelin nasıl görüneceğini seç, sonra komutu veya saklayıp değiştirebileceğin tarifi kopyala. Form tarayıcında çalışır, hiçbir yere veri göndermez.</p>
-        <noscript><p class="note">Form için JavaScript gerekir. Bütün seçenekler <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md#cli-kullanımı">README</a> dosyasında.</p></noscript>
+        <noscript><p class="note">Form için JavaScript gerekir. Bütün seçenekler <a href="docs/cli/">komut satırı kılavuzunda</a> (İngilizce).</p></noscript>
       </div>
       <form id="builder-form" class="builder" hidden novalidate autocomplete="off" data-empty="Bir yer adı yaz." data-command-hint="Üretmeden önce seçenekleri ve boyutu denetlemek için --dry-run ekle." data-recipe-hint="{file} adıyla kaydet, sonra çalıştır: skyline-3d build --config {file}">
         <div class="fields">
@@ -213,7 +213,18 @@ pip install skyline-3d</code></pre></div></div>
       </form>
     </section>
 
-    <section class="section split">
+    <section class="section split" id="map">
+      <div class="intro">
+        <h2>Alanı haritadan seç</h2>
+        <p>İsteğe bağlı sunucunun bunun için bir sayfası var. Kare alanını kaplayana kadar haritayı sürükle, modeli üret, döndür ve dosyaları indir.</p>
+        <div class="code"><button type="button" data-copy="map-server" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="map-server">pip install "skyline-3d[api]"
+skyline-3d-api</code></pre></div>
+        <p>Sonra <code>http://localhost:8000</code> adresini aç. Sunucu kendi bilgisayarında çalışır, başka programlar da onu <a href="docs/api/">HTTP API</a> olarak kullanabilir (İngilizce).</p>
+      </div>
+      <img src="assets/map-page.jpg" width="1200" height="771" loading="lazy" alt="Galata haritası, alanı gösteren kare ve boyut ile katmanlar için form bulunan sayfa">
+    </section>
+
+    <section class="section split white">
       <div class="intro">
         <h2>Basmadan önce denetle</h2>
         <p>Her model yazılmadan önce iki şart aranır: açık kenar olmamalı ve hacim pozitif olmalı. <code>inspect</code> aynı denetimi var olan bir STL veya 3MF dosyasında çalıştırır.</p>
@@ -240,7 +251,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split white">
+    <section class="section split">
       <div class="intro">
         <h2>Yapay zeka aracından üret</h2>
         <p>MCP sunucusu <code>find_place</code>, <code>build_model</code> ve <code>inspect_model</code> araçlarını sunar. <code>pip install "skyline-3d[mcp]"</code> ile kur ve istemcine ekle. Var olan bir dosyanın üzerine yazmaz.</p>
@@ -254,13 +265,13 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
 }</code></pre></div></div>
     </section>
 
-    <section class="section split" id="faq">
+    <section class="section split white" id="faq">
       <div class="intro">
         <h2>Sık sorulan sorular</h2>
         <p>Başlamadan önce bilmen gerekenler.</p>
       </div>
       <ul class="answers">
-        <li><h3>Tarayıcıda çalışıyor mu?</h3><p>Hayır. Model kendi bilgisayarında, Python ile üretilir. Yukarıdaki form yalnızca komutu hazırlar. Hesap veya ücret gerekmez.</p></li>
+        <li><h3>Tarayıcıda çalışıyor mu?</h3><p>Bu site yalnızca komutu hazırlar. Model kendi bilgisayarında, Python ile üretilir; terminalden veya tarayıcındaki <a href="#map">harita sayfasından</a>. Hesap veya ücret gerekmez.</p></li>
         <li><h3>Kendi şehrim için çalışır mı?</h3><p>OpenStreetMap’te binaları çizilmiş her yer için çalışır. Yükseklik etiketi olmayan binalar varsayılan yükseklikte çıkar.</p></li>
         <li><h3>Hangi dilimleyiciyle açılır?</h3><p>STL dosyasını bütün dilimleyiciler açar. 3MF, Bambu Studio ve OrcaSlicer’ın okuduğu parça ve filament bilgisini taşır. Bugüne kadar yalnızca Anycubic Slicer Next ile denedik.</p></li>
         <li><h3>Bastığım modeli satabilir miyim?</h3><p>OpenStreetMap lisansı ticari kullanıma izin verir, ama atıf gerekir. <code>--engrave-credit</code> atfı modelin altına kazır. Ayrıntılar <a href="https://www.openstreetmap.org/copyright">OpenStreetMap telif sayfasında</a>.</p></li>
@@ -270,11 +281,15 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
 
   <footer>
     <nav aria-label="Dokümantasyon">
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/CLI.md">Komut satırı kılavuzu (İngilizce)</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/MCP.md">MCP kılavuzu (İngilizce)</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ARCHITECTURE.md">Mimari (İngilizce)</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/PRINTING.md">Baskı kılavuzu (İngilizce)</a>
-      <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/docs/ROADMAP.md">Yol haritası (İngilizce)</a>
+      <a href="docs/getting-started/">Başlangıç (İngilizce)</a>
+      <a href="docs/examples/">Örnekler (İngilizce)</a>
+      <a href="docs/cli/">Komut satırı kılavuzu (İngilizce)</a>
+      <a href="docs/python/">Python kütüphanesi (İngilizce)</a>
+      <a href="docs/api/">HTTP API (İngilizce)</a>
+      <a href="docs/mcp/">MCP kılavuzu (İngilizce)</a>
+      <a href="docs/architecture/">Mimari (İngilizce)</a>
+      <a href="docs/printing/">Baskı kılavuzu (İngilizce)</a>
+      <a href="docs/roadmap/">Yol haritası (İngilizce)</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/CONTRIBUTING.md">Katkı rehberi (İngilizce)</a>
     </nav>
     <p>Harita verisi <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap katkıcıları</a>, ODbL lisanslı. Ürettiğin modeli paylaşırken bu atfı koru.</p>
