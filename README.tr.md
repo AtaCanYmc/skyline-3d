@@ -1,12 +1,13 @@
 # skyline-3d
 
 [![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/skyline-3d?color=0f4a58)](https://pypi.org/project/skyline-3d/)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-0f4a58.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-0f4a58.svg)](pyproject.toml)
 
 [English](README.md) | **Türkçe** | [Web sitesi](https://atacanymc.com.tr/skyline-3d/)
 
-`skyline-3d`, bir koordinatın çevresindeki OpenStreetMap binalarını 3D yazıcıya hazır, su geçirmez `STL` ve `3MF` modellerine dönüştüren bir Python CLI ve kütüphanesidir.
+`skyline-3d`, OpenStreetMap verisinden 3D baskıya hazır şehir maketi üretir. Bir yer adı veya koordinat ver; bu Python CLI ve kütüphanesi binaları, istersen sokak, su, park ve arazisiyle birlikte su geçirmez bir `STL` veya `3MF` dosyasına çevirir.
 
 ![Galata Kulesi çevresinin beyaz binalar, gri yollar ve yeşil parklardan oluşan 3D modeli](docs/assets/galata.png)
 

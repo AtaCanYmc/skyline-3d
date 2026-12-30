@@ -1,12 +1,13 @@
 # skyline-3d
 
 [![CI](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml/badge.svg)](https://github.com/AtaCanYmc/skyline-3d/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/skyline-3d?color=0f4a58)](https://pypi.org/project/skyline-3d/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0f4a58.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-0f4a58.svg)](pyproject.toml)
 
 **English** | [Türkçe](README.tr.md) | [Website](https://atacanymc.com.tr/skyline-3d/en/)
 
-`skyline-3d` is a Python CLI and library that turns the OpenStreetMap buildings around a coordinate into watertight `STL` and `3MF` models, ready for a 3D printer.
+`skyline-3d` makes 3D printable city models from OpenStreetMap. Give it a place name or a coordinate, and this Python CLI and library builds a watertight `STL` or `3MF` file of the buildings, with streets, water, parks and terrain if you like.
 
 ![3D model of the area around Galata Tower with white buildings, grey roads and green parks](docs/assets/galata.png)
 
