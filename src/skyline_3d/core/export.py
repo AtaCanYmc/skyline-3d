@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import math
 import zipfile
+from collections.abc import Collection
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -86,10 +87,10 @@ def validate_mesh(
     return report
 
 
-def _validate_parts(
+def validate_parts(
     parts: list[trimesh.Trimesh],
     *,
-    path: Path,
+    path: Path | None,
     allow_non_manifold: bool,
 ) -> MeshReport:
     """Validate each object on its own, then report on all of them together.
@@ -138,7 +139,7 @@ def export_mesh(
     return report
 
 
-def _assemble_3mf(data: bytes, colors: dict[str, str]) -> bytes:
+def _assemble_3mf(data: bytes, colors: dict[str, str], filaments: Collection[str]) -> bytes:
     """Join the objects of a 3MF file into one colored object with a part per layer.
 
     A single object keeps the layers aligned in every slicer. The color group follows the
@@ -153,7 +154,7 @@ def _assemble_3mf(data: bytes, colors: dict[str, str]) -> bytes:
     core, materials = (f"{{{root.nsmap[prefix]}}}" for prefix in (None, "m"))
     resources = root.find(f"{core}resources")
     parts = resources.findall(f"{core}object")
-    palette = list(dict.fromkeys(colors[part.get("name")] for part in parts))
+    palette = list(dict.fromkeys([*filaments, *(colors[part.get("name")] for part in parts)]))
     group_id = str(max(int(part.get("id")) for part in parts) + 1)
     city_id = str(int(group_id) + 1)
 
@@ -195,9 +196,14 @@ def export_scene_3mf(
     out_path: Path,
     *,
     colors: dict[str, str] | None = None,
+    all_layers: Collection[str] = (),
     allow_non_manifold: bool = False,
 ) -> MeshReport:
-    """Validate and export named layer meshes as one 3MF object with a colored part per layer."""
+    """Validate and export named layer meshes as one 3MF object with a colored part per layer.
+
+    Filaments are numbered by layer. Pass all_layers when several files share the same filaments
+    but not every file has every layer.
+    """
     file_type = validate_output_path(out_path)
     if file_type != "3mf":
         raise ValueError(f"Multi-object layer export requires .3mf output, got {out_path.suffix!r}")
@@ -208,14 +214,16 @@ def export_scene_3mf(
     for name, layer_mesh in layers.items():
         scene.add_geometry(layer_mesh, node_name=name, geom_name=name)
 
-    report = _validate_parts(
+    report = validate_parts(
         list(layers.values()), path=out_path, allow_non_manifold=allow_non_manifold
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         data = scene.export(file_type="3mf")
-        out_path.write_bytes(_assemble_3mf(data, colors or parse_palette(None)))
+        colors = colors or parse_palette(None)
+        filaments = [colors[name] for name in all_layers]
+        out_path.write_bytes(_assemble_3mf(data, colors, filaments))
     except OSError:
         raise
     except Exception as exc:
@@ -257,7 +265,7 @@ def read_parts(path: Path) -> dict[str, trimesh.Trimesh]:
 def inspect_mesh(path: Path, *, allow_non_manifold: bool = False) -> MeshReport:
     """Load an STL or 3MF file and validate its geometry."""
     parts = list(read_parts(path).values())
-    return _validate_parts(parts, path=path, allow_non_manifold=allow_non_manifold)
+    return validate_parts(parts, path=path, allow_non_manifold=allow_non_manifold)
 
 
 def inspect_print(
@@ -268,5 +276,5 @@ def inspect_print(
 ) -> tuple[MeshReport, PrintReport]:
     """Validate a file and also measure what matters for printing it."""
     parts = read_parts(path)
-    report = _validate_parts(list(parts.values()), path=path, allow_non_manifold=allow_non_manifold)
+    report = validate_parts(list(parts.values()), path=path, allow_non_manifold=allow_non_manifold)
     return report, print_report(parts, bed=bed)

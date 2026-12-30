@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import trimesh
 from shapely.errors import ShapelyError
 
 from skyline_3d.core.area import Area, area_outline, read_area
@@ -16,6 +17,7 @@ from skyline_3d.core.export import (
     export_mesh,
     export_scene_3mf,
     validate_output_path,
+    validate_parts,
 )
 from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
 from skyline_3d.core.mesh_horizon import build_horizon_mesh
@@ -27,12 +29,13 @@ from skyline_3d.core.normalize import (
 )
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
-from skyline_3d.core.plate import PlateStyle, Shape
+from skyline_3d.core.plate import PlateStyle, Shape, solid_area
 from skyline_3d.core.preview import render_preview_html, render_preview_svg, validate_preview_path
 from skyline_3d.core.projection import CityGrid
 from skyline_3d.core.render import render_preview_png
 from skyline_3d.core.route import read_gpx
 from skyline_3d.core.terrain import TERRAIN_CREDIT, Ground, build_ground, fetch_elevation
+from skyline_3d.core.tiles import parse_tiles, split_tiles, tile_path, validate_tiles
 
 DEFAULT_RADIUS_M = 500.0
 MODES = ("blocks", "horizon")
@@ -53,6 +56,8 @@ class BuildResult:
     map_timestamp: str | None = None
     ground: Ground | None = None
     area: Area | None = None
+    # One report per file when the model is cut into tiles. The report above covers all of it.
+    tiles: tuple[MeshReport, ...] = ()
 
     @property
     def default_height_percent(self) -> float:
@@ -112,6 +117,8 @@ def build_model(
     mode: str = "blocks",
     bearing_deg: float = 0.0,
     depth_mm: float = 6.0,
+    tiles: str | None = None,
+    tile_holes: str | None = None,
     preview: Path | None = None,
     input_osm: Path | None = None,
     cache_dir: Path | None = None,
@@ -121,6 +128,7 @@ def build_model(
     """Fetch OSM data around a point and export a printable STL or 3MF model.
 
     An area file replaces lat, lon, radius_m and shape. Pass None as lat and lon with it.
+    With tiles, out is the pattern for one file per tile, such as city-r1c2.stl.
     """
     file_type = validate_output_path(out)
     if mode not in MODES:
@@ -182,6 +190,15 @@ def build_model(
         raise ValueError(
             "A highlighted building is a separate object. Use --highlight with --layers and .3mf."
         )
+    if tile_holes is not None and tiles is None:
+        raise ValueError("Holes join neighbouring tiles. Add --tiles to use --tile-holes.")
+    layout = None if tiles is None else parse_tiles(tiles, tile_holes)
+    if layout is not None:
+        if mode == "horizon":
+            raise ValueError("Horizon mode has no city plate, so it cannot use --tiles.")
+        if wall_mount:
+            raise ValueError("A keyhole holds one piece only. Use --tiles without --wall-mount.")
+        validate_tiles(layout, base_mm=base_mm)
     route_lines = None if route is None else read_gpx(route)
 
     if not terrain and (terrain_scale, terrain_style, terrain_step_mm) != (1.0, "smooth", 1.0):
@@ -247,24 +264,55 @@ def build_model(
     if preview is not None and preview_type == "svg":
         render_preview_svg(city, preview)
 
-    if layers and file_type == "3mf":
+    layered = layers and file_type == "3mf"
+    if layered:
         meshes = build_blocks_layers(city, base_mm=base_mm, style=style, ground=ground)
-        report = export_scene_3mf(meshes, out, colors=colors, allow_non_manifold=allow_non_manifold)
-    else:
-        if mode == "horizon":
-            mesh = build_horizon_mesh(
-                city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm, ground=ground
-            )
-        else:
-            mesh = build_blocks_mesh(city, base_mm=base_mm, style=style, ground=ground)
-        # A single solid is one color, whatever it contains.
+    elif mode == "horizon":
+        mesh = build_horizon_mesh(
+            city, bearing_deg=bearing_deg, base_mm=base_mm, depth_mm=depth_mm, ground=ground
+        )
         meshes = {"buildings": mesh}
-        report = export_mesh(mesh, out, allow_non_manifold=allow_non_manifold)
+    else:
+        # A single solid is one color, whatever it contains.
+        meshes = {"buildings": build_blocks_mesh(city, base_mm=base_mm, style=style, ground=ground)}
+
+    def write(parts: dict[str, trimesh.Trimesh], path: Path) -> MeshReport:
+        if layered:
+            return export_scene_3mf(
+                parts,
+                path,
+                colors=colors,
+                all_layers=tuple(meshes),
+                allow_non_manifold=allow_non_manifold,
+            )
+        return export_mesh(parts["buildings"], path, allow_non_manifold=allow_non_manifold)
+
+    tile_reports: tuple[MeshReport, ...] = ()
+    if layout is None:
+        report = write(meshes, out)
+    else:
+        pieces = split_tiles(
+            meshes,
+            layout,
+            footprint=solid_area(outline, width_mm, frame_mm),
+            base_mm=base_mm,
+        )
+        tile_reports = tuple(
+            write(tile.parts, tile_path(out, tile.row, tile.column)) for tile in pieces
+        )
+        report = validate_parts(
+            list(meshes.values()), path=None, allow_non_manifold=allow_non_manifold
+        )
     if preview is not None and preview_type == "png":
         render_preview_png(meshes, preview, colors=colors)
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
         render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
     return BuildResult(
-        report=report, city=city, map_timestamp=map_data.timestamp, ground=ground, area=site
+        report=report,
+        city=city,
+        map_timestamp=map_data.timestamp,
+        ground=ground,
+        area=site,
+        tiles=tile_reports,
     )
