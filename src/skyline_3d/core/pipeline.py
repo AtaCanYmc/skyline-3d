@@ -11,8 +11,6 @@ from typing import Any
 
 import numpy as np
 import trimesh
-from shapely import union_all
-from shapely.affinity import translate
 from shapely.errors import ShapelyError
 from shapely.geometry import Polygon
 
@@ -25,7 +23,7 @@ from skyline_3d.core.export import (
     validate_output_path,
     validate_parts,
 )
-from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh
+from skyline_3d.core.mesh_blocks import build_blocks_layers, build_blocks_mesh, estimated_roofs
 from skyline_3d.core.mesh_horizon import (
     FOOT_DEPTH_FACTOR,
     build_horizon_layers,
@@ -490,10 +488,8 @@ def build_model(
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
         estimated = None
-        if mode != "horizon" and city.missing_height_count:
-            footprints = [b.geometry for b in city.buildings if b.height_source == "default"]
-            # The finished model starts at the corner of its frame.
-            estimated = translate(union_all(footprints), frame_mm - west, frame_mm - south)
+        if mode != "horizon":
+            estimated = estimated_roofs(city, base_mm=base_mm, style=style, ground=ground)
         render_preview_html(
             meshes,
             preview,

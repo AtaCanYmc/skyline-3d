@@ -10,13 +10,9 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-import manifold3d
 import numpy as np
-import shapely
 import trimesh
 from shapely.geometry import MultiPolygon, Polygon
-from shapely.geometry.base import BaseGeometry
-from shapely.geometry.polygon import orient
 
 from skyline_3d.core.normalize import NormalizationResult
 from skyline_3d.core.palette import PALETTES
@@ -119,18 +115,6 @@ def render_preview_svg(normalized: NormalizationResult, out_path: Path) -> Path:
     return out_path
 
 
-def _triangles(area: BaseGeometry) -> tuple[np.ndarray, np.ndarray]:
-    """Return the corners and the triangles of a flat area."""
-    corners, triangles, count = [np.empty((0, 2))], [np.empty((0, 3), dtype=np.int64)], 0
-    for polygon in shapely.get_parts(area):
-        rings = [orient(polygon).exterior, *orient(polygon).interiors]
-        points = [np.asarray(ring.coords)[:-1] for ring in rings]
-        triangles.append(np.asarray(manifold3d.triangulate(points)) + count)
-        corners += points
-        count += sum(len(ring) for ring in points)
-    return np.concatenate(corners), np.concatenate(triangles)
-
-
 def render_preview_html(
     layers: dict[str, trimesh.Trimesh],
     out_path: Path,
@@ -139,13 +123,12 @@ def render_preview_html(
     title: str,
     credit: str,
     heights: str = "",
-    estimated: BaseGeometry | None = None,
+    estimated: trimesh.Trimesh | None = None,
 ) -> Path:
     """Write one self-contained page that shows the model in 3D without a network.
 
-    Heights is added to the size and tells where the heights come from. Estimated covers the
-    buildings whose height is not in the map, in the coordinates of the model. The page can
-    mark them.
+    Heights is added to the size and tells where the heights come from. Estimated holds
+    the top surfaces of the buildings whose height is not in the map. The page can mark them.
     """
     if not layers:
         raise ValueError("Cannot render HTML preview for an empty model.")
@@ -158,30 +141,20 @@ def render_preview_html(
     # 16-bit coordinates keep the page small and are finer than any printer.
     step = max_extent / 65535.0
     blob = bytearray()
-    entries = []
-    for name, mesh in layers.items():
+
+    def add(mesh: trimesh.Trimesh) -> dict[str, int]:
         positions = np.clip(np.round((mesh.vertices - low) / step), 0, 65535).astype("<u2")
-        entry: dict[str, Any] = {"name": name, "color": hex_to_rgb(colors[name])}
-        entry |= {"vertices": len(positions), "indices": int(mesh.faces.size)}
-        entry["positionOffset"] = len(blob)
-        blob += positions.tobytes()
-        blob += b"\0" * (-len(blob) % 4)
-        entry["indexOffset"] = len(blob)
-        blob += mesh.faces.astype("<u4").tobytes()
-        entries.append(entry)
-    mask = None
-    if estimated is not None:
-        # Buildings that touch share triangles, so the page marks an area and not triangles.
-        corners, triangles = _triangles(estimated)
-        flat = np.zeros((len(corners), 3))
-        flat[:, :2] = corners - low[:2]
-        mask = {"vertices": len(corners), "indices": int(triangles.size)}
-        blob += b"\0" * (-len(blob) % 4)
-        mask["positionOffset"] = len(blob)
-        blob += np.clip(np.round(flat / step), 0, 65535).astype("<u2").tobytes()
-        blob += b"\0" * (-len(blob) % 4)
-        mask["indexOffset"] = len(blob)
-        blob += triangles.astype("<u4").tobytes()
+        entry = {"vertices": len(positions), "indices": int(mesh.faces.size)}
+        for key, values in (("positionOffset", positions), ("indexOffset", mesh.faces)):
+            blob.extend(b"\0" * (-len(blob) % 4))
+            entry[key] = len(blob)
+            blob.extend(values.astype("<u2" if key == "positionOffset" else "<u4").tobytes())
+        return entry
+
+    entries: list[dict[str, Any]] = []
+    for name, mesh in layers.items():
+        entries.append({"name": name, "color": hex_to_rgb(colors[name]), **add(mesh)})
+    mask = None if estimated is None else add(estimated)
     yaw, pitch = view_angles(size)
     model = {
         "size": size.tolist(),

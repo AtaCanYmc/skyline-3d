@@ -84,7 +84,7 @@ void main() {
   color = vec4(floor(h) / 255.0, fract(h), 0.0, 1.0);
 }`;
 
-// The blue channel of the height map holds the buildings with an estimated height.
+// The blue channel of the height map tells where a building with an estimated height is on top.
 const MASK_FRAGMENT = `#version 300 es
 precision highp float;
 out vec4 color;
@@ -220,9 +220,10 @@ async function start() {
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 2048, 2048);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
   const s = 2 / span;
-  for (const topDown of [maskProgram, heightProgram]) {
+  // The mask is drawn a hair higher, so that it wins against the same surface of the model.
+  for (const [topDown, lift] of [[maskProgram, 0.002], [heightProgram, 0]]) {
     gl.useProgram(topDown.handle);
-    gl.uniformMatrix4fv(topDown.at("camera"), false, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, -1.8 / sizeZ, 0, -1, -1, 0.9, 1]);
+    gl.uniformMatrix4fv(topDown.at("camera"), false, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, -1.8 / sizeZ, 0, -1, -1, 0.9 - lift, 1]);
     gl.uniform1f(topDown.at("unit"), model.step);
   }
   gl.uniform1f(heightProgram.at("top"), sizeZ * 1.01);
@@ -236,12 +237,12 @@ async function start() {
     drawLayers(null);
     if (mask) {
       gl.useProgram(maskProgram.handle);
-      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(false);
       gl.colorMask(false, false, true, false);
       gl.bindVertexArray(mask.vao);
       gl.drawElements(gl.TRIANGLES, mask.indices, gl.UNSIGNED_INT, 0);
       gl.colorMask(true, true, true, true);
-      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(mainProgram.handle);
