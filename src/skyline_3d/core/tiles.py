@@ -91,21 +91,24 @@ def fit_tiles(
     Tiles may be turned by 90 degrees on the bed.
     """
     hole = _parse_holes(holes)
-    # The cut can move by a few microns.
-    margin = 2.0 * max(abs(shift) for shift in CUT_SHIFTS_MM)
     width, depth = size
-    layouts = [
-        (max(math.ceil((width + margin) / x), 1), max(math.ceil((depth + margin) / y), 1))
-        for x, y in ((bed[0], bed[1]), (bed[1], bed[0]))
-    ]
-    if width <= bed[0] and depth <= bed[1] or width <= bed[1] and depth <= bed[0]:
+    # A cut can move by a few microns, which makes the tile on one side of it larger.
+    margin = 2.0 * max(abs(shift) for shift in CUT_SHIFTS_MM)
+
+    def count(length: float, limit: float) -> int:
+        return 1 if length <= limit else math.ceil((length + margin) / limit)
+
+    layouts = [(count(width, x), count(depth, y)) for x, y in ((bed[0], bed[1]), (bed[1], bed[0]))]
+    if (1, 1) in layouts:
         return None
-    columns, rows = min(layouts, key=lambda layout: layout[0] * layout[1])
-    if max(columns, rows) > MAX_TILES:
+    allowed = [layout for layout in layouts if max(layout) <= MAX_TILES]
+    if not allowed:
+        columns, rows = min(layouts, key=math.prod)
         raise ValueError(
             f"A model of {width:.0f} x {depth:.0f} mm needs {columns}x{rows} tiles on this bed, "
             f"but the limit is {MAX_TILES}x{MAX_TILES}. Reduce --width-mm."
         )
+    columns, rows = min(allowed, key=math.prod)
     return TileLayout(columns, rows, *hole)
 
 

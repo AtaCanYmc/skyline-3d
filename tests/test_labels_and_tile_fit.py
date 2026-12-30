@@ -36,6 +36,10 @@ CITY = {"radius_m": 200.0, "input_osm": FIXTURE}
         ((400.0, 200.0), (210.0, 140.0, 200.0), (3, 1)),
         # The cut can move by a few microns, so an exact fit is not enough.
         ((440.0, 100.0), (220.0, 220.0, 250.0), (3, 1)),
+        # A side without a cut may fit exactly.
+        ((220.0, 400.0), (220.0, 220.0, 250.0), (1, 2)),
+        # 12x3 would be fewer tiles, but it is over the limit for one side.
+        ((1000.0, 890.0), (90.0, 300.0, 250.0), (4, 10)),
     ],
 )
 def test_fewest_tiles_that_fit(
