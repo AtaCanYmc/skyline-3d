@@ -11,7 +11,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Done |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | In progress |
-| [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | In progress |
+| [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Done |
 
 ## What the Data Supports
 
@@ -102,14 +102,14 @@ For people who make a model:
 - [x] **Quick check (`--dry-run`).** Reports the match, the scale, the number of buildings, the share of missing heights and the tiles without building the mesh. *Done when* every option error appears before the first download.
 - [x] **Progress.** Names the current step, such as download, geometry or export, on the error stream. *Done when* a build of several minutes is never silent for more than a few seconds, and scripts can turn it off.
 - [x] **Layers and palettes in the preview.** Switch parts on and off and try the built-in palettes in `model.html`, then copy the matching `--palette` value. It stays one offline file.
-- [ ] **Command builder on the website.** A form that turns choices into a command or a recipe to copy. It runs in the browser and sends nothing anywhere.
+- [x] **Command builder on the website.** A form that turns choices into a command or a recipe to copy. It runs in the browser and sends nothing anywhere.
 
 For people who build on it:
 
 - [x] **Recipe schema.** A `JSON` schema generated from the build options, so editors complete and check `TOML` recipes. *Done when* a test fails if an option is missing from it.
-- [ ] **Type information.** Ship `py.typed` and check the public API of `skyline_3d.core` with a type checker in CI.
-- [ ] **Grouped options in Python.** `build_model()` has more than 40 parameters. Group them into small option classes, and keep the current call working until the deprecation policy allows a change.
-- [ ] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish.
+- [x] **Type information.** Ship `py.typed` and check the public API of `skyline_3d.core` with a type checker in CI.
+- [x] **Grouped options in Python.** `build_model()` has more than 40 parameters. Group them into small option classes, and keep the current call working until the deprecation policy allows a change.
+- [x] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish. The Fish script has not been tried in a real shell yet.
 
 ## Requirements for 1.0
 

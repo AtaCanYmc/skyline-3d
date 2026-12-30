@@ -92,6 +92,7 @@ def _thinnest_wall(
     if not upright.any():
         return None, None
     walls = mesh.submesh([np.flatnonzero(upright)], append=True, repair=False)
+    assert isinstance(walls, trimesh.Trimesh)
     middles = z_values[upright].mean(axis=1)
     sections = np.unique(np.quantile(middles, np.linspace(0.02, 0.98, _WALL_SECTIONS)))
     best, place = math.inf, None

@@ -95,15 +95,15 @@ def recipe_schema(add_options: Callable[[argparse.ArgumentParser], None]) -> dic
     add_options(parser)
     properties: dict[str, dict[str, Any]] = {}
     for action in parser._actions:
-        kind: str | list[str] = "number" if action.type is float else "string"
+        kind = "number" if action.type is float else "string"
         if action.nargs == 0:
             kind = "boolean"
-        elif action.nargs == "?":
-            kind = [kind, "boolean"]
         entry: dict[str, Any] = {
             "description": (action.help or "").replace("%%", "%"),
             "type": kind,
         }
+        if action.nargs == "?":
+            entry["type"] = [kind, "boolean"]
         if isinstance(action.default, list):
             entry["type"] = [kind, "array"]
             entry["items"] = {"type": kind}

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import trimesh
 from shapely.errors import ShapelyError
+from shapely.geometry import Polygon
 
 from skyline_3d.core.area import Area, area_outline, read_area
 from skyline_3d.core.export import (
@@ -33,6 +35,7 @@ from skyline_3d.core.normalize import (
     normalize_buildings,
     validate_city_options,
 )
+from skyline_3d.core.options import ModelOptions
 from skyline_3d.core.osm import fetch_map_data
 from skyline_3d.core.palette import parse_palette
 from skyline_3d.core.plate import (
@@ -80,8 +83,8 @@ OSM_CREDIT = "© OpenStreetMap contributors"
 class BuildResult:
     """Exported mesh metrics together with the city they were built from."""
 
-    # None after a dry run, which stops before the mesh.
-    report: MeshReport | None
+    # None after a dry run, which stops before the mesh. See also the report property.
+    built: MeshReport | None
     city: NormalizationResult
     map_timestamp: str | None = None
     ground: Ground | None = None
@@ -95,6 +98,13 @@ class BuildResult:
     # The model is this many times smaller than the city.
     scale: float = 0.0
     layout: TileLayout | None = None
+
+    @property
+    def report(self) -> MeshReport:
+        """Metrics of the exported mesh."""
+        if self.built is None:
+            raise ValueError("A dry run builds no mesh, so it has no report.")
+        return self.built
 
     @property
     def default_height_percent(self) -> float:
@@ -119,11 +129,27 @@ def _coordinates(lat: float, lon: float) -> str:
     return f"{abs(lat):.4f}°{north} {abs(lon):.4f}°{east}"
 
 
+def _merge(flat: dict[str, Any], groups: Collection[ModelOptions]) -> dict[str, Any]:
+    """Add the values of option groups to the keyword arguments of build_model()."""
+    parameters = inspect.signature(build_model).parameters
+    merged, owners = dict(flat), {}
+    for group in groups:
+        for field in fields(group):
+            name = field.name
+            if name in owners:
+                raise TypeError(f"{type(group).__name__} was passed twice.")
+            if flat[name] != parameters[name].default:
+                raise TypeError(f"{name} was set as a keyword and in {type(group).__name__}.")
+            owners[name] = group
+            merged[name] = getattr(group, name)
+    return merged
+
+
 def build_model(
     lat: float | None,
     lon: float | None,
     out: Path,
-    *,
+    *groups: ModelOptions,
     radius_m: float | None = None,
     area: Path | dict[str, Any] | None = None,
     width_mm: float = 160.0,
@@ -173,7 +199,14 @@ def build_model(
     cuts the model into as few tiles as fit the bed, or writes out itself if it fits whole.
     A dry run downloads the data and prepares the city, but builds no mesh and writes no file.
     Progress is called with a short text at the start of each step.
+
+    Related options can also be passed as groups, for example
+    build_model(lat, lon, out, PlateOptions(frame_mm=5, label="Konak"), TerrainOptions()).
+    Every field has the name of the keyword that it replaces.
     """
+    if groups:
+        flat = {name: value for name, value in locals().items() if name != "groups"}
+        return build_model(**_merge(flat, groups))
     step = progress or (lambda text: None)
     file_type = validate_output_path(out)
     if mode not in MODES:
@@ -345,11 +378,11 @@ def build_model(
             style=terrain_style,
             step_mm=terrain_step_mm,
             water=city.water,
-            outline=None if site is None else outline,
+            outline=outline if isinstance(outline, Polygon) else None,
         )
 
     result = BuildResult(
-        report=None,
+        built=None,
         city=city,
         map_timestamp=map_data.timestamp,
         ground=ground,
@@ -425,4 +458,4 @@ def build_model(
     elif preview is not None and preview_type == "html":
         credit = OSM_CREDIT if ground is None else f"{OSM_CREDIT}. Terrain {TERRAIN_CREDIT}"
         render_preview_html(meshes, preview, colors=colors, title=label or out.stem, credit=credit)
-    return replace(result, report=report, tiles=tile_reports)
+    return replace(result, built=report, tiles=tile_reports)

@@ -56,8 +56,9 @@ def test_dry_run_predicts_the_size(options: dict[str, Any], tmp_path: Path) -> N
     options |= {"radius_m": 200.0, "input_osm": FIXTURE}
     plan = build_model(LAT, LON, tmp_path / "c.stl", dry_run=True, **options)
     built = build_model(LAT, LON, tmp_path / "c.stl", **options)
-    assert plan.report is None
-    assert built.report is not None
+    assert plan.built is None
+    with pytest.raises(ValueError, match="dry run"):
+        _ = plan.report
     assert plan.size_mm == pytest.approx(built.report.extents_mm[:2], abs=0.01)
     assert plan.city.building_count == built.city.building_count
 

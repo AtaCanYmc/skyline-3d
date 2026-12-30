@@ -10,9 +10,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-# CI runs these three on Python 3.11, 3.12 and 3.13
+# CI runs these four on Python 3.11, 3.12 and 3.13
 ruff check .
 ruff format --check .
+mypy
 pytest
 
 # Single test
@@ -56,6 +57,8 @@ Details that span modules:
 - **Tiles**: `tiles.py` cuts the finished meshes, so new geometry needs nothing for tiles. Both neighbours must use the same plane. Never move or simplify only one side. Text is the exception: `PlateStyle.tile_grid` must match the layout, so that labels avoid the cuts. `--tiles auto` can write `out` itself or any tile name, and both batch and MCP protect all of them.
 - **Recipes**: `recipe.py` turns TOML keys into flags. Define build options in `_add_build_options()` with a default that is not `None` unless unset means unset, and use `BooleanOptionalAction` for switches so a flag can undo a recipe. Then run `skyline-3d schema > site/recipe.schema.json`, or a test fails.
 - **Option checks**: every option error must appear before `fetch_map_data()`. Put checks into a `validate_...()` function that `build_model()` calls early, and add a case to `test_wrong_options_fail_before_the_download`.
+- **Option groups**: a new `build_model()` keyword about the plate, buildings, terrain, skyline, tiles or data also belongs in `core/options.py`, with the same name and default.
+- **Command builder**: `site/assets/builder.js` serves both pages. Both forms need the same field names.
 - **Progress**: `core` reports steps through the `progress` callback. The CLI draws them only when stderr is a terminal, so captured output stays unchanged.
 - **Place lookup**: `places.find_place()` and `find_area()` run before `build_model()`, because interfaces show the match first. Tests monkeypatch `places._request`.
 - **Previews**: `.svg` comes from the 2D city, `.html` and `.png` from the finished meshes. `viewer.html` is a `string.Template`, so a literal dollar sign is written twice. It must stay free of network requests. The site has its own viewer in `site/assets/viewer.js`.

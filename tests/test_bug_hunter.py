@@ -100,7 +100,7 @@ def test_build_result_default_height_percent_zero_buildings() -> None:
         triangle_count=12,
         vertex_count=8,
     )
-    res = pipeline.BuildResult(report=report, city=empty_city)
+    res = pipeline.BuildResult(built=report, city=empty_city)
     assert res.default_height_percent == 0.0
 
 

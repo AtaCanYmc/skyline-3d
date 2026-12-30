@@ -21,6 +21,7 @@
   <link rel="preload" href="../assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/viewer.js"></script>
+  <script type="module" src="../assets/builder.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +29,7 @@
     <header class="bar">
       <a class="name" href="./">skyline-3d</a>
       <a href="#install">Install</a>
+      <a href="#builder">Build a command</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.md#documentation">Documentation</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d">GitHub</a>
       <a href="../" lang="tr" hreflang="tr">Türkçe</a>
@@ -122,7 +124,42 @@ pip install skyline-3d</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split white">
+    <section class="section split white" id="builder">
+      <div class="intro">
+        <h2>Put your command together</h2>
+        <p>Choose what the model should look like, then copy the command, or a recipe that you can save and change later. The form works in your browser and sends nothing.</p>
+        <noscript><p class="note">The form needs JavaScript. The <a href="https://github.com/AtaCanYmc/skyline-3d#cli-usage">README</a> lists every option.</p></noscript>
+      </div>
+      <form id="builder-form" class="builder" hidden novalidate autocomplete="off" data-empty="Enter a place." data-command-hint="Add --dry-run to check the options and the size before you build." data-recipe-hint="Save it as {file}, then run: skyline-3d build --config {file}">
+        <div class="fields">
+          <label class="wide">Place<input name="place" value="Galata Tower, Istanbul" maxlength="200"></label>
+          <label>Meters across<input name="across" type="number" value="500" min="50" max="20000" step="any" required></label>
+          <label>Model width in mm<input name="width" type="number" value="160" min="40" max="2000" step="any" required></label>
+          <label>Base<select name="shape"><option value="square">Square</option><option value="circle">Circle</option><option value="octagon">Octagon</option></select></label>
+          <label>Colours<select name="palette"><option>classic</option><option>night</option><option>terracotta</option></select></label>
+          <label>Text on the frame<input name="label" value="Galata" maxlength="80"></label>
+          <label>Split to fit a printer<input name="bed" placeholder="220x220x250" pattern="\d+(\.\d+)?x\d+(\.\d+)?x\d+(\.\d+)?" title="Width x depth x height in mm, such as 220x220x250"></label>
+        </div>
+        <div class="switches">
+          <label><input type="checkbox" name="layers" checked>Water, parks and roads</label>
+          <label><input type="checkbox" name="terrain">Hills</label>
+          <label><input type="checkbox" name="frame" checked>Frame</label>
+          <label><input type="checkbox" name="preview" checked>3D preview page</label>
+        </div>
+        <fieldset>
+          <legend>Result</legend>
+          <div class="choice">
+            <label><input type="radio" name="result" value="command" checked>Command</label>
+            <label><input type="radio" name="result" value="recipe">Recipe</label>
+          </div>
+        </fieldset>
+        <p id="built-problem" class="note" role="status" hidden></p>
+        <div class="code"><button type="button" data-copy="built" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="built"></code></pre></div>
+        <p id="built-hint"></p>
+      </form>
+    </section>
+
+    <section class="section split">
       <div class="intro">
         <h2>Check it before you print</h2>
         <p>Two conditions are checked before any model is written: no open edges, and a positive volume. <code>inspect</code> runs the same check on an existing STL or 3MF file.</p>
@@ -149,7 +186,7 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
       </div>
     </section>
 
-    <section class="section split">
+    <section class="section split white">
       <div class="intro">
         <h2>Build from an AI assistant</h2>
         <p>The MCP server offers <code>find_place</code>, <code>build_model</code> and <code>inspect_model</code>. Install it with <code>pip install "skyline-3d[mcp]"</code> and add it to your client. It never overwrites an existing file.</p>

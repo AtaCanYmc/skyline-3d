@@ -17,7 +17,7 @@ ENVELOPE_MARGIN_MM = 0.05
 _DOME_STEPS = 6
 _STAGGER_MM = 0.002
 _STAGGER_COUNT = 25
-_COMPASS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE")
+_COMPASS: tuple[str, ...] = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE")
 _COMPASS += ("S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
 

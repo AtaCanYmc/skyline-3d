@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from manifold3d import Manifold
@@ -449,7 +450,7 @@ def marks_geometry(
             raise ValueError("There is no room for a scale bar. Increase --width-mm.")
     for choice in choices:
         offset = _tile_of_text(
-            lambda offset, choice=choice: draw(offset, *choice),
+            partial(draw, bar_mm=choice[0], caption=choice[1], caption_mm=choice[2]),
             length_mm=total_mm(choice[0], choice[2]),
             strip=strip,
             pen=pen,

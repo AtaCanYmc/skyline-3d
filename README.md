@@ -44,7 +44,7 @@ Or answer a few questions instead of choosing flags. Enter accepts the suggested
 skyline-3d new
 ```
 
-It looks up the place, writes a [recipe](#recipes-and-batch-builds) into the current folder, and builds the model with a 3D preview.
+The [form on the website](https://atacanymc.com.tr/skyline-3d/en/#builder) puts a command together in the browser. `skyline-3d new` looks up the place, writes a [recipe](#recipes-and-batch-builds) into the current folder, and builds the model with a 3D preview.
 
 To work from the source instead:
 
@@ -318,6 +318,16 @@ Takes one or more recipe files: `skyline-3d batch a.toml b.toml`. Each recipe ne
 
 Prints the JSON schema of recipes, for editors without access to the website.
 
+### `skyline-3d completion`
+
+Prints a script that completes commands, flags and choices in `bash`, `zsh` or `fish`. To load it in every new shell, add this line to `~/.zshrc`, after `compinit`:
+
+```bash
+eval "$(skyline-3d completion zsh)"
+```
+
+In `~/.bashrc`, use `bash` instead of `zsh`. For fish, save the output as `~/.config/fish/completions/skyline-3d.fish`.
+
 ### `skyline-3d inspect`
 
 | Flag | Description |
@@ -347,6 +357,36 @@ result = build_model(
 )
 print(result.report.volume_mm3, result.default_height_percent)
 ```
+
+Related options can be passed as groups instead of single keywords. Every field has the name of its keyword, and both forms can be mixed:
+
+```python
+from pathlib import Path
+
+from skyline_3d.core import BuildingOptions, PlateOptions, TerrainOptions, build_model
+
+result = build_model(
+    41.0256,
+    28.9742,
+    Path("galata.3mf"),
+    PlateOptions(frame_mm=5, label="Galata"),
+    BuildingOptions(z_scale=1.2),
+    TerrainOptions(),
+    radius_m=250,
+    layers=True,
+)
+```
+
+| Group | Content |
+| :--- | :--- |
+| `PlateOptions` | Size, shape, frame, text, wall mount and engraved credit. |
+| `BuildingOptions` | Vertical scale, default heights, wall limits and highlighted buildings. |
+| `TerrainOptions` | Shape of the ground. Passing it turns the terrain on. |
+| `SkylineOptions` | Bearing and depth. Passing it selects `horizon`. |
+| `TileOptions` | Tiles, printer size and holes. |
+| `DataOptions` | Local input file and cache. |
+
+The package ships type annotations, so editors and type checkers know every option.
 
 Without `input_osm` the data comes from the Overpass API. When the main server is busy, the same query goes to a second public server, `overpass.private.coffee`. With `terrain=True`, elevation blocks come from the public Copernicus bucket on AWS. `skyline-3d new`, `--place`, `--area-name`, `find_place()` and `find_area()` send the place name to the public [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) server, at most once per second, and cache the answer. `GPX` files are read locally and never uploaded. Expected failures are listed in `skyline_3d.core.EXPECTED_ERRORS`.
 
@@ -408,7 +448,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 | Command | What it does |
 | :--- | :--- |
 | `make setup` | Creates `.venv` and installs development dependencies. |
-| `make ci` | Runs lint, format check, and tests with at least `85%` coverage. |
+| `make ci` | Runs lint, format check, type check, and tests with at least `85%` coverage. |
 | `make demo-layers` | Builds and checks a layered `3MF` from the sample data. |
 | `make dist-check` | Builds the package and tests the installed wheel. |
 | `make help` | Lists every target. |
@@ -422,6 +462,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 │   ├── cli.py            command line interface
 │   ├── recipe.py         TOML recipes for the CLI
 │   ├── wizard.py         questions of skyline-3d new
+│   ├── completion.py     shell completion scripts
 │   ├── mcp.py            MCP server
 │   └── core/             interface-independent data and geometry pipeline
 └── tests/                offline tests and sample data

@@ -105,6 +105,7 @@ def validate_parts(
         merged.merge_vertices()
         merged_parts.append(merged)
     combined = trimesh.util.concatenate(merged_parts)
+    assert isinstance(combined, trimesh.Trimesh)
     return validate_mesh(
         combined, path=path, allow_non_manifold=allow_non_manifold, merge_vertices=False
     )
@@ -242,12 +243,13 @@ def read_parts(path: Path) -> dict[str, trimesh.Trimesh]:
         loaded = trimesh.load(str(path))
         if isinstance(loaded, trimesh.Scene):
             for node in loaded.graph.nodes_geometry:
-                transform, name = loaded.graph[node]
-                geometry = loaded.geometry[name].copy()
+                transform, source = loaded.graph[node]
+                name = str(source)
+                geometry = loaded.geometry[source].copy()
                 geometry.apply_transform(transform)
                 # A file from another program can place the same object several times.
                 parts[name if name not in parts else f"{name} ({node})"] = geometry
-        else:
+        elif isinstance(loaded, trimesh.Trimesh):
             parts["model"] = loaded
     except Exception as exc:
         raise MeshValidationError(f"Could not read mesh file {path}: {exc}") from exc
