@@ -55,7 +55,7 @@ Details that span modules:
 - **Water at a curved rim**: use `_Site.water_cut()` to carve the plate. A cut that stops at `city_area()` leaves a wall of microns that pinches. Its reach must depend on the seam, or retries fail at the same point.
 - **Tiles**: `tiles.py` cuts the finished meshes, so new geometry needs nothing for tiles. Both neighbours must use the same plane. Never move or simplify only one side.
 - **Recipes**: `recipe.py` turns TOML keys into flags. Define build options in `_add_build_options()` with a default that is not `None` unless unset means unset, and use `BooleanOptionalAction` for switches so a flag can undo a recipe.
-- **Place lookup**: `places.find_place()` runs before `build_model()`, because interfaces show the match first. Tests monkeypatch `places._request`.
+- **Place lookup**: `places.find_place()` and `find_area()` run before `build_model()`, because interfaces show the match first. Tests monkeypatch `places._request`.
 - **Previews**: `.svg` comes from the 2D city, `.html` and `.png` from the finished meshes. `viewer.html` is a `string.Template`, so a literal dollar sign is written twice. It must stay free of network requests. The site has its own viewer in `site/assets/viewer.js`.
 - **3MF colors**: `export.py` rewrites the file from trimesh into one object with a part per layer. Slicers in the Bambu/Orca family ignore core `basematerials` and read filament numbers from `Metadata/model_settings.config`. Keep built-in palettes at four colors or fewer.
 - **Coastline**: OSM direction (land left, sea right) decides which side is sea. Lines must keep their direction, so do not pass them through `_stitch_rings`.
