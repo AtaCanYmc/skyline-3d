@@ -16,9 +16,11 @@ from skyline_3d.core import (
     MeshReport,
     PrintReport,
     build_model,
+    find_area,
     find_place,
     inspect_print,
 )
+from skyline_3d.core.area import read_area
 from skyline_3d.core.normalize import DEFAULT_HEIGHT_M, DEFAULT_ROUTE_MM
 from skyline_3d.core.palette import DEFAULT_PALETTE, PALETTES
 from skyline_3d.core.pipeline import DEFAULT_RADIUS_M
@@ -45,7 +47,8 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--geocoder-url",
         default=DEFAULT_NOMINATIM_URL,
-        help="Nominatim search URL for --place (default: the public OpenStreetMap server).",
+        help="Nominatim search URL for --place and --area-name "
+        "(default: the public OpenStreetMap server).",
     )
     parser.add_argument(
         "--rotate",
@@ -86,6 +89,13 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use the polygon of a GeoJSON file, such as a district or an island, as the base. "
         "Replaces --lat, --lon, --place, --radius and --shape.",
+    )
+    parser.add_argument(
+        "--area-name",
+        default=None,
+        metavar="NAME",
+        help="Like --area, but takes the border of a named district or island from OpenStreetMap. "
+        "Sends the name to the geocoder.",
     )
     parser.add_argument(
         "--mode",
@@ -369,15 +379,36 @@ def _format_checks(checks: PrintReport, bed: str | None) -> str:
     return "\n".join(lines)
 
 
+def _resolve_area(args: argparse.Namespace) -> Path | dict[str, Any] | None:
+    """Return the area, after looking up its name and showing the match."""
+    if args.area_name is None:
+        return args.area
+    if any(value is not None for value in (args.area, args.place, args.lat, args.lon)):
+        raise ValueError("Use --area-name without --area, --place, --lat and --lon.")
+    match = find_area(
+        args.area_name,
+        cache_dir=args.cache_dir,
+        use_cache=not args.no_cache,
+        endpoint=args.geocoder_url,
+    )
+    # A whole district can take minutes, so show its size before the download starts.
+    width_km = 2.0 * read_area(match.outline).radius_m / 1000.0
+    print(f"Place:      {match.place.name}", flush=True)
+    print(f"Border:     {match.place.osm_id}, {width_km:.1f} km across", flush=True)
+    return match.outline
+
+
 def _resolve_center(args: argparse.Namespace) -> tuple[float | None, float | None]:
     """Return the coordinates, after looking up a place name and showing the match."""
-    if args.area is not None:
+    if args.area is not None or args.area_name is not None:
         if args.place is not None:
             raise ValueError("Use either --area or --place, not both.")
         return args.lat, args.lon
     if args.place is None:
         if args.lat is None or args.lon is None:
-            raise ValueError("Set the center with --lat and --lon, with --place or with --area.")
+            raise ValueError(
+                "Set the center with --lat and --lon, with --place, --area or --area-name."
+            )
         return args.lat, args.lon
     if args.lat is not None or args.lon is not None:
         raise ValueError("Use either --place or --lat and --lon, not both.")
@@ -438,13 +469,14 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
+    area = _resolve_area(args)
     lat, lon = _resolve_center(args)
     result = build_model(
         lat,
         lon,
         args.out,
         radius_m=args.radius,
-        area=args.area,
+        area=area,
         width_mm=args.width_mm,
         base_mm=args.base_mm,
         min_wall_mm=args.min_wall_mm,

@@ -7,6 +7,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import trimesh
 from shapely.errors import ShapelyError
@@ -88,7 +89,7 @@ def build_model(
     out: Path,
     *,
     radius_m: float | None = None,
-    area: Path | None = None,
+    area: Path | dict[str, Any] | None = None,
     width_mm: float = 160.0,
     base_mm: float = 2.5,
     min_wall_mm: float = 0.8,
@@ -127,7 +128,8 @@ def build_model(
 ) -> BuildResult:
     """Fetch OSM data around a point and export a printable STL or 3MF model.
 
-    An area file replaces lat, lon, radius_m and shape. Pass None as lat and lon with it.
+    An area is a GeoJSON file, or a GeoJSON object such as find_area(name).outline. It replaces
+    lat, lon, radius_m and shape. Pass None as lat and lon with it.
     With tiles, out is the pattern for one file per tile, such as city-r1c2.stl.
     """
     file_type = validate_output_path(out)

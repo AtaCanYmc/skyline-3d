@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 # Options that each set the center. A flag for one of them replaces all of them in the recipe.
-CENTER_OPTIONS = ("lat", "lon", "place", "area")
+CENTER_OPTIONS = ("lat", "lon", "place", "area", "area_name")
 
 
 class RecipeError(ValueError):
