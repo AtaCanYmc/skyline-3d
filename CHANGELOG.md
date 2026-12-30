@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.3](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.2...v0.1.3) (2026-12-30)
+
+
+### Features
+
+* **core:** add place names, GPX routes, highlighted buildings and rotation ([#21](https://github.com/AtaCanYmc/skyline-3d/issues/21)) ([e943a0c](https://github.com/AtaCanYmc/skyline-3d/commit/e943a0c56c49c2c773b46ffb6a4c3bc5e0c7a5fa))
+* **core:** add TOML recipes, batch builds and tiles ([#24](https://github.com/AtaCanYmc/skyline-3d/issues/24)) ([0375fca](https://github.com/AtaCanYmc/skyline-3d/commit/0375fca23aef3c490e27a7e8665d2ca30a262d47))
+* **core:** use an area as the base and add marks to the frame ([#23](https://github.com/AtaCanYmc/skyline-3d/issues/23)) ([0b0535d](https://github.com/AtaCanYmc/skyline-3d/commit/0b0535dfb8db4a0afa1459578cb33ad65387cbcb))
+
+
+### Bug Fixes
+
+* **core:** harden places, tiles, area, recipes and enforce 85% coverage ([#25](https://github.com/AtaCanYmc/skyline-3d/issues/25)) ([04cddfb](https://github.com/AtaCanYmc/skyline-3d/commit/04cddfb106a573a6557a12d28ba23bc0f9dc9d6b))
+
+
+### Documentation
+
+* refresh the roadmap, coverage threshold and site for 0.1.3 ([#26](https://github.com/AtaCanYmc/skyline-3d/issues/26)) ([1ec1cb1](https://github.com/AtaCanYmc/skyline-3d/commit/1ec1cb1cd8d1d7e2d244b74a1070cd3a0cfc77f3))
+
 ## [0.1.2](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.1...v0.1.2) (2026-12-29)
 
 
