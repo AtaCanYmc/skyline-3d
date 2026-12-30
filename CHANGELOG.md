@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.4](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.3...v0.1.4) (2026-12-30)
+
+
+### Features
+
+* add option groups, type information, shell completion and a command builder ([#31](https://github.com/AtaCanYmc/skyline-3d/issues/31)) ([95e49f2](https://github.com/AtaCanYmc/skyline-3d/commit/95e49f2fb8984fdf7e55572a9b0487c5f572d1d3))
+* **cli:** add a guided start, dry runs, progress and a recipe schema ([#30](https://github.com/AtaCanYmc/skyline-3d/issues/30)) ([cddb24a](https://github.com/AtaCanYmc/skyline-3d/commit/cddb24aeadb4abeaee32f90004f160fbdfb2bb10))
+* **core:** fit tiles to the printer and label more models ([#29](https://github.com/AtaCanYmc/skyline-3d/issues/29)) ([e055660](https://github.com/AtaCanYmc/skyline-3d/commit/e0556603d7510bd40c0a56b2a2b41c06b16a1b1b))
+* **core:** use the border of a named district as the base ([#27](https://github.com/AtaCanYmc/skyline-3d/issues/27)) ([25e2cd6](https://github.com/AtaCanYmc/skyline-3d/commit/25e2cd6ee4b1da96657ec1a303c244c08c2e246c))
+
 ## [0.1.3](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.2...v0.1.3) (2026-12-30)
 
 
