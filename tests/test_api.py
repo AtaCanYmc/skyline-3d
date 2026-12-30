@@ -459,3 +459,25 @@ def test_closing_server_rejects_new_jobs_and_zero_retention_expires(
     client.app.state.jobs._closing = True  # type: ignore[attr-defined]
     closing = client.post("/models", json=CENTER)
     assert closing.status_code == 503
+
+
+def test_create_app_and_cli_reject_invalid_max_radius() -> None:
+    for bad in (0.0, -10.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="maximum radius"):
+            api.create_app(max_radius_m=bad)
+    with pytest.raises(SystemExit) as exc:
+        api.main(["--max-radius", "0", "--openapi"])
+    assert exc.value.code == 2
+
+
+def test_inspect_accepts_case_insensitive_content_type(client: TestClient) -> None:
+    import trimesh
+
+    stl_bytes = trimesh.creation.box((10.0, 10.0, 5.0)).export(file_type="stl")
+    resp = client.post(
+        "/inspect?format=stl",
+        content=stl_bytes,
+        headers={"Content-Type": "Application/Octet-Stream; charset=binary"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["is_watertight"] is True
