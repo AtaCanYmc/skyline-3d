@@ -9,6 +9,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from dataclasses import fields
 from importlib.resources import files
 from pathlib import Path
@@ -111,6 +112,11 @@ def test_package_announces_its_types() -> None:
 # --- Shell completion ---
 
 
+def _shell(name: str) -> str | None:
+    # The bash of a Windows runner can belong to a Linux subsystem that is not installed.
+    return None if sys.platform == "win32" else shutil.which(name)
+
+
 def _complete_bash(*words: str) -> list[str]:
     script = completion_script("bash", cli._build_parser(), cli.SUGGESTIONS)
     listed = " ".join(shlex.quote(word) for word in words)
@@ -118,7 +124,7 @@ def _complete_bash(*words: str) -> list[str]:
 COMP_WORDS=({listed}); COMP_CWORD={len(words) - 1}
 _skyline_3d; printf '%s\\n' "${{COMPREPLY[@]}}"
 """
-    bash = shutil.which("bash")
+    bash = _shell("bash")
     if bash is None:
         pytest.skip("bash is not installed")
     done = subprocess.run([bash, "-c", script], capture_output=True, text=True, check=True)
@@ -156,7 +162,7 @@ def test_completion_covers_every_flag(shell: str, capsys: pytest.CaptureFixture[
             assert re.search(
                 rf"-l {flag[2:]} " if shell == "fish" else rf"{flag}\b(?!-)", script
             ), flag
-    interpreter = shutil.which(shell)
+    interpreter = _shell(shell)
     if interpreter is not None:
         subprocess.run([interpreter, "-n"], input=script, text=True, check=True)
 
@@ -174,7 +180,11 @@ const options = modelOptions({json.dumps(form)});
 console.log(JSON.stringify({{ command: command(options), recipe: recipe(options) }}));
 """
     done = subprocess.run(
-        [node, "--input-type=module"], input=source, capture_output=True, text=True, check=True
+        [node, "--input-type=module"],
+        input=source,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
     )
     return json.loads(done.stdout)
 
@@ -209,7 +219,7 @@ def test_builder_output_is_read_by_the_cli(changes: dict[str, Any], tmp_path: Pa
     form = {**FORM, **changes}
     built = _run_builder(form)
     # The shell reads the command, so that the quotes are tested as well.
-    bash = shutil.which("bash") or pytest.skip("bash is not installed")
+    bash = _shell("bash") or pytest.skip("bash is not installed")
     show = "skyline-3d() { printf '%s\\0' \"$@\"; }\n" + built["command"]
     done = subprocess.run([bash, "-c", show], capture_output=True, text=True, check=True)
     words = done.stdout.split("\0")[:-1]

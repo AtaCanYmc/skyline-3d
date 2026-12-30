@@ -31,6 +31,8 @@ TERRAIN_CREDIT = (
     "GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
 )
 TERRAIN_STYLES = ("smooth", "steps")
+# Share of a step that keeps the ground away from the levels.
+STEP_MARGIN = 0.05
 
 # Distance between elevation samples before smoothing, close to the source resolution.
 SAMPLE_M = 30.0
@@ -443,6 +445,12 @@ def build_ground(
         heights = np.clip(heights, low, high) - low
     if heights.max() < MIN_RELIEF_MM:
         return None
+    if style == "steps":
+        # Ground exactly on a level makes the outline of the step touch itself at that point.
+        level = np.round(heights / step_mm) * step_mm
+        margin = STEP_MARGIN * step_mm
+        on_level = (level > 0.0) & (np.abs(heights - level) < margin)
+        heights = np.where(on_level, level + margin, heights)
     return Ground(
         heights=heights,
         width_mm=width_mm,
