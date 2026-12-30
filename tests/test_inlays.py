@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import math
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +11,15 @@ import numpy as np
 import pytest
 import trimesh
 from manifold3d import Manifold, Mesh
+from shapely.geometry import box
 
 from reference_models import CITIES, MODELS
 from skyline_3d.cli import main
 from skyline_3d.core import build_model
 from skyline_3d.core.export import read_parts
+from skyline_3d.core.inlays import _pieces_and_pockets, validate_inlays
+from skyline_3d.core.inlays import _solid as build_inlay_solid
+from skyline_3d.core.normalize import NormalizationResult, NormalizedBuilding
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_overpass.json"
 LAT, LON = 38.4237, 27.1428
@@ -108,3 +113,64 @@ def test_a_city_without_wide_layers_is_reported(tmp_path: Path) -> None:
             input_osm=FIXTURE,
             inlay_gap_mm=1.0,
         )
+
+
+def test_validate_inlays_and_incompatible_options(tmp_path: Path) -> None:
+    for bad_gap in (0.01, 1.5, -0.1, math.nan, math.inf):
+        with pytest.raises(ValueError, match="inlay gap"):
+            validate_inlays(bad_gap, base_mm=2.5)
+    for bad_base in (1.5, 0.0, -1.0, math.nan, math.inf):
+        with pytest.raises(ValueError, match="Inlays need a base"):
+            validate_inlays(0.15, base_mm=bad_base)
+
+    out = tmp_path / "city.stl"
+    # Without --layers
+    with pytest.raises(ValueError, match="Use --inlay-gap-mm with --layers"):
+        build_model(LAT, LON, out, layers=False, inlay_gap_mm=0.15)
+    # With --terrain
+    with pytest.raises(ValueError, match="without --terrain"):
+        build_model(LAT, LON, out, layers=True, terrain=True, inlay_gap_mm=0.15)
+    # With --tiles
+    with pytest.raises(ValueError, match="without --terrain"):
+        build_model(LAT, LON, out, layers=True, tiles="2x2", inlay_gap_mm=0.15)
+    # With --mode horizon
+    with pytest.raises(ValueError, match="without --terrain"):
+        build_model(LAT, LON, out, layers=True, mode="horizon", inlay_gap_mm=0.15)
+    # With --highlight
+    with pytest.raises(ValueError, match="without --terrain"):
+        build_model(
+            LAT, LON, tmp_path / "city.3mf", layers=True, highlight=["way/100"], inlay_gap_mm=0.15
+        )
+
+
+def test_inlays_route_precedence_and_filtered_small_layers() -> None:
+    # Route covers roads completely; water lies outside the plate; parks is too small (< 10 mm^2).
+    city = NormalizationResult(
+        buildings=[
+            NormalizedBuilding(
+                osm_id="way/1",
+                geometry=box(10.0, 10.0, 20.0, 20.0),
+                height_mm=5.0,
+                height_m=12.5,
+                height_source="height",
+            )
+        ],
+        scale_mm_per_m=0.4,
+        width_mm=100.0,
+        depth_mm=100.0,
+        utm_epsg=32635,
+        total_input=1,
+        missing_height_count=0,
+        filtered_count=0,
+        route=box(30.0, 30.0, 50.0, 50.0),
+        roads=box(30.0, 30.0, 50.0, 50.0),  # completely covered by route
+        water=box(120.0, 120.0, 140.0, 140.0),  # outside plate
+        parks=box(60.0, 60.0, 62.0, 62.0),  # area 4 mm^2 < MIN_AREA_MM2
+    )
+    pieces, pockets = _pieces_and_pockets(city, gap_mm=0.15, framed=False)
+    assert set(pieces) == {"route"}
+    assert not pockets.is_empty
+
+    # _solid produces a watertight mesh cleanly even on a simple square.
+    mesh = build_inlay_solid(box(30.0, 30.0, 50.0, 50.0), 1.5)
+    assert mesh.is_watertight and mesh.volume > 0.0
