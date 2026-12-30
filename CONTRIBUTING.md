@@ -26,6 +26,7 @@ These checks must pass before you open a PR:
 ```bash
 ruff check .
 ruff format --check .
+mypy
 pytest
 ```
 
@@ -38,6 +39,8 @@ The GitHub Pages site is a set of static files under `site/` with no build step.
 ```bash
 python -m http.server 8000 --directory site
 ```
+
+The command builder is `site/assets/builder.js`. Its tests run with Node.js and are skipped without it. After changing a build option, run `skyline-3d schema > site/recipe.schema.json`.
 
 The models on the page are real output. Regenerate them when the geometry pipeline changes:
 

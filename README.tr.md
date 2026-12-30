@@ -44,7 +44,7 @@ Bayrak seçmek yerine birkaç soruyu da yanıtlayabilirsin. Enter, önerilen de�
 skyline-3d new
 ```
 
-Komut yeri bulur, bulunduğun klasöre bir [tarif](#tarifler-ve-toplu-üretim) yazar ve modeli 3D önizlemesiyle üretir.
+[Sitedeki form](https://atacanymc.com.tr/skyline-3d/#builder) komutu tarayıcıda hazırlar. `skyline-3d new` ise yeri bulur, bulunduğun klasöre bir [tarif](#tarifler-ve-toplu-üretim) yazar ve modeli 3D önizlemesiyle üretir.
 
 Kaynak koddan çalışmak için:
 
@@ -318,6 +318,16 @@ Bir veya daha fazla tarif dosyası alır: `skyline-3d batch a.toml b.toml`. Her 
 
 Tariflerin JSON şemasını yazar. Web sitesine erişemeyen editörler içindir.
 
+### `skyline-3d completion`
+
+`bash`, `zsh` veya `fish` için komutları, bayrakları ve seçenekleri tamamlayan bir betik yazar. Her yeni kabukta yüklenmesi için bu satırı `~/.zshrc` dosyasına, `compinit` satırından sonra ekle:
+
+```bash
+eval "$(skyline-3d completion zsh)"
+```
+
+`~/.bashrc` için `zsh` yerine `bash` yaz. Fish için çıktıyı `~/.config/fish/completions/skyline-3d.fish` olarak kaydet.
+
 ### `skyline-3d inspect`
 
 | Bayrak | Açıklama |
@@ -347,6 +357,36 @@ result = build_model(
 )
 print(result.report.volume_mm3, result.default_height_percent)
 ```
+
+İlgili seçenekler tek tek anahtar kelimeler yerine gruplar halinde verilebilir. Her alanın adı anahtar kelimesiyle aynıdır, iki biçim birlikte de kullanılabilir:
+
+```python
+from pathlib import Path
+
+from skyline_3d.core import BuildingOptions, PlateOptions, TerrainOptions, build_model
+
+result = build_model(
+    41.0256,
+    28.9742,
+    Path("galata.3mf"),
+    PlateOptions(frame_mm=5, label="Galata"),
+    BuildingOptions(z_scale=1.2),
+    TerrainOptions(),
+    radius_m=250,
+    layers=True,
+)
+```
+
+| Grup | İçerik |
+| :--- | :--- |
+| `PlateOptions` | Boyut, şekil, çerçeve, yazı, duvar askısı ve kazınan atıf. |
+| `BuildingOptions` | Dikey ölçek, varsayılan yükseklikler, duvar sınırları ve vurgulanan binalar. |
+| `TerrainOptions` | Zeminin şekli. Verilmesi araziyi açar. |
+| `SkylineOptions` | Bakış yönü ve kalınlık. Verilmesi `horizon` modunu seçer. |
+| `TileOptions` | Karolar, yazıcı boyutu ve delikler. |
+| `DataOptions` | Yerel girdi dosyası ve önbellek. |
+
+Paket tip bilgisi içerir, böylece editörler ve tip denetleyicileri bütün seçenekleri tanır.
 
 `input_osm` verilmezse veri Overpass API'den alınır. Ana sunucu meşgulse aynı sorgu ikinci bir açık sunucuya, `overpass.private.coffee` adresine gider. `terrain=True` ile yükseklik blokları AWS üzerindeki herkese açık Copernicus deposundan gelir. `skyline-3d new`, `--place`, `--area-name`, `find_place()` ve `find_area()` yer adını herkese açık [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) sunucusuna gönderir, saniyede en çok bir istek yapar ve cevabı önbelleğe alır. `GPX` dosyaları yalnızca yerelde okunur, hiçbir yere yüklenmez. Beklenen hatalar `skyline_3d.core.EXPECTED_ERRORS` içinde listelenir.
 
@@ -408,7 +448,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 | Komut | Yaptığı iş |
 | :--- | :--- |
 | `make setup` | `.venv` oluşturur, geliştirme bağımlılıklarını kurar. |
-| `make ci` | Lint, biçim kontrolü ve en az `%85` coverage ile testleri çalıştırır. |
+| `make ci` | Lint, biçim kontrolü, tip denetimi ve en az `%85` coverage ile testleri çalıştırır. |
 | `make demo-layers` | Örnek veriden katmanlı `3MF` üretir ve denetler. |
 | `make dist-check` | Paketi derler ve kurulan wheel'i dener. |
 | `make help` | Tüm hedefleri listeler. |
@@ -422,6 +462,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 │   ├── cli.py            komut satırı arayüzü
 │   ├── recipe.py         CLI için TOML tarifleri
 │   ├── wizard.py         skyline-3d new komutunun soruları
+│   ├── completion.py     kabuk tamamlama betikleri
 │   ├── mcp.py            MCP sunucusu
 │   └── core/             arayüzden bağımsız veri ve geometri hattı
 └── tests/                çevrimdışı testler ve örnek veri

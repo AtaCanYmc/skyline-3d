@@ -10,6 +10,7 @@
 | `skyline_3d/cli.py` | Command line arguments, text output and exit codes. |
 | `skyline_3d/recipe.py` | Reads the options of a build from a `TOML` file for the CLI, and describes them as a JSON schema. |
 | `skyline_3d/wizard.py` | Questions of `skyline-3d new`. The answers become a recipe. |
+| `skyline_3d/completion.py` | Shell completion scripts, generated from the argument parser. |
 | `skyline_3d/mcp.py` | MCP server for AI assistants. Requires the optional `mcp` package. |
 
 Dependencies point one way: `cli.py` and `mcp.py` use the `core` package and never import each other. Only the CLI uses `recipe.py` and `wizard.py`. `core` does not import the interfaces either. Both interfaces do the same work through `build_model()` in `core/pipeline.py`.
@@ -69,10 +70,14 @@ A value that cannot be parsed or is not positive falls through to the next sourc
 - `--highlight` marks buildings by OSM id after overlaps are resolved. An id that is not on the base is an error.
 - `coastline.py` splits the base along the coastlines. OSM draws land on the left and sea on the right, so each face takes the side that most of its coastline votes for. A line that ends inside the base votes for both sides equally and adds no sea.
 
+### Option Groups (`options.py`)
+
+`build_model()` accepts groups such as `PlateOptions` after the output path, and turns them back into its keywords. A test compares every field with its keyword, so names and defaults cannot drift apart.
+
 ### Checks, Dry Runs and Progress (`pipeline.py`)
 
 - `build_model()` checks every option before the first download. The checks live next to the code that needs them, as `validate_...()` functions, and the later stages call them again.
-- A dry run stops after the 2D city and the ground. `BuildResult.report` is `None` then.
+- A dry run stops after the 2D city and the ground. `BuildResult.built` is `None` then, and `report` raises an error.
 - `core` never prints. It calls the `progress` function with the name of each step, and the CLI shows it on the error stream.
 
 ### 3. Geometry (`mesh_blocks.py`)
