@@ -3,18 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>skyline-3d: city models from map to 3D print</title>
-  <meta name="description" content="Open source Python tool that turns OpenStreetMap buildings into watertight STL and 3MF city models.">
+  <title>3D print a city map from OpenStreetMap: STL, 3MF | skyline-3d</title>
+  <meta name="description" content="Turn any place name into a 3D printable city model. Free, open source Python tool that builds watertight STL and 3MF files from OpenStreetMap data.">
   <link rel="canonical" href="https://atacanymc.com.tr/skyline-3d/en/">
   <link rel="alternate" hreflang="tr" href="https://atacanymc.com.tr/skyline-3d/">
   <link rel="alternate" hreflang="en" href="https://atacanymc.com.tr/skyline-3d/en/">
   <link rel="alternate" hreflang="x-default" href="https://atacanymc.com.tr/skyline-3d/en/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="skyline-3d: city models from map to 3D print">
-  <meta property="og:description" content="Open source Python tool that turns OpenStreetMap buildings into watertight STL and 3MF city models.">
+  <meta property="og:title" content="3D print a city map from OpenStreetMap: STL, 3MF | skyline-3d">
+  <meta property="og:description" content="Turn any place name into a 3D printable city model. Free, open source Python tool that builds watertight STL and 3MF files from OpenStreetMap data.">
   <meta property="og:url" content="https://atacanymc.com.tr/skyline-3d/en/">
   <meta property="og:image" content="https://atacanymc.com.tr/skyline-3d/assets/social.png">
   <meta property="og:image:alt" content="3D print model of the area around Galata Tower, with white buildings, grey roads and green parks">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:site_name" content="skyline-3d">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0f4a58">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
@@ -22,6 +27,36 @@
   <link rel="stylesheet" href="../assets/style.css">
   <script type="module" src="../assets/viewer.js"></script>
   <script type="module" src="../assets/builder.js"></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "skyline-3d",
+  "description": "Turn any place name into a 3D printable city model. Free, open source Python tool that builds watertight STL and 3MF files from OpenStreetMap data.",
+  "url": "https://atacanymc.com.tr/skyline-3d/en/",
+  "image": "https://atacanymc.com.tr/skyline-3d/assets/social.png",
+  "applicationCategory": "DesignApplication",
+  "operatingSystem": "macOS, Linux",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "license": "https://github.com/AtaCanYmc/skyline-3d/blob/main/LICENSE",
+  "downloadUrl": "https://pypi.org/project/skyline-3d/",
+  "sameAs": [
+    "https://github.com/AtaCanYmc/skyline-3d",
+    "https://pypi.org/project/skyline-3d/"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "AtaCanYmc",
+    "url": "https://github.com/AtaCanYmc"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -37,7 +72,7 @@
     </header>
     <div class="stage">
       <div class="pitch">
-        <h1>From a point on the map to a city on your desk</h1>
+        <h1>From a point on the map to a 3D printed city</h1>
         <p>Give it a place name. skyline-3d takes the surrounding buildings from OpenStreetMap and makes a watertight model, ready for a 3D printer.</p>
         <div class="actions">
           <a class="button" href="#install">Install steps</a>
@@ -45,7 +80,7 @@
         </div>
       </div>
       <div class="model">
-        <img src="../assets/galata.png" width="1600" height="1100" alt="3D print model of the area around Galata Tower, with white buildings, grey roads and green parks">
+        <img src="../assets/galata.webp" srcset="../assets/galata-800.webp 800w, ../assets/galata.webp 1600w" sizes="(max-width: 60rem) 100vw, 64vw" fetchpriority="high" width="1600" height="1100" alt="3D print model of the area around Galata Tower, with white buildings, grey roads and green parks">
         <canvas tabindex="0" role="img" aria-label="Rotating 3D model. Turn it with the left and right arrow keys."></canvas>
       </div>
     </div>
@@ -215,6 +250,19 @@ Levels:     1.90, 2.20, 2.50, 2.80, 4.90 mm</code></pre></div></div>
     }
   }
 }</code></pre></div></div>
+    </section>
+
+    <section class="section split" id="faq">
+      <div class="intro">
+        <h2>Common questions</h2>
+        <p>What to know before you start.</p>
+      </div>
+      <ul class="answers">
+        <li><h3>Does it run in the browser?</h3><p>No. The model is built on your own computer with Python. The form above only puts the command together. There is no account and no fee.</p></li>
+        <li><h3>Does it work for my city?</h3><p>It works wherever buildings are mapped in OpenStreetMap. Buildings without a height tag get the default height.</p></li>
+        <li><h3>Which slicer opens the files?</h3><p>Every slicer opens the STL. The 3MF carries parts and filament numbers in the form that Bambu Studio and OrcaSlicer read. So far we have only tested it with Anycubic Slicer Next.</p></li>
+        <li><h3>Can I sell the prints?</h3><p>The OpenStreetMap licence allows commercial use, with credit. <code>--engrave-credit</code> cuts the credit into the underside. See the <a href="https://www.openstreetmap.org/copyright">OpenStreetMap copyright page</a> for details.</p></li>
+      </ul>
     </section>
 
     <section class="section split limits">
