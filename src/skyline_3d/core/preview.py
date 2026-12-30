@@ -14,6 +14,7 @@ import trimesh
 from shapely.geometry import MultiPolygon, Polygon
 
 from skyline_3d.core.normalize import NormalizationResult
+from skyline_3d.core.palette import PALETTES
 from skyline_3d.core.plate import plate_outline
 from skyline_3d.core.render import hex_to_rgb, view_angles
 
@@ -151,6 +152,10 @@ def render_preview_html(
         "yaw": yaw,
         "pitch": pitch,
         "layers": entries,
+        "palettes": {
+            palette: {name: hex_to_rgb(tones.get(name, colors[name])) for name in layers}
+            for palette, tones in PALETTES.items()
+        },
         "data": base64.b64encode(zlib.compress(bytes(blob), 9)).decode("ascii"),
     }
     page = Template(_TEMPLATE.read_text(encoding="utf-8")).substitute(

@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import shlex
 import sys
+import threading
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -13,6 +16,7 @@ from typing import Any
 from skyline_3d import __version__
 from skyline_3d.core import (
     EXPECTED_ERRORS,
+    BuildResult,
     MeshReport,
     PrintReport,
     build_model,
@@ -29,7 +33,15 @@ from skyline_3d.core.plate import SHAPES
 from skyline_3d.core.print_report import parse_bed
 from skyline_3d.core.terrain import TERRAIN_CREDIT, TERRAIN_STYLES
 from skyline_3d.core.tiles import AUTO, MAX_TILES, TileLayout, parse_tiles, tile_paths
-from skyline_3d.recipe import RecipeError, clear_defaults, given, merge, read_recipe
+from skyline_3d.recipe import (
+    RecipeError,
+    clear_defaults,
+    given,
+    merge,
+    read_recipe,
+    recipe_schema,
+)
+from skyline_3d.wizard import ask_recipe
 
 DEFAULT_FRAME_MM = 5.0
 OLD_DATA_DAYS = 90
@@ -301,6 +313,12 @@ def _add_build_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_quiet(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", help="Do not show the progress on a terminal."
+    )
+
+
 def _build_parser(*, only_given: bool = False) -> argparse.ArgumentParser:
     """Return the parser. With only_given, build options that are left out are None."""
     parser = argparse.ArgumentParser(
@@ -325,10 +343,24 @@ def _build_parser(*, only_given: bool = False) -> argparse.ArgumentParser:
         metavar="RECIPE",
         help="Read options from a TOML file. Flags given here win over the file.",
     )
+    build_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Check the options and the map data, and show the size of the model. Writes no file.",
+    )
+    _add_quiet(build_p)
     _add_build_options(build_p)
+
+    new_p = subparsers.add_parser(
+        "new", help="Answer a few questions to get a recipe and a first model."
+    )
+    _add_quiet(new_p)
 
     batch_p = subparsers.add_parser("batch", help="Build several TOML recipes in one run.")
     batch_p.add_argument("recipes", type=Path, nargs="+", help="Recipe files.")
+    _add_quiet(batch_p)
+
+    subparsers.add_parser("schema", help="Print a JSON schema that lets editors check recipes.")
 
     inspect_p = subparsers.add_parser("inspect", help="Inspect an STL or 3MF mesh file.")
     inspect_p.add_argument("path", type=Path, help="Path to the mesh file.")
@@ -454,6 +486,42 @@ def _output_paths(args: argparse.Namespace) -> list[Path]:
     return paths if args.preview is None else [*paths, args.preview]
 
 
+class _Progress:
+    """Shows the current step and its elapsed time while the error stream is a terminal."""
+
+    def __init__(self, *, quiet: bool) -> None:
+        self._active = not quiet and sys.stderr.isatty()
+        self._text = ""
+        self._started = 0.0
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._tick, daemon=True)
+
+    def __enter__(self) -> _Progress:
+        if self._active:
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        if self._active:
+            self._done.set()
+            self._thread.join()
+            print("\r\033[K", end="", file=sys.stderr, flush=True)
+
+    def __call__(self, text: str) -> None:
+        self._text, self._started = text, time.monotonic()
+        self._draw()
+
+    def _draw(self) -> None:
+        if self._active and self._text:
+            seconds = time.monotonic() - self._started
+            elapsed = f" {seconds:.0f} s" if seconds >= 1.0 else ""
+            print(f"\r\033[K{self._text} ...{elapsed}", end="", file=sys.stderr, flush=True)
+
+    def _tick(self) -> None:
+        while not self._done.wait(1.0):
+            self._draw()
+
+
 def _cmd_batch(args: argparse.Namespace) -> int:
     """Build every recipe, also after one fails, and end with a summary."""
     lines, written, failures = [], {}, 0
@@ -467,7 +535,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
                     owner = written[target.resolve()]
                     raise RecipeError(f"{target} is already an output of {owner}")
             written.update((target.resolve(), recipe) for target in targets)
-            _cmd_build(options)
+            _cmd_build(options, quiet=args.quiet)
             lines.append(f"ok      {recipe}: {options.out}")
         except EXPECTED_ERRORS as exc:
             failures += 1
@@ -480,53 +548,83 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
-def _cmd_build(args: argparse.Namespace) -> int:
+def _format_plan(result: BuildResult) -> str:
+    """Describe a model that was checked but not built."""
+    width, depth = result.size_mm
+    lines = ["Dry run:    the options are valid, no file was written"]
+    lines.append(f"Scale:      1:{result.scale:.0f}")
+    lines.append(f"Size:       {width:.1f} x {depth:.1f} mm")
+    if result.layout is not None:
+        columns, rows = result.layout.columns, result.layout.rows
+        lines.append(
+            f"Tiles:      {columns}x{rows}, each {width / columns:.1f} x {depth / rows:.1f} mm"
+        )
+    return "\n".join(lines)
+
+
+def _cmd_new(args: argparse.Namespace) -> int:
+    """Write a recipe from the answers to a few questions, and build it."""
+    recipe, build = ask_recipe()
+    print(f"\nRecipe:     {recipe}", flush=True)
+    command = f"skyline-3d build --config {shlex.quote(str(recipe))}"
+    if build:
+        _cmd_build(_with_recipe(recipe, {}), quiet=args.quiet)
+        print(f"\nEdit the recipe to change the model, then run:\n  {command}")
+    else:
+        print(f"Build it with:\n  {command}")
+    return 0
+
+
+def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool = False) -> int:
     area = _resolve_area(args)
     lat, lon = _resolve_center(args)
-    result = build_model(
-        lat,
-        lon,
-        args.out,
-        radius_m=args.radius,
-        area=area,
-        width_mm=args.width_mm,
-        base_mm=args.base_mm,
-        min_wall_mm=args.min_wall_mm,
-        z_scale=args.z_scale,
-        default_height_m=args.default_height_m,
-        vary_default_height=args.vary_default_height,
-        min_tower_mm=args.min_tower_mm,
-        layers=args.layers,
-        palette=args.palette,
-        shape=args.shape,
-        frame_mm=args.frame,
-        label=args.label,
-        sublabel=args.sublabel,
-        north_arrow=args.north_arrow,
-        scale_bar=args.scale_bar,
-        wall_mount=args.wall_mount,
-        engrave_credit=args.engrave_credit,
-        terrain=args.terrain,
-        terrain_scale=args.terrain_scale,
-        terrain_style=args.terrain_style,
-        terrain_step_mm=args.terrain_step_mm,
-        rotate_deg=args.rotate,
-        route=args.route,
-        route_mm=args.route_mm,
-        highlight=args.highlight,
-        mode=args.mode,
-        bearing_deg=args.bearing,
-        depth_mm=args.depth_mm,
-        tiles=args.tiles,
-        tile_holes=args.tile_holes,
-        bed=args.bed,
-        preview=args.preview,
-        input_osm=args.input_osm,
-        cache_dir=args.cache_dir,
-        use_cache=not args.no_cache,
-        allow_non_manifold=args.allow_non_manifold,
-    )
-    print(_format_report(result.report))
+    with _Progress(quiet=quiet) as progress:
+        result = build_model(
+            lat,
+            lon,
+            args.out,
+            radius_m=args.radius,
+            area=area,
+            width_mm=args.width_mm,
+            base_mm=args.base_mm,
+            min_wall_mm=args.min_wall_mm,
+            z_scale=args.z_scale,
+            default_height_m=args.default_height_m,
+            vary_default_height=args.vary_default_height,
+            min_tower_mm=args.min_tower_mm,
+            layers=args.layers,
+            palette=args.palette,
+            shape=args.shape,
+            frame_mm=args.frame,
+            label=args.label,
+            sublabel=args.sublabel,
+            north_arrow=args.north_arrow,
+            scale_bar=args.scale_bar,
+            wall_mount=args.wall_mount,
+            engrave_credit=args.engrave_credit,
+            terrain=args.terrain,
+            terrain_scale=args.terrain_scale,
+            terrain_style=args.terrain_style,
+            terrain_step_mm=args.terrain_step_mm,
+            rotate_deg=args.rotate,
+            route=args.route,
+            route_mm=args.route_mm,
+            highlight=args.highlight,
+            mode=args.mode,
+            bearing_deg=args.bearing,
+            depth_mm=args.depth_mm,
+            tiles=args.tiles,
+            tile_holes=args.tile_holes,
+            bed=args.bed,
+            preview=args.preview,
+            input_osm=args.input_osm,
+            cache_dir=args.cache_dir,
+            use_cache=not args.no_cache,
+            allow_non_manifold=args.allow_non_manifold,
+            dry_run=dry_run,
+            progress=progress,
+        )
+    print(_format_plan(result) if result.report is None else _format_report(result.report))
     for tile in result.tiles:
         x, y, z = tile.extents_mm
         print(f"Tile:       {tile.path} ({x:.1f} x {y:.1f} x {z:.1f} mm)")
@@ -591,6 +689,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point returning process exit code."""
     parser = _build_parser()
     args = parser.parse_args(argv)
+    quiet, dry_run = getattr(args, "quiet", False), getattr(args, "dry_run", False)
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.WARNING,
@@ -604,7 +703,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args = _with_recipe(args.config, flags)
             elif args.out is None:
                 parser.error("the following arguments are required: --out")
-            return _cmd_build(args)
+            return _cmd_build(args, quiet=quiet, dry_run=dry_run)
+        if args.command == "new":
+            return _cmd_new(args)
+        if args.command == "schema":
+            print(json.dumps(recipe_schema(_add_build_options), indent=2))
+            return 0
         if args.command == "batch":
             return _cmd_batch(args)
         if args.command == "inspect":
@@ -612,6 +716,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except EXPECTED_ERRORS as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nStopped", file=sys.stderr)
+        return 130
 
     return 2
 

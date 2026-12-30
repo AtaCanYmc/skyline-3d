@@ -385,6 +385,18 @@ def building_feet(buildings: list[NormalizedBuilding], ground: Ground | None) ->
     return [max(lowest[owner], needed[owner]) for owner in owners]
 
 
+def validate_terrain_options(*, style: str, vertical_scale: float, step_mm: float) -> None:
+    """Reject options that no ground can be built with."""
+    if style not in TERRAIN_STYLES:
+        raise ValueError(
+            f"Invalid terrain style {style!r}: expected one of {', '.join(TERRAIN_STYLES)}."
+        )
+    if not math.isfinite(vertical_scale) or vertical_scale <= 0.0:
+        raise ValueError(f"Invalid terrain scale {vertical_scale!r}: expected finite value > 0.")
+    if not math.isfinite(step_mm) or step_mm < 0.2:
+        raise ValueError(f"Invalid terrain step {step_mm!r}: expected 0.2 mm or more.")
+
+
 def build_ground(
     elevation: np.ndarray,
     *,
@@ -401,18 +413,11 @@ def build_ground(
     With an outline, the plate starts at the lowest ground inside it. A valley next to a district
     would otherwise make the whole base thicker.
     """
-    if style not in TERRAIN_STYLES:
-        raise ValueError(
-            f"Invalid terrain style {style!r}: expected one of {', '.join(TERRAIN_STYLES)}."
-        )
+    validate_terrain_options(style=style, vertical_scale=vertical_scale, step_mm=step_mm)
     if not math.isfinite(radius_m) or radius_m <= 0.0:
         raise ValueError(f"Invalid radius {radius_m!r}: expected finite value > 0 meters.")
     if not math.isfinite(width_mm) or width_mm <= 0.0:
         raise ValueError(f"Invalid width_mm {width_mm!r}: expected finite value > 0.")
-    if not math.isfinite(vertical_scale) or vertical_scale <= 0.0:
-        raise ValueError(f"Invalid terrain scale {vertical_scale!r}: expected finite value > 0.")
-    if not math.isfinite(step_mm) or step_mm < 0.2:
-        raise ValueError(f"Invalid terrain step {step_mm!r}: expected 0.2 mm or more.")
     min_grid = 2 * MARGIN_SAMPLES + 4
     if (
         elevation.ndim != 2

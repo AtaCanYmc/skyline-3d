@@ -145,6 +145,8 @@ def route_area(shape: Shape, width_mm: float) -> Polygon:
 
 def validate_plate_style(style: PlateStyle, *, width_mm: float, base_mm: float) -> None:
     """Reject options that cannot produce a printable plate."""
+    if not math.isfinite(base_mm) or base_mm <= 0.0:
+        raise ValueError(f"Invalid base_mm {base_mm!r}: expected finite value > 0.")
     frame = style.frame_mm
     if frame != 0.0 and not (math.isfinite(frame) and FRAME_MIN_MM <= frame <= FRAME_MAX_MM):
         raise ValueError(
@@ -553,6 +555,19 @@ def keyhole_area(place: tuple[float, float]) -> Polygon:
     return LineString([(x, top - KEYHOLE_TRAVEL_MM), (x, top)]).buffer(
         KEYHOLE_HEAD_RADIUS_MM + KEYHOLE_MARGIN_MM
     )
+
+
+def back_layout(
+    style: PlateStyle, *, shape: Shape, width_mm: float
+) -> tuple[tuple[float, float] | None, Polygon | MultiPolygon | None]:
+    """Return the place of the keyhole and the engraved text on the underside."""
+    keyhole = keyhole_place(shape, width_mm) if style.wall_mount else None
+    if not style.back_text:
+        return keyhole, None
+    room = shape if isinstance(shape, Polygon) else None
+    if room is not None and keyhole is not None:
+        room = room.difference(keyhole_area(keyhole))
+    return keyhole, back_text_geometry(style.back_text, width_mm, room=room)
 
 
 def build_keyhole(place: tuple[float, float]) -> Manifold:

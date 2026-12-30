@@ -1,0 +1,233 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://atacanymc.com.tr/skyline-3d/recipe.schema.json",
+  "title": "skyline-3d recipe",
+  "type": "object",
+  "properties": {
+    "lat": {
+      "description": "Center latitude (WGS84).",
+      "type": "number"
+    },
+    "lon": {
+      "description": "Center longitude (WGS84).",
+      "type": "number"
+    },
+    "place": {
+      "description": "Center on a place name instead of --lat and --lon. Sends the name to the geocoder.",
+      "type": "string"
+    },
+    "geocoder-url": {
+      "description": "Nominatim search URL for --place and --area-name (default: the public OpenStreetMap server).",
+      "type": "string",
+      "default": "https://nominatim.openstreetmap.org/search"
+    },
+    "rotate": {
+      "description": "Turn the city clockwise on the base by this angle in degrees (default: 0).",
+      "type": "number",
+      "default": 0.0
+    },
+    "route": {
+      "description": "Raise the tracks and routes of a GPX file on the ground.",
+      "type": "string"
+    },
+    "route-mm": {
+      "description": "Width of the route in millimeters (default: 1.2).",
+      "type": "number",
+      "default": 1.2
+    },
+    "highlight": {
+      "description": "OSM id of a building that becomes its own part, such as way/123. Can be repeated. Requires --layers and .3mf.",
+      "type": [
+        "string",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "radius": {
+      "description": "Half the side length of the area in meters (default: 500).",
+      "type": "number"
+    },
+    "area": {
+      "description": "Use the polygon of a GeoJSON file, such as a district or an island, as the base. Replaces --lat, --lon, --place, --radius and --shape.",
+      "type": "string"
+    },
+    "area-name": {
+      "description": "Like --area, but takes the border of a named district or island from OpenStreetMap. Sends the name to the geocoder.",
+      "type": "string"
+    },
+    "mode": {
+      "description": "Geometry mode: blocks (city plate) or horizon (skyline silhouette).",
+      "type": "string",
+      "default": "blocks",
+      "enum": [
+        "blocks",
+        "horizon"
+      ]
+    },
+    "palette": {
+      "description": "Layer colors of a layered 3MF: classic, night, terracotta, or pairs such as water=#0F5C78 (default: classic).",
+      "type": "string"
+    },
+    "bearing": {
+      "description": "Horizon viewing direction in degrees clockwise from north (default: 0).",
+      "type": "number",
+      "default": 0.0
+    },
+    "depth-mm": {
+      "description": "Horizon silhouette thickness in millimeters (default: 6).",
+      "type": "number",
+      "default": 6.0
+    },
+    "tiles": {
+      "description": "Cut the finished model into tiles, for example 3x3. Writes one file per tile. Use auto with --bed to get as few tiles as fit the printer.",
+      "type": "string"
+    },
+    "bed": {
+      "description": "Printer size for --tiles auto, for example 220x220x250 (millimeters).",
+      "type": "string"
+    },
+    "tile-holes": {
+      "description": "Holes for pins or magnets between tiles, diameter x depth in millimeters, for example 1.9x6 or 6.2x2.2. Requires --tiles.",
+      "type": "string"
+    },
+    "shape": {
+      "description": "Base plate shape (default: square).",
+      "type": "string",
+      "default": "square",
+      "enum": [
+        "square",
+        "circle",
+        "octagon"
+      ]
+    },
+    "frame": {
+      "description": "Add a chamfered frame around the plate (width in millimeters, 5 if omitted).",
+      "type": [
+        "number",
+        "boolean"
+      ],
+      "default": 0.0
+    },
+    "label": {
+      "description": "Raised text on the lower frame strip, which requires --frame, or on the foot of --mode horizon.",
+      "type": "string"
+    },
+    "sublabel": {
+      "description": "Smaller second line below --label. Requires --frame 9 or more.",
+      "type": "string"
+    },
+    "north-arrow": {
+      "description": "Raised north arrow on the upper frame strip. Requires --frame.",
+      "type": "boolean",
+      "default": false
+    },
+    "scale-bar": {
+      "description": "Raised scale bar on the upper frame strip. Requires --frame.",
+      "type": "boolean",
+      "default": false
+    },
+    "terrain": {
+      "description": "Shape the ground from Copernicus elevation data instead of a flat plate.",
+      "type": "boolean",
+      "default": false
+    },
+    "terrain-scale": {
+      "description": "Extra vertical exaggeration for the ground only (default: 1.0).",
+      "type": "number",
+      "default": 1.0
+    },
+    "terrain-style": {
+      "description": "Smooth slopes, or steps as in a layered cardboard model (default: smooth).",
+      "type": "string",
+      "default": "smooth",
+      "enum": [
+        "smooth",
+        "steps"
+      ]
+    },
+    "terrain-step-mm": {
+      "description": "Height of one step with --terrain-style steps (default: 1.0).",
+      "type": "number",
+      "default": 1.0
+    },
+    "wall-mount": {
+      "description": "Cut a keyhole into the back of the plate. Requires --base-mm 5 or more.",
+      "type": "boolean",
+      "default": false
+    },
+    "engrave-credit": {
+      "description": "Engrave the map credit, scale and coordinates into the underside of the plate.",
+      "type": "boolean",
+      "default": false
+    },
+    "width-mm": {
+      "description": "Target base width in millimeters (default: 160).",
+      "type": "number",
+      "default": 160.0
+    },
+    "base-mm": {
+      "description": "Base plate thickness in millimeters (default: 2.5).",
+      "type": "number",
+      "default": 2.5
+    },
+    "min-wall-mm": {
+      "description": "Minimum feature width in millimeters (default: 0.8).",
+      "type": "number",
+      "default": 0.8
+    },
+    "z-scale": {
+      "description": "Vertical exaggeration multiplier (default: 1.0).",
+      "type": "number",
+      "default": 1.0
+    },
+    "default-height-m": {
+      "description": "Fallback building height in meters (default: 9.0).",
+      "type": "number",
+      "default": 9.0
+    },
+    "vary-default-height": {
+      "description": "Vary fallback heights by up to 20% per building. Tagged heights are kept.",
+      "type": "boolean",
+      "default": false
+    },
+    "min-tower-mm": {
+      "description": "Widen tagged towers narrower than this to a printable width (default: off).",
+      "type": "number",
+      "default": 0.0
+    },
+    "cache-dir": {
+      "description": "Custom Overpass cache directory (default: ~/.cache/skyline-3d).",
+      "type": "string"
+    },
+    "no-cache": {
+      "description": "Bypass local Overpass disk cache.",
+      "type": "boolean",
+      "default": false
+    },
+    "input-osm": {
+      "description": "Read Overpass JSON from a local file instead of querying the network.",
+      "type": "string"
+    },
+    "layers": {
+      "description": "Include water, parks, and roads (relief/recess in STL; multi-object in 3MF).",
+      "type": "boolean",
+      "default": false
+    },
+    "preview": {
+      "description": "Write a preview: .svg for a top-down plan, .html for an offline 3D page, .png for a picture.",
+      "type": "string"
+    },
+    "allow-non-manifold": {
+      "description": "Allow exporting even if watertight validation fails.",
+      "type": "boolean",
+      "default": false
+    },
+    "out": {
+      "description": "Output mesh path (.stl or .3mf). Required, here or in the recipe.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}
