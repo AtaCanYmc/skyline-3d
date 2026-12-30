@@ -28,6 +28,7 @@
   <div class="hero" data-viewer data-models="models" data-layer-template="{layer} / {total}. katman, {mm} mm">
     <header class="bar">
       <a class="name" href="./">skyline-3d</a>
+      <a href="#features">Özellikler</a>
       <a href="#install">Kurulum</a>
       <a href="#builder">Komut hazırla</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md#dokümantasyon">Dokümantasyon</a>
@@ -37,7 +38,7 @@
     <div class="stage">
       <div class="pitch">
         <h1>Haritadaki bir noktadan masandaki şehre</h1>
-        <p>Bir koordinat ver. skyline-3d çevresindeki binaları OpenStreetMap’ten alır ve 3D yazıcıya hazır, su geçirmez bir model üretir.</p>
+        <p>Bir yer adı yaz. skyline-3d çevresindeki binaları OpenStreetMap’ten alır ve 3D yazıcıya hazır, su geçirmez bir model üretir.</p>
         <div class="actions">
           <a class="button" href="#install">Kurulum adımları</a>
           <a href="https://github.com/AtaCanYmc/skyline-3d">Kaynak kodu</a>
@@ -106,21 +107,37 @@
       </ol>
     </section>
 
+    <section class="section gallery" id="features">
+      <div class="intro">
+        <h2>Kendi şehrine göre uyarla</h2>
+        <p>Aşağıdaki modellerin hepsi gerçek harita verisinden üretildi. Rotayı biz çizdik.</p>
+      </div>
+      <ul>
+        <li><img src="assets/gallery/galata-terrain.jpg" width="900" height="620" loading="lazy" alt="Tepesinin üzerinde Galata, yokuşu izleyen sokaklarla"><h3>Tepeler</h3><p><code>--terrain</code> zemini yükseklik verisine göre kaldırır.</p></li>
+        <li><img src="assets/gallery/personal-route.jpg" width="900" height="675" loading="lazy" alt="Kırmızı yürüyüş rotası ve sarı Galata Kulesi olan model"><h3>Rotan ve seçtiğin bina</h3><p><code>--route</code> bir GPX kaydını kabartır, <code>--highlight</code> bir binaya ayrı renk verir.</p></li>
+        <li><img src="assets/gallery/area-district.jpg" width="900" height="675" loading="lazy" alt="Sınırı boyunca kesilmiş Bereketzade mahallesi"><h3>İlçe, mahalle veya ada</h3><p><code>--area-name</code> yerin sınırını kaide yapar.</p></li>
+        <li><img src="assets/gallery/galata-horizon.jpg" width="900" height="620" loading="lazy" alt="Ortasında Galata Kulesi olan ince şehir silueti"><h3>Ufuk çizgisi</h3><p><code>--mode horizon</code> şehrin bir yönden görünen siluetini üretir.</p></li>
+        <li><img src="assets/gallery/galata-tiles.jpg" width="900" height="675" loading="lazy" alt="Birbirinden ayrılmış altı karoluk Galata modeli"><h3>Karolar</h3><p><code>--tiles</code> büyük modeli yazıcına sığan parçalara böler.</p></li>
+        <li><img src="assets/gallery/frame-marks.jpg" width="900" height="675" loading="lazy" alt="Çerçevesinde yazı, kuzey oku ve ölçek çubuğu olan yuvarlak Konak modeli"><h3>Çerçeve</h3><p><code>--frame</code> iki satır yazı, kuzey oku ve ölçek çubuğu taşıyabilir.</p></li>
+      </ul>
+    </section>
+
     <section class="section split" id="install">
       <div class="intro">
         <h2>Kur ve ilk modelini üret</h2>
-        <p>Python 3.11 veya üzeri gerekir. Paket PyPI’dan kurulur.</p>
-        <p class="note">Tepeler, GPX rotası, kaide olarak ilçe sınırı ve karolara bölünmüş modeller <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md">README</a> dosyasında anlatılıyor.</p>
+        <p>Python 3.11 veya üzeri gerekir. <code>skyline-3d new</code> birkaç soru sorar, yeri bulur, yanıtlarını bir tarife yazar ve istersen modeli üretir.</p>
+        <p class="note">Bütün seçenekler, toplu üretim, kabuk tamamlama ve Python kütüphanesi <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.tr.md">README</a> dosyasında anlatılıyor.</p>
       </div>
       <div class="steps">
         <div><h3>Kur</h3><div class="code"><button type="button" data-copy="step-1" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-1">python -m venv .venv
 source .venv/bin/activate
 pip install skyline-3d</code></pre></div></div>
+        <div><h3>Soruları yanıtla</h3><div class="code"><button type="button" data-copy="step-new" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-new">skyline-3d new</code></pre></div></div>
+        <div><h3>Ya da komutu kendin yaz</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
+  --layers --preview galata.html --out galata.3mf</code></pre></div></div>
         <div><h3>Çerçeve ve yazı ekle</h3><div class="code"><button type="button" data-copy="step-2" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
   --layers --frame --label "Izmir 38.419N 27.129E" \
   --out konak.3mf</code></pre></div></div>
-        <div><h3>Kendi şehrini üret</h3><div class="code"><button type="button" data-copy="step-3" data-done="Kopyalandı" data-failed="Kopyalanamadı">Kopyala</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
-  --layers --preview galata.html --out galata.3mf</code></pre></div></div>
       </div>
     </section>
 

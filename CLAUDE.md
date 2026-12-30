@@ -27,7 +27,7 @@ skyline-3d inspect /tmp/konak.stl   # --json for machine-readable output
 
 `make dist-check` builds the package and tests the installed wheel; CI runs it too. PyPI publishing is a job inside `release-please.yml`, not a separate `on: release` workflow, because a release created with `GITHUB_TOKEN` does not trigger other workflows. PyPI's Trusted Publisher is bound to that file name and to the `pypi` environment, so do not rename them.
 
-`site/` is the GitHub Pages site: static files, no build step, deployed by `pages.yml` from `main`. Its models are real pipeline output; rerun `python scripts/build_site_models.py` after geometry changes, then update the `inspect` figures quoted in both HTML pages. That script calls Overpass on a cold cache.
+`site/` is the GitHub Pages site: static files, no build step, deployed by `pages.yml` from `main`. Its models are real pipeline output; rerun `python scripts/build_site_models.py` after geometry changes, then update the `inspect` figures quoted in both HTML pages. That script calls Overpass on a cold cache. The pictures in `site/assets/gallery/` are JPEG copies of the ones in `docs/assets/`; replace both together.
 
 ## Architecture
 

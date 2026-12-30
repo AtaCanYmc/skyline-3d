@@ -28,6 +28,7 @@
   <div class="hero" data-viewer data-models="../models" data-layer-template="Layer {layer} of {total}, {mm} mm">
     <header class="bar">
       <a class="name" href="./">skyline-3d</a>
+      <a href="#features">Features</a>
       <a href="#install">Install</a>
       <a href="#builder">Build a command</a>
       <a href="https://github.com/AtaCanYmc/skyline-3d/blob/main/README.md#documentation">Documentation</a>
@@ -37,7 +38,7 @@
     <div class="stage">
       <div class="pitch">
         <h1>From a point on the map to a city on your desk</h1>
-        <p>Give it a coordinate. skyline-3d takes the surrounding buildings from OpenStreetMap and makes a watertight model, ready for a 3D printer.</p>
+        <p>Give it a place name. skyline-3d takes the surrounding buildings from OpenStreetMap and makes a watertight model, ready for a 3D printer.</p>
         <div class="actions">
           <a class="button" href="#install">Install steps</a>
           <a href="https://github.com/AtaCanYmc/skyline-3d">Source code</a>
@@ -106,21 +107,37 @@
       </ol>
     </section>
 
+    <section class="section gallery" id="features">
+      <div class="intro">
+        <h2>Make it your own city</h2>
+        <p>Every model below was built from real map data. The route is one we drew.</p>
+      </div>
+      <ul>
+        <li><img src="../assets/gallery/galata-terrain.jpg" width="900" height="620" loading="lazy" alt="Galata on its hill, with streets that follow the slope"><h3>Hills</h3><p><code>--terrain</code> raises the ground from elevation data.</p></li>
+        <li><img src="../assets/gallery/personal-route.jpg" width="900" height="675" loading="lazy" alt="Model with a red walking route and Galata Tower in yellow"><h3>Your route and landmark</h3><p><code>--route</code> raises a GPX track, and <code>--highlight</code> gives one building its own colour.</p></li>
+        <li><img src="../assets/gallery/area-district.jpg" width="900" height="675" loading="lazy" alt="The Bereketzade district of Istanbul, cut out along its border"><h3>A district or an island</h3><p><code>--area-name</code> uses the border of the place as the base.</p></li>
+        <li><img src="../assets/gallery/galata-horizon.jpg" width="900" height="620" loading="lazy" alt="Thin city silhouette with Galata Tower in the middle"><h3>Skyline</h3><p><code>--mode horizon</code> builds the silhouette of the city from one direction.</p></li>
+        <li><img src="../assets/gallery/galata-tiles.jpg" width="900" height="675" loading="lazy" alt="Galata model in six tiles, pulled apart"><h3>Tiles</h3><p><code>--tiles</code> splits a large model into pieces that fit your printer.</p></li>
+        <li><img src="../assets/gallery/frame-marks.jpg" width="900" height="675" loading="lazy" alt="Round Konak model with text, a north arrow and a scale bar on its frame"><h3>Frame</h3><p><code>--frame</code> has room for two lines of text, a north arrow and a scale bar.</p></li>
+      </ul>
+    </section>
+
     <section class="section split" id="install">
       <div class="intro">
         <h2>Install it and build your first model</h2>
-        <p>You need Python 3.11 or newer. The package is on PyPI.</p>
-        <p class="note">Hills, a GPX route, a district as the base and models split into tiles are described in the <a href="https://github.com/AtaCanYmc/skyline-3d#readme">README</a>.</p>
+        <p>You need Python 3.11 or newer. <code>skyline-3d new</code> asks a few questions, finds the place, saves your answers as a recipe and builds the model if you like.</p>
+        <p class="note">Every option, batch builds, shell completion and the Python library are described in the <a href="https://github.com/AtaCanYmc/skyline-3d#readme">README</a>.</p>
       </div>
       <div class="steps">
         <div><h3>Install</h3><div class="code"><button type="button" data-copy="step-1" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-1">python -m venv .venv
 source .venv/bin/activate
 pip install skyline-3d</code></pre></div></div>
+        <div><h3>Answer the questions</h3><div class="code"><button type="button" data-copy="step-new" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-new">skyline-3d new</code></pre></div></div>
+        <div><h3>Or write the command yourself</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
+  --layers --preview galata.html --out galata.3mf</code></pre></div></div>
         <div><h3>Frame it and add a label</h3><div class="code"><button type="button" data-copy="step-2" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-2">skyline-3d build --lat 38.4189 --lon 27.1286 --radius 300 \
   --layers --frame --label "Izmir 38.419N 27.129E" \
   --out konak.3mf</code></pre></div></div>
-        <div><h3>Build your own city</h3><div class="code"><button type="button" data-copy="step-3" data-done="Copied" data-failed="Copy failed">Copy</button><pre tabindex="0"><code id="step-3">skyline-3d build --place "Galata Tower" --radius 250 \
-  --layers --preview galata.html --out galata.3mf</code></pre></div></div>
       </div>
     </section>
 
