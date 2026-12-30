@@ -455,14 +455,7 @@ Her üretim kendi sürecinde, süre ve bellek sınırıyla çalışır. [API kı
 
 ## Nasıl Çalışır
 
-```mermaid
-flowchart LR
-    A["OpenStreetMap"] --> B["osm.py<br/>veri ve önbellek"]
-    B --> C["normalize.py<br/>2D temizlik, ölçek, yükseklik"]
-    C --> D["mesh_blocks.py / mesh_horizon.py<br/>katı model"]
-    D --> E["export.py<br/>doğrulama"]
-    E --> F["STL / 3MF"]
-```
+![İşlem hattı: OpenStreetMap, osm.py, normalize.py, mesh_blocks.py veya mesh_horizon.py, export.py, ardından STL veya 3MF](docs/assets/diagrams/pipeline.tr.svg)
 
 Bina yüksekliği sırayla şu kaynaklardan okunur:
 

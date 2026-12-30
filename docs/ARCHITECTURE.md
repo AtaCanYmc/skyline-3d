@@ -19,22 +19,7 @@ Dependencies point one way: `cli.py`, `mcp.py` and `api.py` use the `core` packa
 
 ## Data Flow
 
-```mermaid
-flowchart LR
-    OSM["Overpass API"] -->|"way / relation"| Fetch["1. Data collection: osm.py"]
-    Fetch <-->|"JSON"| Cache[("~/.cache/skyline-3d")]
-    Fetch -->|"WGS84 rings"| Norm["2. Normalization: normalize.py"]
-    Norm -->|"Print mm polygons and heights"| Mesh["3. Geometry: mesh_blocks.py"]
-    Norm -->|"--mode horizon"| Horizon["3. Geometry: mesh_horizon.py"]
-    Horizon -->|"Solid model"| Export
-    Ground["terrain.py: ground surface"] -.->|"--terrain"| Mesh
-    Ground -.-> Horizon
-    Plate["plate.py: outline, frame, label, keyhole"] --> Mesh
-    Norm -.->|"--preview .svg"| Preview["preview.py, render.py: previews"]
-    Mesh -.->|"--preview .html / .png"| Preview
-    Mesh -->|"Solid model"| Export["4. Validation and output: export.py"]
-    Export --> Out(["STL / 3MF"])
-```
+![Data flow of a build, from the Overpass API to the STL or 3MF file](assets/diagrams/data-flow.svg)
 
 ## Stages
 
