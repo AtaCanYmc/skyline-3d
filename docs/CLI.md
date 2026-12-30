@@ -98,9 +98,13 @@ The [form on the website](https://atacanymc.com.tr/skyline-3d/en/#builder) puts 
 | `--min-wall-mm` | Building sections thinner than this are dropped, in millimeters. | `0.8` |
 | `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
 | `--default-height-m` | Height of buildings without a height tag, in meters. | `9.0` |
+| `--estimate-heights` | Gives buildings without a height the median of the known heights in the area. Needs 20 of them. | Off |
 | `--vary-default-height` | Varies default heights by up to 20% per building. Tagged heights are kept. | Off |
 
-A height comes from the `height` tag, then from `building:levels` at `3.2 m` per level, then from `--default-height-m`. `build` prints the share of buildings with the default height. Where that share is high, `--vary-default-height` makes the model less flat. The varied heights are estimates, not map data.
+A height comes from the `height` tag, then from `building:levels` at `3.2 m` per level, then from `--default-height-m`. `build` prints the share of buildings with the default height. Where that share is high, two options help. Both give estimates, not map data:
+
+- `--estimate-heights` replaces the default with the median of the buildings on the model that have a height. `build` prints the value and the number of buildings behind it. With fewer than 20 of them, the default stays.
+- `--vary-default-height` makes the model less flat. It works on top of `--estimate-heights`.
 
 ### Layers and Colors
 
@@ -415,7 +419,7 @@ fi
 | The wrong place was built | Add the city or country to `--place`, or use `--lat` and `--lon`. |
 | `OpenStreetMap has no border for ...` | The place is only a point on the map. Use `--place`, or draw the outline on [geojson.io](https://geojson.io/) and use `--area`. |
 | `Building ... is not on the plate` | The id is outside the area, or the building is too small to print. Raise `--width-mm` or lower `--radius`. |
-| Nearly all buildings have the same height | The map has no heights there. Try `--vary-default-height`. |
+| Nearly all buildings have the same height | The map has few heights there. Try `--estimate-heights` and `--vary-default-height`. |
 | Many buildings are missing | See `filtered` in the report. Raise `--width-mm`, lower `--radius`, or lower `--min-wall-mm` if your nozzle allows it. |
 | `The label needs ... mm` | Shorten the text or raise `--width-mm`. |
 | The sea is missing | Sea needs a coastline that crosses the base. Move or enlarge the area. |

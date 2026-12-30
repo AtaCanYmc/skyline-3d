@@ -61,6 +61,7 @@ All 2D work happens in this stage: UTM projection, scaling, clipping to the base
 
 A value that cannot be parsed or is not positive falls through to the next source.
 
+- `--estimate-heights` replaces the value of the third source with the median height of the printable outlines that have a usable tag. It needs 20 of them. [ADR-0002](adr/0002-building-height-sources.md) has the measurements. `height_source` stays `default`.
 - `--vary-default-height` changes only the third source, by up to 20%. The offset combines the footprint area with a hash of the OSM id, so it repeats on every run. `height_source` stays `default`.
 - `--min-tower-mm` replaces the footprint of a tagged building of `15 m` or more with a circle when its longest side is below the limit. Long thin walls and untagged buildings are left to the thin section filter.
 - A `building:part` belongs to the building outline that holds at least half of it. The parts replace that area of the outline. When they cover half of the building or more, the rest drops to the lowest part, because the outline height is that of the tallest part.

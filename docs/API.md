@@ -88,6 +88,7 @@ The body of `POST /models` is a JSON object. Set the place with `lat` and `lon`,
 | `z_scale` | number | `1.0` | Vertical scale of the buildings. |
 | `min_wall_mm` | number | `0.8` | Thinner building sections are left out. |
 | `default_height_m` | number | `9.0` | Height of buildings without a height tag. |
+| `estimate_heights` | boolean | `false` | Use the median of the known heights in the area as the default. Needs 20 of them. |
 | `vary_default_height` | boolean | `false` | Vary the default height by up to 20%. |
 | `min_tower_mm` | number | `0.0` | Widen thin towers to this width. |
 | `highlight` | list of strings | `[]` | OSM ids such as "way/123" to set apart. |

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import statistics
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from itertools import groupby
@@ -29,6 +30,8 @@ from skyline_3d.core.roofs import (
 
 DEFAULT_HEIGHT_M = 9.0
 DEFAULT_LEVEL_HEIGHT_M = 3.2
+# With fewer known heights, their median was no better than the default. See ADR-0002.
+MIN_KNOWN_HEIGHTS = 20
 FEET_TO_METERS = 0.3048
 # Estimated heights stay within this share of the default height.
 HEIGHT_VARIATION = 0.2
@@ -103,6 +106,10 @@ class NormalizationResult:
     shape: Shape = "square"
     route: Polygon | MultiPolygon | None = None
     rotate_deg: float = 0.0
+    # Height given to buildings without one in the map, before it is varied.
+    default_height_m: float = DEFAULT_HEIGHT_M
+    # Printable buildings with a height in the map. Counted only to estimate the others.
+    known_height_count: int = 0
 
     @property
     def building_count(self) -> int:
@@ -533,6 +540,7 @@ def normalize_buildings(
     part_features: list[RawBuilding] | None = None,
     deck_features: list[RawFeature] | None = None,
     shape: Shape = "square",
+    estimate_heights: bool = False,
     vary_default_height: bool = False,
     min_tower_mm: float = 0.0,
     uneven_ground: bool = False,
@@ -641,6 +649,17 @@ def normalize_buildings(
         (raw, geom) for raw, geom in footprints if geom is not None
     ]
     filtered_count += len(footprints) - len(outlines)
+
+    known_heights: list[float] = []
+    if estimate_heights:
+        # Kiosks and sheds that are too small to print would pull the median down.
+        for known in outlines:
+            size = measure(*known)
+            if size[3] != "default" and fit(known[0], size) is not None:
+                known_heights.append(size[1])
+        if len(known_heights) >= MIN_KNOWN_HEIGHTS:
+            # measure() reads this variable for every building below.
+            default_height_m = statistics.median(known_heights)
 
     # Parts replace the outline that holds most of them.
     parts_by_outline: dict[int | None, list[tuple[RawBuilding, Polygon | MultiPolygon]]] = {}
@@ -848,4 +867,6 @@ def normalize_buildings(
         shape=shape,
         route=route_geom,
         rotate_deg=rotate_deg,
+        default_height_m=default_height_m,
+        known_height_count=len(known_heights),
     )

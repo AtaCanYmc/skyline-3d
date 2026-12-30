@@ -282,6 +282,7 @@ The [command line guide](docs/CLI.md) explains the options in groups, the combin
 | `--min-wall-mm` | Building sections thinner than this are dropped, in millimeters. | `0.8` |
 | `--z-scale` | Vertical scale multiplier. | `1.0` |
 | `--default-height-m` | Height for buildings without a height tag, in meters. | `9.0` |
+| `--estimate-heights` | Gives buildings without a height the median of the known heights in the area. Needs 20 of them. | Off |
 | `--vary-default-height` | Varies default heights by up to 20% per building. Tagged heights are kept. | Off |
 | `--min-tower-mm` | Widens tagged towers of `15 m` or more that are narrower than this, in millimeters. `0` is off. | `0` |
 | `--layers` | Adds sea, water, parks, and roads with squares and rails. | Off |
@@ -469,7 +470,7 @@ Building height is read from these sources, in order:
 
 The `height` tag includes the roof. With `building:levels`, the roof is added on top. `gabled`, `hipped`, `pyramidal`, `dome` and `skillion` roofs are supported, and every other shape stays flat.
 
-Every `build` prints the share of buildings that use the default height. It is `98.7%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. The share still counts them as default.
+Every `build` prints the share of buildings that use the default height. It is `98.7%` in the Galata example, which is why most of its buildings are equally tall. `--vary-default-height` breaks up that flat look with estimated heights. Where at least 20 buildings on the model have a height, `--estimate-heights` uses their median instead of `9 m`. The share still counts these buildings as default.
 
 ## Limits
 

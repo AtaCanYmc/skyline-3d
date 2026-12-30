@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | Overture Maps rejected. GHS-OBAT open until it can be measured |
+| **Status** | Median of the known heights accepted. Overture Maps rejected. GHS-OBAT open until it can be measured |
 | **Date** | 2026-12-30 |
 | **Decision owner** | AtaCanYmc |
 
@@ -32,11 +32,38 @@ The error of the default height, measured on the buildings that have a tag:
 
 Tall buildings may be tagged more often than others, so the median can be too high for the rest. The error of the median is also measured on the buildings it comes from.
 
+A second test left buildings out. For plates with a radius of `400 m`, each tagged building was estimated from the tagged buildings outside its own `100 m` block. "Nearest 10" is the median of the ten closest ones:
+
+| Area | Tests | Error of `9 m` | Error of the plate median | Error of the nearest 10 |
+| :--- | ---: | ---: | ---: | ---: |
+| Kızılay, Ankara | 4082 | `9.6 m` | `4.0 m` | `3.8 m` |
+| Galata, Istanbul | 594 | `8.3 m` | `5.7 m` | `5.9 m` |
+| Konak, Izmir | 457 | `6.3 m` | `7.0 m` | `8.2 m` |
+| Mitte, Berlin | 2695 | `7.0 m` | `4.9 m` | `4.8 m` |
+| Île de la Cité, Paris | 6412 | `9.1 m` | `4.3 m` | `4.2 m` |
+| Midtown, Manhattan | 3612 | `26.9 m` | `20.3 m` | `19.7 m` |
+
+With 5 to 19 known heights, the median was about as wrong as `9 m`. With 20 to 49, its error was `5.6 m` instead of `9.5 m`. Plates overlap in this test, so a building can count more than once.
+
+A third test asked whether kiosks and sheds pull the median down. It used one plate per area with `--radius 400`, and measured the error on the buildings that are large enough to print:
+
+| Area | Known heights | On printed buildings | Error of `9 m` | Median of all | Median of the printed ones |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Kızılay, Ankara | 301 | 298 | `12.5 m` | `4.3 m` | `4.3 m` |
+| Galata, Istanbul | 34 | 33 | `7.5 m` | `6.4 m` | `6.1 m` |
+| Konak, Izmir | 87 | 19 | `8.8 m` | `9.2 m` | `10.4 m` |
+| Mitte, Berlin | 265 | 254 | `7.2 m` | `5.0 m` | `5.3 m` |
+| Île de la Cité, Paris | 581 | 518 | `9.4 m` | `4.2 m` | `3.8 m` |
+| Midtown, Manhattan | 290 | 288 | `33.6 m` | `26.7 m` | `26.7 m` |
+
+In Konak, 68 of the 87 known heights belong to buildings that are not printed. Without them it sits at the limit of 20: a build there finds 20 heights, with buildings at the edge included, and uses `9.8 m`. That is close to the default, where all heights together would give `7.5 m`. The other areas hardly change.
+
 ## Decision
 
 1. Overture Maps is not added. It would cost a large dependency for reading its files and give no new height in the areas that need it most. Other countries, where it includes measured heights, were not checked.
 2. GHS-OBAT is not added yet. Its server was unavailable on the day of the measurement. The [catalog entry](https://gee-community-catalog.org/projects/ghs_obat/) states a mean error of `2.89 m` with a tendency to be too low, taken from a height grid and not from single buildings. It is published as one file per country, which does not suit a tool that downloads small areas.
-3. A default height from the tagged buildings nearby is tried first. It needs no other source, license or download.
+3. `--estimate-heights` uses the median of the tagged buildings that are printed. It needs no other source, license or download. The nearest buildings were not clearly better, so the simpler rule was chosen. It needs 20 known heights.
+4. The option is off by default. It does not help in every city, as Konak shows, and existing commands should keep their models.
 
 ## Consequences
 

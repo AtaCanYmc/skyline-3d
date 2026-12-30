@@ -187,6 +187,11 @@
       "type": "number",
       "default": 9.0
     },
+    "estimate-heights": {
+      "description": "Give buildings without a height the median of the known heights in the area. Needs 20 of them, or the default height stays.",
+      "type": "boolean",
+      "default": false
+    },
     "vary-default-height": {
       "description": "Vary fallback heights by up to 20% per building. Tagged heights are kept.",
       "type": "boolean",
