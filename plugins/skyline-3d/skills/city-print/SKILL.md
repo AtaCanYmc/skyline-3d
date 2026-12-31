@@ -44,7 +44,7 @@ These values follow common FDM practice. The project has published one test prin
 | :--- | :--- |
 | Changes filament by itself | Build with `--layers` as `.3mf`. Built-in palettes need at most four filaments. Check the filament of every part in the slicer, because the numbers skip missing layers. |
 | One filament, flat model | Build an `STL` without `--layers`. Set a filament change at the first layer above the first value of `Levels`, which is the top of the base. |
-| One filament, colored water and parks | Build with `--layers --inlay-gap-mm 0.15`. Loose pieces are printed in their own color and pressed in. The gap has not been tested in print, so print one small piece first. |
+| One filament, colored water and parks | Build with `--layers --inlay-gap-mm 0.15`. Loose pieces are printed in their own color and pressed in. The gap has not been tested in print, so print the test plate `inlay-gauge.stl` from the printing guide first, and use the smallest gap that closes flush. |
 
 Filament changes cost time and material. When the user cares about time, compare the estimates of the one-color and the multicolor file in the slicer before they decide.
 

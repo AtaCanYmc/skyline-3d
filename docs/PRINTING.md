@@ -128,10 +128,22 @@ Fuzzy skin and per-object settings need the layered `3MF`, because an `STL` is a
 
 `--inlay-gap-mm` gives a city several colors on a printer with one filament. The gap has not been tested in print yet, so treat these values as a start:
 
-- Begin with `0.15`. Print a small piece and the city around it at a small `--radius` first. If the piece does not go in, raise the gap by `0.05`.
+- Find your gap with the test print below. Without it, begin with `0.15`, and raise the gap by `0.05` if a piece does not go in.
 - Turn on the compensation for the elephant foot. The first layer of a piece is its tightest one.
 - Pieces lie flat in the file and need no supports. Keep their orientation, because parks and the route are thicker than their pocket and stand out at the top.
 - A street network is one large piece with holes for the blocks. Wide streets at a small `--radius` are easier to handle than a whole district.
+
+### Find Your Gap
+
+![Plate with five pockets marked 0.10 to 0.30, and two loose pieces](assets/inlay-gauge.png)
+
+[`inlay-gauge.stl`](assets/inlay-gauge.stl) is one plate with the same pocket five times and two equal pieces, one of them a spare. A slicer estimates 23 minutes and `9 g` on an Anycubic Kobra S1.
+
+1. Print it with the filament, layer height and wall generator that you use for the city.
+2. Press a piece into the pocket marked `0.30`, then into the next smaller one. The corner without a tip and the narrow lane show which way round it goes.
+3. Use the smallest gap that closes flush by hand and holds when you turn the plate over: `--inlay-gap-mm 0.20`, for example.
+
+The hole in the floor lets you push the piece out with a pen. Another filament can need another gap. Please share your result in [issue 57](https://github.com/AtaCanYmc/skyline-3d/issues/57).
 
 ## Low Data Areas and Towers
 
