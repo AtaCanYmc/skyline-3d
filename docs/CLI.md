@@ -269,6 +269,7 @@ Extents:    170.00 x 170.00 x 22.53 mm
 Triangles:  37054
 Vertices:   19143
 Buildings:  604 (filtered: 28, default height: 98.7%)
+Sources:    heights from height (2), building:levels (6), default (596)
 Map data:   2026-12-29T22:34:30Z (0 days old)
 ```
 
@@ -279,6 +280,7 @@ Map data:   2026-12-29T22:34:30Z (0 days old)
 | `Volume` | Volume of the solid model. The slicer adds infill, so the print uses less. |
 | `Extents` | Width, depth and height, including the frame. |
 | `Buildings` | Buildings on the model. `filtered` counts those that were too small or thin to print. |
+| `Sources` | Where the heights come from. `estimate` replaces `default` with `--estimate-heights`. A building with parts from several sources counts for the least certain one. |
 | `Map data` | Time and age of the OpenStreetMap data. |
 
 Some options add lines:

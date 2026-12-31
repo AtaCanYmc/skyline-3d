@@ -11,17 +11,16 @@ Milestones have names instead of version numbers, because Release Please sets th
 | [3. Ready to Print](#3-ready-to-print) | Colors, previews and print checks without extra tools. | In progress |
 | [4. Personal Pieces](#4-personal-pieces) | A model of your place, your route, your landmark. | Done |
 | [5. Series and Large Formats](#5-series-and-large-formats) | Repeatable recipes and wall-sized cities. | Done |
-| [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | In progress |
-| [7. HTTP API](#7-http-api) | Models from a web application or any programming language. | In progress |
+| [6. Easy to Use](#6-easy-to-use) | A first model without reading the flag list, and a library that is easy to build on. | Done |
+| [7. HTTP API](#7-http-api) | Models from a web application or any programming language. | Done |
 
 ## Next Steps
 
 In this order:
 
 1. **Test prints.** Two more cities, one of them with terrain, and the [test plate for inlays](PRINTING.md#find-your-gap). See [Ready to Print](#3-ready-to-print).
-2. **Source of every height, upload limit and Python 3.15.** Three small changes that need no printer. See [Complete City](#1-complete-city), [Easy to Use](#6-easy-to-use) and [HTTP API](#7-http-api).
-3. **Other slicers.** Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work.
-4. **Print profiles.** They need the results of the test prints.
+2. **Other slicers.** Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work.
+3. **Print profiles.** They need the results of the test prints.
 
 ## What the Data Supports
 
@@ -80,7 +79,7 @@ Fixes what is wrong or missing in the models of today.
 - [x] **Default height from the neighbourhood (`--estimate-heights`).** Buildings without a height get the median of the known heights on the model, if there are at least 20. On held-out buildings in Ankara, the mean error falls [from `12.5 m` to `4.3 m`](adr/0002-building-height-sources.md).
 - [ ] **External heights.** [Overture Maps adds no height](adr/0002-building-height-sources.md) in Ankara, Istanbul and Izmir. GlobalBuildingAtlas has heights, but its license conflicts with that of OpenStreetMap. GHS-OBAT is still open, because its server is unavailable. *Done when* it is measured against tagged buildings in Ankara, and license and credit are settled.
 - [x] **Estimated heights in the 3D preview.** `model.html` tells how many buildings have no height in the map, and can mark them.
-- [ ] **Source of every height.** `build` reports only the share of default heights. *Done when* the report tells how many heights come from the `height` tag, from the number of levels, from an estimate and from the default.
+- [x] **Source of every height.** The report of `build` tells how many heights come from the `height` tag, from the number of levels, from an estimate and from the default.
 
 ## 2. Real Ground
 
@@ -141,7 +140,7 @@ For people who build on it:
 - [x] **Shell completion.** Flags and their choices complete in Bash, Zsh and Fish. The Fish script has not been tried in a real shell yet.
 - [x] **Reference cities.** Four real areas are built from saved data in every test run. A change in the number of buildings, the size or the volume of a part fails until the new values are recorded.
 - [x] **Tests on macOS and Windows.** CI runs the test suite on all three systems, and one sample model must have the same measurements on each.
-- [ ] **Python 3.15 in CI.** The container image uses it, but the test suite runs on 3.11 to 3.13 only.
+- [x] **Python 3.15 in CI.** The test suite also runs on the version that the container image uses.
 
 ## 7. HTTP API
 
@@ -165,7 +164,7 @@ Steps:
 - [x] **Safe on a network.** Each build runs in its own process with limits for time and memory, and the size of a request is limited. A build that exceeds them fails alone. Login stays the job of a proxy.
 - [x] **Published image.** Each release pushes the image to GitHub Packages, for Intel, AMD and ARM processors.
 - [x] **[Map page](API.md#map-page).** A page of the local server to choose the area on a map, build it, turn the model and download it.
-- [ ] **Limit on uploads.** `/inspect` checks one file at a time, but accepts any number of uploads of up to `100 MB` at once. *Done when* further uploads are refused before they fill the disk.
+- [x] **Limit on uploads.** `/inspect` takes three files at once and refuses further ones, so uploads cannot fill the disk.
 
 ## Requirements for 1.0
 
