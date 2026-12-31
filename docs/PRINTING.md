@@ -1,6 +1,6 @@
 # 3D Printing Guide
 
-This guide gives starting settings for printing `skyline-3d` models on an FDM printer. The values follow general FDM practice and have not been measured with test prints in this repository. Try a small model on your own printer first.
+This guide gives starting settings for printing `skyline-3d` models on an FDM printer. The values follow general FDM practice. One model has been printed so far, see [Printed Example](#printed-example). Try a small model on your own printer first.
 
 ## Starting Settings
 
@@ -12,6 +12,36 @@ This guide gives starting settings for printing `skyline-3d` models on an FDM pr
 | Wall generator | `Arachne` | Leaves no gaps in narrow building sections. |
 | Supports | Off | Buildings have no overhangs, because parts that hang over are filled down to the ground, frame chamfers are `45°`, and the keyhole ceiling is a short bridge of `8.5 mm`. |
 | Placement | Base on the plate, as exported | The model is produced on the `Z = 0` plane. |
+
+## Printed Example
+
+| From above | From the front |
+| :---: | :---: |
+| ![White print of the Île de la Cité in Paris from above, with the Seine, its bridges and Notre-Dame](assets/paris-print-top.jpg) | ![The same print on the plate of the printer, with the towers and the spire of Notre-Dame](assets/paris-print-front.jpg) |
+
+The Île de la Cité in Paris, `160 x 160 x 23 mm`, printed in one color:
+
+```bash
+skyline-3d build --lat 48.8542 --lon 2.3480 --radius 350 --width-mm 150 \
+  --layers --frame 5 --label "Paris" --engrave-credit --out paris.stl
+```
+
+| Setting | Value |
+| :--- | :--- |
+| Printer | Anycubic Kobra S1, `0.4 mm` nozzle |
+| Material | White PLA, `210 °C`, plate at `55 °C` |
+| Layer height | `0.20 mm`, calculated from 115 layers |
+| Slicer estimate | `4 h 53 min`, `83.6 g` |
+| Not recorded | Wall generator, infill, filament brand, real print time |
+
+What the photos show:
+
+- The spire of Notre-Dame and its two towers are complete, and no corner has lifted.
+- Water, bridges and streets can be told apart without a second color.
+- The label is hard to read. Its capitals are about `3 mm` tall and have the color of the frame. Use a wider frame or another color for the text.
+- There are a few fine strings between buildings, and small roofs have soft edges.
+
+The engraving on the underside has not been checked yet.
 
 ## Choosing a Scale
 
