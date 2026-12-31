@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-# CI runs these four on Python 3.11, 3.12 and 3.13, plus macOS and Windows on 3.13
+# CI runs these four on Python 3.11, 3.12, 3.13 and 3.15, plus macOS and Windows on 3.13
 ruff check .
 ruff format --check .
 mypy
