@@ -1,6 +1,6 @@
 # 3D Printing Guide
 
-This guide gives starting settings for printing `skyline-3d` models on an FDM printer. The values follow general FDM practice. One model has been printed so far, see [Printed Example](#printed-example). Try a small model on your own printer first.
+This guide gives starting settings for printing `skyline-3d` models on an FDM printer. The values follow general FDM practice. Two models have been printed so far, see [Printed Examples](#printed-examples). Try a small model on your own printer first.
 
 ## Starting Settings
 
@@ -13,7 +13,9 @@ This guide gives starting settings for printing `skyline-3d` models on an FDM pr
 | Supports | Off | Buildings have no overhangs, because parts that hang over are filled down to the ground, frame chamfers are `45°`, and the keyhole ceiling is a short bridge of `8.5 mm`. |
 | Placement | Base on the plate, as exported | The model is produced on the `Z = 0` plane. |
 
-## Printed Example
+## Printed Examples
+
+### Paris
 
 | From above | From the front |
 | :---: | :---: |
@@ -42,6 +44,30 @@ What the photos show:
 - There are a few fine strings between buildings, and small roofs have soft edges.
 
 The engraving on the underside has not been checked yet.
+
+### Sultanahmet
+
+| From above | Hagia Sophia, with damaged minarets |
+| :---: | :---: |
+| ![White print of the Sultanahmet square in Istanbul from above, with two mosques and stepped ground](assets/sultanahmet-print-top.jpg) | ![Hagia Sophia on the same print: one minaret is complete, others are broken off](assets/sultanahmet-print-minarets.jpg) |
+
+Hagia Sophia, the Blue Mosque and the square between them, `176 x 176 x 32 mm`, with terrain and in one color:
+
+```bash
+skyline-3d build --lat 41.0070 --lon 28.9783 --radius 270 --width-mm 160 \
+  --terrain --layers --frame 8 --label "SULTANAHMET" --engrave-credit \
+  --min-tower-mm 2 --vary-default-height --out sultanahmet.stl
+```
+
+It was printed on the same Anycubic Kobra S1 with a `0.4 mm` nozzle. Layer height, wall generator, infill, filament brand and real print time were not recorded. With `0.16 mm` layers the slicer estimates `5 h 35 min` and `137 g`.
+
+What the photos show:
+
+- Domes, blocks and the slope of the ground are clean.
+- Three of the ten minarets are damaged. The damage in the photos is on Hagia Sophia, whose minarets stand free for about `20 mm` at a width of `2 mm`. Those of the Blue Mosque have the same width but stand free for `12 mm` to `16 mm`, and most of them look intact.
+- The label is still hard to read in the color of the frame, even with `--frame 8`.
+
+The nozzle is an unlikely cause, because `2 mm` is five extrusion widths. A slim tower has little plastic per layer and little time to cool, so the nozzle can bend it. `--min-tower-mm 3` makes these minarets wider for about six more minutes of printing. That version has been sliced but not printed.
 
 ## Choosing a Scale
 
@@ -149,7 +175,7 @@ The hole in the floor lets you push the piece out with a pen. Another filament c
 
 - `--estimate-heights` gives untagged buildings the median of the known heights in the area. It suits cities where at least 20 buildings on the model have a height.
 - `--vary-default-height` gives untagged buildings heights within 20% of the default. These are estimates, and the `build` output says so.
-- `--min-tower-mm 1.6` keeps minarets and clock towers that would be thinner than four extrusion widths. It applies only to buildings with a height tag of `15 m` or more.
+- `--min-tower-mm 1.6` keeps minarets and clock towers that would be thinner than four extrusion widths. It applies only to buildings with a height tag of `15 m` or more. For towers that stand free for about ten times their width, use a larger value: `2` was too thin for `20 mm` tall minarets in the [Sultanahmet print](#sultanahmet).
 
 ## Terrain
 
