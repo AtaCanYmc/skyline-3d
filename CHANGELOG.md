@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.7...v0.1.8) (2026-12-31)
+
+
+### Documentation
+
+* **printing:** add the Sultanahmet test print ([#74](https://github.com/AtaCanYmc/skyline-3d/issues/74)) ([4968ca2](https://github.com/AtaCanYmc/skyline-3d/commit/4968ca2bc92a0e406e4b0b7a7d59bf7e89f917b2))
+
 ## [0.1.7](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.6...v0.1.7) (2026-12-31)
 
 
