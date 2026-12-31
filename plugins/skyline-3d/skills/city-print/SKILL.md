@@ -36,7 +36,7 @@ skyline-3d inspect galata.3mf --bed 220x220x250
 | Supports | Off | The models have no overhangs that need them. |
 | Infill | 10 to 15% | The base is thin and carries nothing. |
 
-These values follow common FDM practice. The project has published one test print so far, Paris on an Anycubic Kobra S1, so call them a start and suggest a small model first.
+These values follow common FDM practice. The project has published two test prints so far, Paris and Sultanahmet on an Anycubic Kobra S1, so call them a start and suggest a small model first.
 
 ## 4. Colors
 
@@ -71,7 +71,7 @@ Ask for a photo and the settings that were used. Change one thing at a time, oth
 | :--- | :--- | :--- |
 | Gaps in narrow buildings | Classic walls | Arachne |
 | Buildings missing in the slicer | Walls below the line width | Lower `--radius` or raise `--width-mm`, then build again |
-| Thin towers break or lean | Too little plastic per layer | `--min-tower-mm 1.6` for tagged towers, slower small layers |
+| Thin towers break or lean | Too little plastic per layer | A larger `--min-tower-mm` for tagged towers: `2` broke on minarets that stood free for `20 mm`, so try `3`. Then slower small layers |
 | Corners lift | Cooling of a wide base | Clean bed, brim, no draft |
 | City looks flat | Low buildings at this scale | `--z-scale 1.5`, smaller radius. This distorts the proportions. |
 | Letters are blurred | Small capitals or ironing | `--frame 10`, no ironing on the label |

@@ -18,7 +18,7 @@ Milestones have names instead of version numbers, because Release Please sets th
 
 In this order:
 
-1. **Test prints.** Two more cities, one of them with terrain, and the [test plate for inlays](PRINTING.md#find-your-gap). See [Ready to Print](#3-ready-to-print).
+1. **Test prints.** One more city and the [test plate for inlays](PRINTING.md#find-your-gap). See [Ready to Print](#3-ready-to-print).
 2. **Other slicers.** Bambu Studio, OrcaSlicer and PrusaSlicer. This can run beside the other work.
 3. **Print profiles.** They need the results of the test prints.
 
@@ -98,7 +98,7 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
 - [x] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, the volume of each part and the flat levels for a filament change.
 - [ ] **Inlays for printers with one filament (`--inlay-gap-mm`).** Water, parks, roads and the route are written as separate pieces that go into pockets of the base. A [test plate](PRINTING.md#find-your-gap) with five gaps shows which one fits a printer. *Done when* a print of it fits without glue or sanding, and the gap that worked is documented.
-- [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The first print, Paris on an Anycubic Kobra S1, is in the [printing guide](PRINTING.md#printed-example).
+- [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The first two prints, Paris and Sultanahmet on an Anycubic Kobra S1, are in the [printing guide](PRINTING.md#printed-examples).
 - [x] **Credit on the back (`--engrave-credit`).** The map credit, scale and coordinates are engraved into the underside, so they stay with the object.
 
 ## 4. Personal Pieces
@@ -171,7 +171,7 @@ Steps:
 - Milestones 1 to 3 are complete.
 - CLI flags, `build_model()`, the MCP tools and the HTTP API follow the [deprecation policy](STABILITY.md). It is written, and a test records the public names.
 - The same input data and options produce the same model on every supported platform.
-- At least three cities have been printed, and the photos and settings are published. One is done: Paris.
+- At least three cities have been printed, and the photos and settings are published. Two are printed: Paris and Sultanahmet. Some of their settings are still missing.
 
 ## Not Planned
 
