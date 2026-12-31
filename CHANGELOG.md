@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.7](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.6...v0.1.7) (2026-12-31)
+
+
+### Features
+
+* report height sources, limit uploads and test on Python 3.15 ([#73](https://github.com/AtaCanYmc/skyline-3d/issues/73)) ([8d72dca](https://github.com/AtaCanYmc/skyline-3d/commit/8d72dcaeea560af3b3b5730bc73d9ffe884c2186))
+* **skills:** add skills for AI assistants ([#70](https://github.com/AtaCanYmc/skyline-3d/issues/70)) ([d2b25dd](https://github.com/AtaCanYmc/skyline-3d/commit/d2b25dd0bdbcbfc2a1781c0675f3f1cbf0f632e1))
+
+
+### Bug Fixes
+
+* **inlays:** replace production asserts with explicit errors and expand tests ([#69](https://github.com/AtaCanYmc/skyline-3d/issues/69)) ([4cfa6d3](https://github.com/AtaCanYmc/skyline-3d/commit/4cfa6d384234bd8890a20adfb2f71b0e4234157b))
+
+
+### Documentation
+
+* add a deprecation policy and record the public interface ([#66](https://github.com/AtaCanYmc/skyline-3d/issues/66)) ([b897bdd](https://github.com/AtaCanYmc/skyline-3d/commit/b897bdd1b69bb64215c2dda9d99c9c0bc04b5ea1))
+* **inlays:** add a test plate that shows which gap fits ([#72](https://github.com/AtaCanYmc/skyline-3d/issues/72)) ([9e7053f](https://github.com/AtaCanYmc/skyline-3d/commit/9e7053f6efb30257dbfaa5bf558a1d10e928aa59))
+* **printing:** add the first test print ([#71](https://github.com/AtaCanYmc/skyline-3d/issues/71)) ([3e7db2a](https://github.com/AtaCanYmc/skyline-3d/commit/3e7db2abce9b03151f20a86ba5a0a2d5fe4b85a2))
+* **roadmap:** drop the size presets ([#68](https://github.com/AtaCanYmc/skyline-3d/issues/68)) ([21ca364](https://github.com/AtaCanYmc/skyline-3d/commit/21ca36461ec8617a7578a463f4cba9ab475abfde))
+
 ## [0.1.6](https://github.com/AtaCanYmc/skyline-3d/compare/v0.1.5...v0.1.6) (2026-12-30)
 
 
