@@ -9,9 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,7 @@ from typing import Any
 import pytest
 
 pytest.importorskip("fastapi")
+import anyio
 from fastapi.testclient import TestClient
 
 import api_builds
@@ -518,3 +521,34 @@ def test_api_helpers_zip_bomb_unexpected_worker_error_and_view_mode(
     with pytest.raises(SystemExit) as exc:
         api.main(["--max-minutes", "0", "--openapi"])
     assert exc.value.code == 2
+
+
+def test_uploads_are_refused_while_too_many_are_open(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started, release = threading.Event(), threading.Event()
+    save = api._save_upload
+
+    async def slow_save(request: Any, path: Path) -> None:
+        started.set()
+        while not release.is_set():
+            await anyio.sleep(0.01)
+        await save(request, path)
+
+    monkeypatch.setattr(api, "MAX_UPLOADS", 1)
+    monkeypatch.setattr(api, "_save_upload", slow_save)
+
+    def post() -> Any:
+        return client.post("/inspect?format=stl", content=b"", headers=BINARY)
+
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(post)
+        try:
+            assert started.wait(10)
+            refused = post()
+        finally:
+            release.set()
+        assert (refused.status_code, refused.headers["retry-after"]) == (503, "10")
+        # The file is empty, and a failed check must free its place too.
+        assert first.result(30).status_code == 422
+    assert post().status_code == 422

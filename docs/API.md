@@ -224,7 +224,7 @@ The answer has the fields of [`inspect_model`](MCP.md#inspect_model) without the
 | `415` | The file to check was not sent as `application/octet-stream`. |
 | `422` | A file that cannot be read, wrong options, or an area above `--max-radius`. No map data was downloaded. |
 | `502` | The place server did not answer. |
-| `503` | Too many builds are waiting. |
+| `503` | Too many builds are waiting, or three files are being checked. |
 
 `detail` holds the reason. It is a text, or a list with one entry per field when a field has the wrong name or type. Some texts name the flag of the command line: `--frame` means `frame_mm`, for example.
 
@@ -236,7 +236,7 @@ Problems that appear later, such as a busy map server or a build above the limit
 - Each build runs in its own process. One that crashes or exceeds `--max-minutes` or `--max-memory` fails alone, and the server goes on. Galata with `radius_m` 1500, layers and terrain needed about 2 GB.
 - The memory limit works on Linux only, which includes containers on every system.
 - The options of a request can have 10 MB, with the content of `GPX` and `GeoJSON` files.
-- One file is checked at a time, in its own process with the same limits. It can have 100 MB, and a `3MF` can unpack to 1 GB.
+- Three files can be uploaded at once, and further ones are refused until one is done. One file is checked at a time, in its own process with the same limits. It can have 100 MB, and a `3MF` can unpack to 1 GB.
 - The files of the latest 20 finished jobs are kept. All files are deleted when the server stops.
 - The radius of an area is at most 5000 m. Change it with `--max-radius`. For `area` and `area_name`, it is half the longer side.
 - A build ends at once when it is deleted or the server stops.

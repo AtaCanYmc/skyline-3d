@@ -62,6 +62,8 @@ PAGE_POLICY = (
 # A preview runs apart from the page, without access to the server.
 VIEW_POLICY = "sandbox allow-scripts; frame-ancestors 'self'"
 MAX_UPLOAD_BYTES = 100_000_000
+# Files that are received, waiting or measured at the same time. They fill the disk until then.
+MAX_UPLOADS = 3
 # A small archive can unpack to any size.
 MAX_UNPACKED_BYTES = 1_000_000_000
 UPLOAD_TYPE = "application/octet-stream"
@@ -500,6 +502,7 @@ def create_app(
 
     # Large files need much memory, so they are measured one after another.
     one_at_a_time = CapacityLimiter(1)
+    uploads = 0
     app = FastAPI(
         title="skyline-3d",
         version=__version__,
@@ -580,13 +583,21 @@ def create_app(
         # A page of another website cannot send this type without asking the server first.
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != UPLOAD_TYPE:
             raise HTTPException(415, f"Send the file with the content type {UPLOAD_TYPE}.")
-        with tempfile.TemporaryDirectory(prefix="skyline-3d-api-") as folder:
-            path = Path(folder).resolve() / f"model.{format}"
-            await _save_upload(request, path)
-            try:
+        nonlocal uploads
+        if uploads >= MAX_UPLOADS:
+            raise HTTPException(
+                503, "Too many files are being checked. Try again later.", {"Retry-After": "10"}
+            )
+        uploads += 1
+        try:
+            with tempfile.TemporaryDirectory(prefix="skyline-3d-api-") as folder:
+                path = Path(folder).resolve() / f"model.{format}"
+                await _save_upload(request, path)
                 return await to_thread.run_sync(_inspect, path, bed, limits, limiter=one_at_a_time)
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        finally:
+            uploads -= 1
 
     @app.get("/models/{model_id}")
     def read_model(model_id: str, request: Request) -> ModelJob:
