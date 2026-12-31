@@ -96,7 +96,7 @@ GLO-30 is a `30 m` surface model, so roofs in dense areas lift the ground. Smoot
 - [x] **Image output (`--preview model.png`).** A rendered picture for listings and documentation.
 - [x] **Print report.** `inspect` shows whether the model fits a given bed, the thinnest wall, the volume of each part and the flat levels for a filament change.
 - [ ] **Inlays for printers with one filament (`--inlay-gap-mm`).** Water, parks, roads and the route are written as separate pieces that go into pockets of the base. *Done when* a test print fits without glue or sanding, and the clearance that worked is documented.
-- [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The [printing guide](PRINTING.md) has general values today.
+- [ ] **Verified print profiles.** Test prints of one small and one dense model, with photos and measured settings. The first print, Paris on an Anycubic Kobra S1, is in the [printing guide](PRINTING.md#printed-example).
 - [x] **Credit on the back (`--engrave-credit`).** The map credit, scale and coordinates are engraved into the underside, so they stay with the object.
 
 ## 4. Personal Pieces
@@ -167,7 +167,7 @@ Steps:
 - Milestones 1 to 3 are complete.
 - CLI flags, `build_model()`, the MCP tools and the HTTP API follow the [deprecation policy](STABILITY.md). It is written, and a test records the public names.
 - The same input data and options produce the same model on every supported platform.
-- At least three cities have been printed, and the photos and settings are published.
+- At least three cities have been printed, and the photos and settings are published. One is done: Paris.
 
 ## Not Planned
 

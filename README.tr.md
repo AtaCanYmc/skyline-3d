@@ -91,7 +91,7 @@ Bina yüksekliği sırayla şu kaynaklardan okunur:
 - **Köprüler:** Köprü yüzeyi zemin hizasındadır, altı doludur.
 - **Yazı:** Latin, Yunan ve Kiril harfleri, rakamlar ve yaygın noktalama işaretleri, büyük harfle yazılır. Diğer alfabeler reddedilir.
 - **Kapsam dışı:** Doku kaplama, tarayıcı içi düzenleyici, ağaç, araç ve sokak mobilyası.
-- **Baskı:** Dosyalar şimdiye kadar yalnızca Anycubic Slicer Next ile dilimlendi, deneme baskısı yapılmadı. Küçük bir modelle başla.
+- **Baskı:** Dosyalar şimdiye kadar yalnızca Anycubic Slicer Next ile dilimlendi ve [tek bir şehir](docs/PRINTING.md#printed-example) basıldı. Küçük bir modelle başla.
 
 ## Dokümantasyon
 

@@ -36,7 +36,7 @@ skyline-3d inspect galata.3mf --bed 220x220x250
 | Supports | Off | The models have no overhangs that need them. |
 | Infill | 10 to 15% | The base is thin and carries nothing. |
 
-These values follow common FDM practice. The project has no measured print results yet, so call them a start and suggest a small model first.
+These values follow common FDM practice. The project has published one test print so far, Paris on an Anycubic Kobra S1, so call them a start and suggest a small model first.
 
 ## 4. Colors
 

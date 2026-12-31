@@ -91,7 +91,7 @@ Every `build` prints the share of buildings that use the default height. It is `
 - **Bridges:** Decks lie at ground level. The space below them is solid.
 - **Labels:** Latin, Greek and Cyrillic letters, digits and common punctuation, written in capitals. Other scripts are rejected.
 - **Out of scope:** Textures, a browser editor, trees, vehicles and street furniture.
-- **Prints:** The files have been sliced with Anycubic Slicer Next only, and no test print has been made yet. Start with a small model.
+- **Prints:** The files have been sliced with Anycubic Slicer Next only, and [one city](docs/PRINTING.md#printed-example) has been printed so far. Start with a small model.
 
 ## Documentation
 
