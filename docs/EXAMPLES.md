@@ -149,7 +149,7 @@ skyline-3d build --lat 38.4189 --lon 27.1286 --radius 250 --layers \
 ```
 
 - `konak.stl` is the city with pockets. `konak-water.stl`, `konak-parks.stl` and `konak-roads.stl` hold flat pieces to print in their own color and press into the pockets.
-- `--inlay-gap-mm` is the gap on every side of a piece. `0.15` is a starting point that has not been tested in print yet, so try one small piece first.
+- `--inlay-gap-mm` is the gap on every side of a piece. `0.15` is a starting point that has not been tested in print yet, so print the [test plate](PRINTING.md#find-your-gap) first.
 - Strips narrower than `0.8 mm` and pieces below `10 mm²` stay part of the base.
 - It needs a flat base of `2 mm` or more, and does not work with `--terrain`, `--tiles` or `--highlight`.
 
