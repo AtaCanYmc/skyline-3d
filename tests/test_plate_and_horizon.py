@@ -5,6 +5,8 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -186,7 +188,9 @@ def test_output_names_the_estimated_height(
     options = ["--estimate-heights", "--dry-run", "--out", str(tmp_path / "c.stl")]
     mitte = ["--lat", "52.5219", "--lon", "13.4010", "--radius", "150", "--rotate", "20"]
     assert main(["build", *mitte, "--layers", "--data", str(data), *options]) == 0
-    assert "where the map has none, the median of" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "where the map has none, the median of" in out
+    assert re.search(r"Sources: .*building:levels \(\d+\), estimate \(\d+\)\n", out)
 
     sample = ["--lat", "38.4237", "--lon", "27.1428", "--radius", "200"]
     assert main(["build", *sample, "--input-osm", str(FIXTURE), *options]) == 0
@@ -374,3 +378,21 @@ def test_coastline_reaches_the_model_through_the_pipeline(tmp_path: Path) -> Non
     )
     assert result.city.water is not None
     assert result.report.is_watertight
+
+
+def test_every_height_is_counted_by_its_source() -> None:
+    raw = [building("tagged", 0, 0, 10, "20"), building("new", 40, 0, 10)]
+    raw.append(replace(building("floors", 80, 0, 10), tags={"building:levels": "4"}))
+    sources = city(*raw).height_sources
+    assert sources == {"height": 1, "building:levels": 1, "estimate": 0, "default": 1}
+
+    # A part without a height of its own makes the whole building uncertain.
+    result = city(*raw)
+    part = replace(result.buildings[0], osm_id="way/part", owner_id="way/tagged")
+    mixed = replace(result, buildings=[*result.buildings, replace(part, height_source="default")])
+    assert mixed.height_sources == {"height": 0, "building:levels": 1, "estimate": 0, "default": 2}
+    assert sum(mixed.height_sources.values()) == mixed.building_count
+
+    known = [*tagged_grid(MIN_KNOWN_HEIGHTS), building("new", 60, 60, 10)]
+    estimated = city(*known, estimate_heights=True).height_sources
+    assert (estimated["estimate"], estimated["default"]) == (1, 0)

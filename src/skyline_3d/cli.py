@@ -695,6 +695,8 @@ def _cmd_build(args: argparse.Namespace, *, quiet: bool = False, dry_run: bool =
         f"(filtered: {result.city.filtered_count}, "
         f"default height: {result.default_height_percent:.1f}%)"
     )
+    sources = result.city.height_sources.items()
+    print("Sources:    heights from " + ", ".join(f"{key} ({n})" for key, n in sources if n))
     if args.estimate_heights and result.city.missing_height_count:
         known = result.city.known_height_count
         text = f"Heights:    {result.city.default_height_m:.1f} m where the map has none"

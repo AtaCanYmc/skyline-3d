@@ -59,11 +59,11 @@ skyline-3d build --place "Galata Tower, Istanbul" --radius 250 --layers \
   --frame 5 --label "Galata" --out galata.3mf --dry-run
 ```
 
-`--dry-run` downloads the map, checks the options and writes no model. Read three lines:
+`--dry-run` downloads the map, checks the options and writes no model. Read these lines:
 
 - `Place`: names are ambiguous. Compare the city and country with the request, and tell the user which match was used.
 - `filtered`: buildings too small to print. If it is a large share, lower the radius or raise the width.
-- `default height`: buildings without a height in the map. They all become 9 m tall.
+- `default height`: buildings without a height in the map. They all become 9 m tall. The `Sources` line counts the buildings per source.
 
 A high `default height` share is normal in many countries, and it is the main reason for a flat, dull model. Say so. Then offer `--estimate-heights`, which uses the median of the known heights and needs 20 of them, or `--vary-default-height`. Both are guesses, so never present the result as real heights.
 

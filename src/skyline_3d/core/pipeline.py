@@ -125,6 +125,7 @@ class BuildResult:
             "filtered_count": self.city.filtered_count,
             "default_height_percent": round(self.default_height_percent, 1),
             "default_height_m": round(self.city.default_height_m, 1),
+            "height_sources": self.city.height_sources,
             "map_data_timestamp": self.map_timestamp,
             "terrain_relief_mm": 0.0 if self.ground is None else round(self.ground.relief_mm, 1),
             "terrain_credit": None if self.ground is None else TERRAIN_CREDIT,

@@ -6,6 +6,7 @@ import hashlib
 import math
 import re
 import statistics
+from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from itertools import groupby
@@ -115,6 +116,26 @@ class NormalizationResult:
     def building_count(self) -> int:
         """Number of buildings, with all parts of one building counted once."""
         return len({b.owner_id or b.osm_id for b in self.buildings})
+
+    @property
+    def height_sources(self) -> dict[str, int]:
+        """Number of buildings per source of their height, which add up to building_count.
+
+        A building with parts from several sources counts for the least certain one.
+        """
+        ranks = {"height": 0, "building:levels": 1, "default": 2}
+        worst: dict[str, str] = {}
+        for b in self.buildings:
+            key = b.owner_id or b.osm_id
+            worst[key] = max(worst.get(key, "height"), b.height_source, key=ranks.__getitem__)
+        counts = Counter(worst.values())
+        estimated = self.known_height_count >= MIN_KNOWN_HEIGHTS
+        return {
+            "height": counts["height"],
+            "building:levels": counts["building:levels"],
+            "estimate": counts["default"] if estimated else 0,
+            "default": 0 if estimated else counts["default"],
+        }
 
 
 def _parse_length_m(value: str) -> float | None:

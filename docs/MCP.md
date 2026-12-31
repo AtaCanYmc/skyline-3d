@@ -238,6 +238,7 @@ The options follow the same rules as on the command line. See [which options wor
   "filtered_count": 28,
   "default_height_percent": 98.7,
   "default_height_m": 9.0,
+  "height_sources": {"height": 2, "building:levels": 6, "estimate": 0, "default": 596},
   "map_data_timestamp": "2026-12-29T22:34:30Z",
   "terrain_relief_mm": 0.0,
   "terrain_credit": null
@@ -262,6 +263,7 @@ Numbers are rounded in this example.
 | `filtered_count` | Buildings that were too small or thin to print. |
 | `default_height_percent` | Share of buildings without a height in the map. These heights are not real. |
 | `default_height_m` | Height that these buildings got, before `vary_default_height`. |
+| `height_sources` | Buildings per source of the height: the `height` tag, `building:levels`, the median of `estimate_heights`, or the default. A building with parts counts for its least certain one. |
 | `map_data_timestamp` | Time of the OpenStreetMap data. |
 | `terrain_relief_mm` | Height of the terrain on the model. `0` means that the base stayed flat. |
 | `terrain_credit` | Credit that must be kept when a terrain model is shared. |
